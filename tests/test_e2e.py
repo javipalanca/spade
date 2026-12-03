@@ -4,7 +4,6 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
-from slixmpp import Presence
 
 import spade
 from spade.agent import Agent
@@ -144,80 +143,61 @@ async def test_msg_via_xmpp():
     assert receiver.res == msg.body
 
 
-@pytest.mark.asyncio
+async def wait_for(condition, timeout=5.0):
+    """Waits until condition() is true; returns its last value."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while not condition() and loop.time() < deadline:
+        await asyncio.sleep(0.05)
+    return condition()
+
+
+def subscription(agent, jid):
+    contact = agent.presence.get_contacts().get(jid)
+    return contact and contact.subscription
+
+
 async def test_presence_subscribe():
+    """agent1 subscribes to agent2, which approves it and subscribes back."""
     jid = f"{str(uuid4())}@localhost"
     jid2 = f"{str(uuid4())}@localhost"
 
     class Agent1(Agent):
-        def __init__(self, jid, password):
-            super().__init__(jid, password)
-            self.presence_trace = []
-
         async def setup(self):
-            self.add_behaviour(self.Behav1())
+            self.presence.on_subscribe = self.presence.approve_subscription
+            self.add_behaviour(self.Subscribe())
 
-        class Behav1(OneShotBehaviour):
-            def on_subscribe(self, jid):
-                self.presence.approve_subscription(jid)
-
-            def on_subscribed(self, peer_jid):
-                pass
-
-            def on_presence_received(self, presence: Presence):
-                asyncio.create_task(self.agent.stop())
-
+        class Subscribe(OneShotBehaviour):
             async def run(self):
-                self.presence.on_subscribe = self.on_subscribe
-                self.presence.on_subscribed = self.on_subscribed
-                self.presence.on_presence_received = self.on_presence_received
                 self.presence.subscribe(self.agent.jid2)
 
     class Agent2(Agent):
-        def __init__(self, jid, password):
-            super().__init__(jid, password)
-            self.presence_trace = []
-
         async def setup(self):
-            self.add_behaviour(self.Behav2())
+            def on_subscribe(peer_jid):
+                self.presence.approve_subscription(peer_jid)
+                self.presence.subscribe(peer_jid)
 
-        class Behav2(OneShotBehaviour):
-            def on_subscribe(self, jid):
-                self.presence.approve_subscription(jid)
-                self.presence.subscribe(jid)
-
-            def on_subscribed(self, peer_jid):
-                pass
-
-            def on_presence_received(self, presence: Presence):
-                asyncio.create_task(self.agent.stop())
-
-            async def run(self):
-                self.presence.on_subscribe = self.on_subscribe
-                self.presence.on_subscribed = self.on_subscribed
-                self.presence.on_presence_received = self.on_presence_received
+            self.presence.on_subscribe = on_subscribe
 
     agent2 = Agent2(jid2, "1234")
     agent1 = Agent1(jid, "1234")
     agent1.jid2 = jid2
-    agent2.jid1 = jid
 
     await agent2.start()
     await agent1.start()
     try:
-        await asyncio.wait_for(spade.wait_until_finished([agent1, agent2]), 3)
-    except asyncio.TimeoutError:
-        pass
+        both = await wait_for(
+            lambda: subscription(agent1, jid2) == subscription(agent2, jid) == "both"
+        )
+        contact2: Contact = agent1.presence.get_contact(jid2)
+        contact1: Contact = agent2.presence.get_contact(jid)
+    finally:
+        await agent1.stop()
+        await agent2.stop()
 
-    assert jid2 in agent1.presence.get_contacts()
-    contact2: Contact = agent1.presence.get_contact(jid2)
+    assert both, (subscription(agent1, jid2), subscription(agent2, jid))
     assert contact2.jid == jid2
-    assert contact2.subscription == "both"
-
-    assert jid in agent2.presence.get_contacts()
-    contact1: Contact = agent2.presence.get_contact(jid)
     assert contact1.jid == jid
-    assert contact1.subscription == "both"
 
 
 @pytest.mark.asyncio

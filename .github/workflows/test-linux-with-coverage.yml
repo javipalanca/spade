@@ -7,12 +7,6 @@ jobs:
   test-linux-with-coverage:
     runs-on: ubuntu-latest
 
-    services:
-      pyjabber:
-        image: din0thor/pyjabber:latest
-        ports:
-          - 5222:5222
-
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +26,15 @@ jobs:
     - name: Set up dependencies
       run: |
         uv sync --extra dev
+    - name: Start the XMPP server (the pyjabber version of uv.lock)
+      run: |
+        uv run spade run --memory > xmpp-server.log 2>&1 &
+        for i in $(seq 1 60); do
+          (echo > /dev/tcp/127.0.0.1/5222) 2>/dev/null && exit 0
+          sleep 0.5
+        done
+        cat xmpp-server.log
+        exit 1
     - name: Run coverage
       run: |
         uv run coverage erase
