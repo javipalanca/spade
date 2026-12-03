@@ -1,3 +1,4 @@
+import ipaddress
 import sys
 import click
 import spade
@@ -19,6 +20,20 @@ def check_port_in_use(port, host="0.0.0.0"):
             return False
 
 
+def validate_bind(ctx, param, addresses):
+    """The listening addresses: IPv4 or host names (pyjabber listens on IPv4)."""
+    for address in addresses:
+        try:
+            ipv6 = ipaddress.ip_address(address).version == 6
+        except ValueError:  # a host name
+            continue
+        if ipv6:
+            raise click.BadParameter(
+                f"{address} is an IPv6 address: the server listens on IPv4 addresses."
+            )
+    return list(addresses)
+
+
 def create_cli():
     """Factory function to create the CLI"""
 
@@ -37,7 +52,8 @@ def create_cli():
     @click.option(
         "--bind",
         multiple=True,
-        help="Address to listen on (repeatable). By default, the host and the local IP",
+        callback=validate_bind,
+        help="IPv4 address to listen on (repeatable). By default, the host and the local IP",
     )
     @click.option("--client_port", default=5222, help="Client port")
     @click.option("--server_port", default=5269, help="Server port")
@@ -61,7 +77,6 @@ def create_cli():
     )
     def run(host, bind, client_port, server_port, debug, timeout, db, purge, memory):
         """Launch an XMPP server"""
-        bind = list(bind)
         if host == "0.0.0.0":
             # Up to SPADE 4.1.4 the host was also the listening address. Now it is
             # the XMPP domain, and 0.0.0.0 would leave agent@localhost unreachable.

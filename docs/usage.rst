@@ -71,7 +71,8 @@ This approach is useful for more complex MAS integrations and for obtaining a de
 The main options of *spade run* (see ``spade run --help`` for all of them):
 
 * ``--host``: the XMPP domain of the server (default ``localhost``). The JIDs of the agents are ``name@<host>``.
-* ``--bind``: an address to listen on; it can be repeated (e.g. ``--bind 0.0.0.0`` to listen on all the interfaces).
+* ``--bind``: an IPv4 address (or host name) to listen on; it can be repeated (e.g. ``--bind 0.0.0.0`` to listen on
+  all the interfaces).
   By default, the server listens on the host and on the local IP of the machine.
 * ``--client_port`` / ``--server_port``: the ports for the agents (default 5222) and for other servers (default 5269).
 * ``--memory``: keep the database in memory; ``--db`` sets the database file and ``--purge`` empties it.

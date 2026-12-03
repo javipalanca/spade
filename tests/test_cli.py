@@ -40,10 +40,23 @@ def test_default_domain_is_localhost(run):
 
 
 def test_bind_addresses(run):
-    params, _, in_use = run("--bind", "0.0.0.0", "--bind", "::1", "--host", "a.org")
+    params, _, in_use = run(
+        "--bind", "127.0.0.1", "--bind", "myhost", "--host", "a.org"
+    )
     assert params.host == "a.org"
-    assert params.bind_addresses == ["0.0.0.0", "::1"]
-    assert {c.args[1] for c in in_use.call_args_list} == {"0.0.0.0", "::1"}
+    assert params.bind_addresses == ["127.0.0.1", "myhost"]
+    assert {c.args[1] for c in in_use.call_args_list} == {"127.0.0.1", "myhost"}
+
+
+@pytest.mark.parametrize("address", ["::1", "::"])
+def test_ipv6_bind_address_is_rejected(address):
+    # pyjabber listens on IPv4 (AF_INET): it would fail with
+    # "Address family for hostname not supported"
+    with patch.object(spade_cli, "Server") as server:
+        result = CliRunner().invoke(spade_cli.cli, ["run", "--bind", address])
+    assert result.exit_code == 2
+    assert "IPv6" in result.output
+    server.assert_not_called()
 
 
 def test_old_host_all_interfaces_becomes_bind(run):
