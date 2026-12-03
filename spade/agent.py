@@ -316,9 +316,13 @@ class Agent(object):
         """
         if not self.has_behaviour(behaviour):
             raise ValueError("This behaviour is not registered")
-        index = self.behaviours.index(behaviour)
-        self.behaviours[index].kill()
-        self.behaviours.pop(index)
+        self.behaviours.remove(behaviour)
+        behaviour.kill()
+
+    def _behaviour_finished(self, behaviour: BehaviourType) -> None:
+        """Run by a behaviour when it ends: it is unregistered if it still is."""
+        if behaviour in self.behaviours:
+            self.behaviours.remove(behaviour)
 
     def has_behaviour(self, behaviour: Type[CyclicBehaviour]) -> bool:
         """
