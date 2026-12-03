@@ -2,6 +2,18 @@
 History
 =======
 
+4.1.5 (unreleased)
+---------------------
+* Requires PyJabber 0.5.0 or later.
+* ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
+  listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.
+* Fixed the plugin hooks (``_hook_plugin_before_connection`` / ``_hook_plugin_after_connection``): mixins that call
+  ``super()`` as documented work again, and every plugin of an agent is run (#165).
+* Fixed the warning ``Unknown stanza interface: ask`` on every subscription stanza (#165).
+* Fixed removing a running behaviour (it raised ``ValueError`` when it ended) and adding a removed behaviour again.
+* Python 3.14 patch releases (3.14.1+) are allowed by ``requires-python``.
+* The Linux CI runs the end-to-end tests against the PyJabber version of ``uv.lock``.
+
 4.1.3 (2026-04-28)
 ---------------------
 * Dropped support to Python 3.9 due to incompatibility with some dependencies. SPADE now officially supports Python 3.14

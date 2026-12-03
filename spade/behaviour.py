@@ -62,6 +62,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         "queue",
         "on_start",
         "on_end",
+        "_task",
     )
 
     def __init__(self):
@@ -75,6 +76,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         self.is_running = False
 
         self.queue = None
+        self._task: Optional[asyncio.Task] = None
 
         if type(self).on_start is CyclicBehaviour.on_start:
             self.on_start = self._default_on_start
@@ -150,15 +152,28 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
 
     def start(self) -> None:
         """starts behaviour in the event loop"""
-        self.agent.submit(self._start())
+        previous = self._task
+        self._force_kill = Event()  # every run starts alive
+        self._task = self.agent.submit(self._start(previous))
         self.is_running = True
 
-    async def _start(self) -> None:
+    def _is_current_run(self) -> bool:
+        """Whether the running coroutine belongs to the last start() of the behaviour."""
+        return self._task is None or self._task is asyncio.current_task()
+
+    async def _start(self, previous: Optional[asyncio.Task] = None) -> None:
         """
         Start coroutine. runs on_start coroutine and then
         runs the _step coroutine where the body of the behaviour
         is called.
+
+        Args:
+          previous (asyncio.Task, optional): the task of the previous run of the
+            behaviour, if it was added again before that run finished.
         """
+        if previous is not None and not previous.done():
+            # The previous run (removed or killed) ends, with its on_end, first.
+            await asyncio.wait([previous])
         await self.agent._alive.wait()
         try:
             await self.on_start()
@@ -168,7 +183,8 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
             )
             self.kill(exit_code=e)
         await self._step()
-        self._is_done.clear()
+        if self._is_current_run():
+            self._is_done.clear()
 
     def kill(self, exit_code: Optional[Any] = None) -> None:
         """
@@ -310,7 +326,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         ortherwise it calls run() coroutine.
         """
         cancelled = False
-        while not self._done() and not self.is_killed():
+        while not self._done() and not self.is_killed() and self._is_current_run():
             try:
                 await self._run()
                 await asyncio.sleep(0)  # relinquish cpu
@@ -331,8 +347,9 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         except Exception as e:
             logger.error("Exception running on_end in behaviour {}: {}".format(self, e))
             self.kill(exit_code=e)
-        self.is_running = False
-        self.agent.remove_behaviour(self)
+        if self._is_current_run():
+            self.is_running = False
+            self.agent._behaviour_finished(self)
 
     async def enqueue(self, message: Message) -> None:
         """

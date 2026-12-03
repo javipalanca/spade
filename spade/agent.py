@@ -48,8 +48,6 @@ class Agent(object):
         "web",
         "traces",
         "_alive",
-        "_hook_plugin_before_connection",
-        "_hook_plugin_after_connection",
         "__dict__",
     )
 
@@ -88,22 +86,6 @@ class Agent(object):
         self.traces = TraceStore(size=1000)
 
         self._alive = asyncio.Event()
-
-        if (
-            type(self)._hook_plugin_after_connection
-            is Agent._hook_plugin_after_connection
-        ):
-            self._hook_plugin_after_connection = (
-                self._default_hook_plugin_after_connection
-            )
-
-        if (
-            type(self)._hook_plugin_before_connection
-            is Agent._hook_plugin_before_connection
-        ):
-            self._hook_plugin_before_connection = (
-                self._default_hook_plugin_before_connection
-            )
 
     def set_loop(self, loop) -> None:
         self.loop = loop
@@ -164,13 +146,32 @@ class Agent(object):
                         state.set_agent(self)
                 behaviour.start()
 
+    async def _hook_plugin_before_connection(self, *args, **kwargs) -> None:
+        """
+        Hook for plugins (mixins), run before connecting to the XMPP server.
+
+        A mixin that overrides it must call
+        ``await super()._hook_plugin_before_connection(*args, **kwargs)``
+        so that every plugin of the agent is run.
+        """
+        await self._default_hook_plugin_before_connection()
+
+    async def _hook_plugin_after_connection(self, *args, **kwargs) -> None:
+        """
+        Hook for plugins (mixins), run after connecting to the XMPP server and
+        before ``setup()``.
+
+        A mixin that overrides it must call
+        ``await super()._hook_plugin_after_connection(*args, **kwargs)``
+        so that every plugin of the agent is run.
+        """
+        await self._default_hook_plugin_after_connection()
+
     async def _default_hook_plugin_before_connection(self) -> None:
-        """ """
-        pass
+        """Kept for backwards compatibility: override the hook instead."""
 
     async def _default_hook_plugin_after_connection(self) -> None:
-        """ """
-        pass
+        """Kept for backwards compatibility: override the hook instead."""
 
     async def _async_connect(self) -> None:  # pragma: no cover
         """connect and authenticate to the XMPP server. Async mode."""
@@ -315,9 +316,13 @@ class Agent(object):
         """
         if not self.has_behaviour(behaviour):
             raise ValueError("This behaviour is not registered")
-        index = self.behaviours.index(behaviour)
-        self.behaviours[index].kill()
-        self.behaviours.pop(index)
+        self.behaviours.remove(behaviour)
+        behaviour.kill()
+
+    def _behaviour_finished(self, behaviour: BehaviourType) -> None:
+        """Run by a behaviour when it ends: it is unregistered if it still is."""
+        if behaviour in self.behaviours:
+            self.behaviours.remove(behaviour)
 
     def has_behaviour(self, behaviour: Type[CyclicBehaviour]) -> bool:
         """

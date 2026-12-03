@@ -215,6 +215,93 @@ def test_remove_behaviour_not_added():
         agent.remove_behaviour(behaviour)
 
 
+class CountingBehaviour(CyclicBehaviour):
+    def __init__(self, period=0.01):
+        super().__init__()
+        self.period = period
+        self.runs = 0
+        self.ends = 0
+
+    async def run(self):
+        self.runs += 1
+        await asyncio.sleep(self.period)
+
+    async def on_end(self):
+        self.ends += 1
+
+
+async def test_remove_running_behaviour_ends_cleanly():
+    agent = MockedAgentFactory()
+    await agent.start()
+    behaviour = CountingBehaviour()
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.05)
+    task = behaviour._task
+
+    agent.remove_behaviour(behaviour)
+    await task  # used to fail with "ValueError: This behaviour is not registered"
+
+    assert not agent.has_behaviour(behaviour)
+    assert not behaviour.is_running
+    assert behaviour.ends == 1
+    await agent.stop()
+
+
+async def test_removed_behaviour_can_be_added_again():
+    agent = MockedAgentFactory()
+    await agent.start()
+    behaviour = CountingBehaviour()
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.05)
+    agent.remove_behaviour(behaviour)
+    await behaviour._task
+    runs = behaviour.runs
+
+    agent.add_behaviour(behaviour)  # used to be born killed
+    await asyncio.sleep(0.05)
+
+    assert behaviour.runs > runs
+    assert agent.has_behaviour(behaviour) and behaviour.is_running
+    await agent.stop()
+    await behaviour._task
+    assert behaviour.ends == 2
+
+
+async def test_behaviour_added_again_while_its_previous_run_ends():
+    agent = MockedAgentFactory()
+    await agent.start()
+    behaviour = CountingBehaviour(period=0.1)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.02)  # the first run is inside run()
+    old_task = behaviour._task
+
+    agent.remove_behaviour(behaviour)
+    agent.add_behaviour(behaviour)
+    await old_task
+    assert behaviour.ends == 1  # the previous run ended once...
+    assert agent.has_behaviour(behaviour)  # ...without unregistering the new one
+
+    await asyncio.sleep(0.15)
+    assert behaviour.is_running and behaviour.runs >= 2
+    await agent.stop()
+    await behaviour._task
+    assert behaviour.ends == 2 and not agent.has_behaviour(behaviour)
+
+
+async def test_behaviour_killed_before_its_task_starts():
+    agent = MockedAgentFactory()
+    await agent.start()
+    behaviour = CountingBehaviour()
+    agent.add_behaviour(behaviour)
+    behaviour.kill(exit_code=7)
+    await behaviour._task
+
+    assert behaviour.runs == 0
+    assert behaviour.exit_code == 7
+    assert not agent.has_behaviour(behaviour)
+    await agent.stop()
+
+
 async def test_wait_for_agent_start():
     class EmptyOneShotBehaviour(OneShotBehaviour):
         async def on_start(self):
