@@ -58,15 +58,26 @@ This approach is useful for more complex MAS integrations and for obtaining a de
     │ Documentation:                                                       │
     │   -  https://spadeagents.eu/docs/spade/                              │
     ╰────────────────── Version: 4.1.4      License: MIT ──────────────────╯
-    yyyy-m-d h:m:s | INFO     | pyjabber.server:run_server:89 - Starting server...
-    yyyy-m-d h:m:s | INFO     | pyjabber.server:run_server:133 - Client domain => 0.0.0.0
-    yyyy-m-d h:m:s | INFO     | pyjabber.server:run_server:134 - Server is listening clients on [('0.0.0.0', 5222), ('158.42.184.157', 5222)]
-    yyyy-m-d h:m:s | INFO     | pyjabber.server:run_server:149 - Server is listening servers on [('0.0.0.0', 5269)]
-    yyyy-m-d h:m:s | INFO     | pyjabber.server:run_server:150 - Server started...
-    yyyy-m-d h:m:s | INFO     | pyjabber.webpage.adminPage:start:35 - Serving admin webpage on http://localhost:9090
+    yyyy-m-d h:m:s - INFO: Starting protocols...
+    yyyy-m-d h:m:s - INFO: Serving admin webpage on http://0.0.0.0:9090
+    yyyy-m-d h:m:s - INFO: Client domain => localhost
+    yyyy-m-d h:m:s - INFO: Server is listening clients on [('127.0.0.1', 5222), ('192.168.1.10', 5222)]
+    yyyy-m-d h:m:s - INFO: Server is listening servers on [('127.0.0.1', 5269), ('192.168.1.10', 5269)]
+    yyyy-m-d h:m:s - SUCCESS: Server started...
 
-.. note:: The launched server will use *localhost* as its host. Keep this in mind when creating agents and assigning their JIDs.
+.. note:: By default the launched server uses *localhost* as its XMPP domain. Keep this in mind when creating agents and assigning their JIDs.
     A valid JID would be something like *agent1@localhost* or *agent1@127.0.0.1*
+
+The main options of *spade run* (see ``spade run --help`` for all of them):
+
+* ``--host``: the XMPP domain of the server (default ``localhost``). The JIDs of the agents are ``name@<host>``.
+* ``--bind``: an address to listen on; it can be repeated (e.g. ``--bind 0.0.0.0`` to listen on all the interfaces).
+  By default, the server listens on the host and on the local IP of the machine.
+* ``--client_port`` / ``--server_port``: the ports for the agents (default 5222) and for other servers (default 5269).
+* ``--memory``: keep the database in memory; ``--db`` sets the database file and ``--purge`` empties it.
+
+.. warning:: Up to SPADE 4.1.4 ``--host`` was also the listening address, and its default was ``0.0.0.0``.
+    ``--host`` is now only the XMPP domain: ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.
 
 Dedicated XMPP server
 #####################

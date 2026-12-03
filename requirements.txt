@@ -7,7 +7,7 @@ timeago==1.0.16
 singletonify==0.2.4
 packaging==26.2
 pytz==2022.1
-pyjabber>=0.4.3
+pyjabber>=0.5.0
 rich>=13.9.4
 uvloop>=0.21.0; platform_system != "Windows"
 winloop>=0.1.7; platform_system == "Windows"
