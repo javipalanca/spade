@@ -252,7 +252,6 @@ class PresenceManager:
     def handle_subscription(self, presence: Presence):
         peer_jid = presence["from"].bare
         subscription_type = presence["type"]
-        ask = presence.get("ask", "none")
 
         if peer_jid not in self.contacts:
             # Create a new contact if it doesn't exist
@@ -260,7 +259,7 @@ class PresenceManager:
                 jid=JID(peer_jid),
                 name=peer_jid,
                 subscription="none",
-                ask=ask,
+                ask="",
                 groups=[],
             )
 

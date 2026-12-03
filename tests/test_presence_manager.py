@@ -96,7 +96,6 @@ async def test_handle_subscription_approve_all(jid):
     presence_subscribe = Presence()
     presence_subscribe["from"] = jid
     presence_subscribe["type"] = "subscribe"
-    presence_subscribe["ask"] = "subscribe"
 
     manager.handle_subscription(presence_subscribe)
 
@@ -112,7 +111,6 @@ async def test_handle_subscription_manual(jid):
     presence_subscribe = Presence()
     presence_subscribe["from"] = jid
     presence_subscribe["type"] = "subscribe"
-    presence_subscribe["ask"] = "subscribe"
 
     manager.handle_subscription(presence_subscribe)
 
@@ -223,3 +221,22 @@ async def test_update_roster(jid: JID):
     assert contacts[bare_jid].resources[jid2.resource].show == PresenceShow.CHAT
     assert contacts[bare_jid].resources[jid2.resource].status == "Just Chatting"
     assert contacts[bare_jid].resources[jid2.resource].priority == 2
+
+
+@pytest.mark.parametrize(
+    "type_", ["subscribe", "subscribed", "unsubscribe", "unsubscribed"]
+)
+async def test_handle_subscription_reads_only_presence_fields(jid, type_, caplog):
+    """A <presence/> has no 'ask': reading it logged a warning (issue #165)."""
+    mocked_agent = MockedPresenceAgentFactory()
+    await mocked_agent.start()
+    manager = PresenceManager(agent=mocked_agent)
+
+    presence = Presence()
+    presence["from"] = jid
+    presence["type"] = type_
+    with caplog.at_level("WARNING"):
+        manager.handle_subscription(presence)
+
+    assert "Unknown stanza interface" not in caplog.text
+    assert manager.get_contact(jid.bare).ask == ""
