@@ -92,6 +92,7 @@
 <li class="toctree-l1"><a class="reference internal" href="conduct.html">Code of Conduct</a></li>
 <li class="toctree-l1"><a class="reference internal" href="authors.html">Credits</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">History</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#unreleased">4.1.5 (unreleased)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#id1">4.1.3 (2026-04-28)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#id2">4.1.2 (2025-08-08)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#id3">4.1.0 (2025-05-22)</a></li>
@@ -157,6 +158,20 @@
              
   <section id="history">
 <h1>History<a class="headerlink" href="#history" title="Permalink to this heading"></a></h1>
+<section id="unreleased">
+<h2>4.1.5 (unreleased)<a class="headerlink" href="#unreleased" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>Requires PyJabber 0.5.0 or later.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">spade</span> <span class="pre">run</span></code> uses <code class="docutils literal notranslate"><span class="pre">localhost</span></code> as XMPP domain by default (<code class="docutils literal notranslate"><span class="pre">--host</span></code>), and the new <code class="docutils literal notranslate"><span class="pre">--bind</span></code> option sets the
+listening addresses. <code class="docutils literal notranslate"><span class="pre">--host</span> <span class="pre">0.0.0.0</span></code> is translated into <code class="docutils literal notranslate"><span class="pre">--host</span> <span class="pre">localhost</span> <span class="pre">--bind</span> <span class="pre">0.0.0.0</span></code>.</p></li>
+<li><p>Fixed the plugin hooks (<code class="docutils literal notranslate"><span class="pre">_hook_plugin_before_connection</span></code> / <code class="docutils literal notranslate"><span class="pre">_hook_plugin_after_connection</span></code>): mixins that call
+<code class="docutils literal notranslate"><span class="pre">super()</span></code> as documented work again, and every plugin of an agent is run (#165).</p></li>
+<li><p>Fixed the warning <code class="docutils literal notranslate"><span class="pre">Unknown</span> <span class="pre">stanza</span> <span class="pre">interface:</span> <span class="pre">ask</span></code> on every subscription stanza (#165).</p></li>
+<li><p>Fixed removing a running behaviour (it raised <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when it ended) and adding a removed behaviour again.</p></li>
+<li><p>Python 3.14 patch releases (3.14.1+) are allowed by <code class="docutils literal notranslate"><span class="pre">requires-python</span></code>.</p></li>
+<li><p>The Linux CI runs the end-to-end tests against the PyJabber version of <code class="docutils literal notranslate"><span class="pre">uv.lock</span></code>.</p></li>
+</ul>
+</section>
 <section id="id1">
 <h2>4.1.3 (2026-04-28)<a class="headerlink" href="#id1" title="Permalink to this heading"></a></h2>
 <ul class="simple">

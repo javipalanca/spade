@@ -117,7 +117,8 @@
            <div itemprop="articleBody">
              
   <h1>Source code for spade.cli</h1><div class="highlight"><pre>
-<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">ipaddress</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">click</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">spade</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">socket</span>
@@ -132,8 +133,24 @@
 <div class="viewcode-block" id="check_port_in_use"><a class="viewcode-back" href="../../spade.html#spade.cli.check_port_in_use">[docs]</a><span class="k">def</span><span class="w"> </span><span class="nf">check_port_in_use</span><span class="p">(</span><span class="n">port</span><span class="p">,</span> <span class="n">host</span><span class="o">=</span><span class="s2">&quot;0.0.0.0&quot;</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Checks if a port is in use&quot;&quot;&quot;</span>
     <span class="k">with</span> <span class="n">socket</span><span class="o">.</span><span class="n">socket</span><span class="p">(</span><span class="n">socket</span><span class="o">.</span><span class="n">AF_INET</span><span class="p">,</span> <span class="n">socket</span><span class="o">.</span><span class="n">SOCK_STREAM</span><span class="p">)</span> <span class="k">as</span> <span class="n">s</span><span class="p">:</span>
-        <span class="n">result</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">connect_ex</span><span class="p">((</span><span class="n">host</span><span class="p">,</span> <span class="n">port</span><span class="p">))</span>
-        <span class="k">return</span> <span class="n">result</span> <span class="o">==</span> <span class="mi">0</span></div>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">s</span><span class="o">.</span><span class="n">connect_ex</span><span class="p">((</span><span class="n">host</span><span class="p">,</span> <span class="n">port</span><span class="p">))</span> <span class="o">==</span> <span class="mi">0</span>
+        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># e.g. a domain that does not resolve</span>
+            <span class="k">return</span> <span class="kc">False</span></div>
+
+
+<div class="viewcode-block" id="validate_bind"><a class="viewcode-back" href="../../spade.html#spade.cli.validate_bind">[docs]</a><span class="k">def</span><span class="w"> </span><span class="nf">validate_bind</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">param</span><span class="p">,</span> <span class="n">addresses</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The listening addresses: IPv4 or host names (pyjabber listens on IPv4).&quot;&quot;&quot;</span>
+    <span class="k">for</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">addresses</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">ipv6</span> <span class="o">=</span> <span class="n">ipaddress</span><span class="o">.</span><span class="n">ip_address</span><span class="p">(</span><span class="n">address</span><span class="p">)</span><span class="o">.</span><span class="n">version</span> <span class="o">==</span> <span class="mi">6</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>  <span class="c1"># a host name</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">ipv6</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">click</span><span class="o">.</span><span class="n">BadParameter</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">address</span><span class="si">}</span><span class="s2"> is an IPv6 address: the server listens on IPv4 addresses.&quot;</span>
+            <span class="p">)</span>
+    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">addresses</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="create_cli"><a class="viewcode-back" href="../../spade.html#spade.cli.create_cli">[docs]</a><span class="k">def</span><span class="w"> </span><span class="nf">create_cli</span><span class="p">():</span>
@@ -145,7 +162,18 @@
         <span class="k">pass</span>
 
     <span class="nd">@cli</span><span class="o">.</span><span class="n">command</span><span class="p">()</span>
-    <span class="nd">@click</span><span class="o">.</span><span class="n">option</span><span class="p">(</span><span class="s2">&quot;--host&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s2">&quot;0.0.0.0&quot;</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">&quot;Server host&quot;</span><span class="p">)</span>
+    <span class="nd">@click</span><span class="o">.</span><span class="n">option</span><span class="p">(</span>
+        <span class="s2">&quot;--host&quot;</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="s2">&quot;localhost&quot;</span><span class="p">,</span>
+        <span class="n">show_default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">&quot;XMPP domain of the server: the agents&#39; JIDs are name@&lt;host&gt;&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="nd">@click</span><span class="o">.</span><span class="n">option</span><span class="p">(</span>
+        <span class="s2">&quot;--bind&quot;</span><span class="p">,</span>
+        <span class="n">multiple</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">callback</span><span class="o">=</span><span class="n">validate_bind</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">&quot;IPv4 address to listen on (repeatable). By default, the host and the local IP&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="nd">@click</span><span class="o">.</span><span class="n">option</span><span class="p">(</span><span class="s2">&quot;--client_port&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">5222</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">&quot;Client port&quot;</span><span class="p">)</span>
     <span class="nd">@click</span><span class="o">.</span><span class="n">option</span><span class="p">(</span><span class="s2">&quot;--server_port&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">5269</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">&quot;Server port&quot;</span><span class="p">)</span>
     <span class="nd">@click</span><span class="o">.</span><span class="n">option</span><span class="p">(</span><span class="s2">&quot;--debug&quot;</span><span class="p">,</span> <span class="n">is_flag</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">&quot;Enables debug mode&quot;</span><span class="p">)</span>
@@ -166,14 +194,23 @@
     <span class="nd">@click</span><span class="o">.</span><span class="n">option</span><span class="p">(</span>
         <span class="s2">&quot;--memory&quot;</span><span class="p">,</span> <span class="n">is_flag</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">&quot;Use an in-memory database&quot;</span>
     <span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">client_port</span><span class="p">,</span> <span class="n">server_port</span><span class="p">,</span> <span class="n">debug</span><span class="p">,</span> <span class="n">timeout</span><span class="p">,</span> <span class="n">db</span><span class="p">,</span> <span class="n">purge</span><span class="p">,</span> <span class="n">memory</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">bind</span><span class="p">,</span> <span class="n">client_port</span><span class="p">,</span> <span class="n">server_port</span><span class="p">,</span> <span class="n">debug</span><span class="p">,</span> <span class="n">timeout</span><span class="p">,</span> <span class="n">db</span><span class="p">,</span> <span class="n">purge</span><span class="p">,</span> <span class="n">memory</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Launch an XMPP server&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="n">check_port_in_use</span><span class="p">(</span><span class="n">client_port</span><span class="p">,</span> <span class="n">host</span><span class="p">):</span>
-            <span class="n">click</span><span class="o">.</span><span class="n">echo</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error: The port </span><span class="si">{</span><span class="n">client_port</span><span class="si">}</span><span class="s2"> is already in use.&quot;</span><span class="p">)</span>
-            <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">check_port_in_use</span><span class="p">(</span><span class="n">server_port</span><span class="p">,</span> <span class="n">host</span><span class="p">):</span>
-            <span class="n">click</span><span class="o">.</span><span class="n">echo</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error: The port </span><span class="si">{</span><span class="n">server_port</span><span class="si">}</span><span class="s2"> is already in use.&quot;</span><span class="p">)</span>
-            <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">host</span> <span class="o">==</span> <span class="s2">&quot;0.0.0.0&quot;</span><span class="p">:</span>
+            <span class="c1"># Up to SPADE 4.1.4 the host was also the listening address. Now it is</span>
+            <span class="c1"># the XMPP domain, and 0.0.0.0 would leave agent@localhost unreachable.</span>
+            <span class="n">click</span><span class="o">.</span><span class="n">echo</span><span class="p">(</span>
+                <span class="s2">&quot;Warning: --host is the XMPP domain of the server. &quot;</span>
+                <span class="s2">&quot;Using --host localhost --bind 0.0.0.0 instead of --host 0.0.0.0.&quot;</span>
+            <span class="p">)</span>
+            <span class="n">host</span> <span class="o">=</span> <span class="s2">&quot;localhost&quot;</span>
+            <span class="n">bind</span> <span class="o">=</span> <span class="n">bind</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">&quot;0.0.0.0&quot;</span><span class="p">]</span>
+
+        <span class="k">for</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">bind</span> <span class="ow">or</span> <span class="p">[</span><span class="n">host</span><span class="p">]:</span>
+            <span class="k">for</span> <span class="n">port</span> <span class="ow">in</span> <span class="p">(</span><span class="n">client_port</span><span class="p">,</span> <span class="n">server_port</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">check_port_in_use</span><span class="p">(</span><span class="n">port</span><span class="p">,</span> <span class="n">address</span><span class="p">):</span>
+                    <span class="n">click</span><span class="o">.</span><span class="n">echo</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error: The port </span><span class="si">{</span><span class="n">port</span><span class="si">}</span><span class="s2"> is already in use.&quot;</span><span class="p">)</span>
+                    <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 
         <span class="n">logger</span><span class="o">.</span><span class="n">remove</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">debug</span><span class="p">:</span>
@@ -191,6 +228,7 @@
         <span class="n">server</span> <span class="o">=</span> <span class="n">Server</span><span class="p">(</span>
             <span class="n">Parameters</span><span class="p">(</span>
                 <span class="n">host</span><span class="o">=</span><span class="n">host</span><span class="p">,</span>
+                <span class="n">bind_addresses</span><span class="o">=</span><span class="n">bind</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
                 <span class="n">client_port</span><span class="o">=</span><span class="n">client_port</span><span class="p">,</span>
                 <span class="n">server_port</span><span class="o">=</span><span class="n">server_port</span><span class="p">,</span>
                 <span class="n">connection_timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>

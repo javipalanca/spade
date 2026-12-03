@@ -371,7 +371,6 @@
 <div class="viewcode-block" id="PresenceManager.handle_subscription"><a class="viewcode-back" href="../../spade.html#spade.presence.PresenceManager.handle_subscription">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">handle_subscription</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">presence</span><span class="p">:</span> <span class="n">Presence</span><span class="p">):</span>
         <span class="n">peer_jid</span> <span class="o">=</span> <span class="n">presence</span><span class="p">[</span><span class="s2">&quot;from&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">bare</span>
         <span class="n">subscription_type</span> <span class="o">=</span> <span class="n">presence</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span>
-        <span class="n">ask</span> <span class="o">=</span> <span class="n">presence</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ask&quot;</span><span class="p">,</span> <span class="s2">&quot;none&quot;</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">peer_jid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">contacts</span><span class="p">:</span>
             <span class="c1"># Create a new contact if it doesn&#39;t exist</span>
@@ -379,7 +378,7 @@
                 <span class="n">jid</span><span class="o">=</span><span class="n">JID</span><span class="p">(</span><span class="n">peer_jid</span><span class="p">),</span>
                 <span class="n">name</span><span class="o">=</span><span class="n">peer_jid</span><span class="p">,</span>
                 <span class="n">subscription</span><span class="o">=</span><span class="s2">&quot;none&quot;</span><span class="p">,</span>
-                <span class="n">ask</span><span class="o">=</span><span class="n">ask</span><span class="p">,</span>
+                <span class="n">ask</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">,</span>
                 <span class="n">groups</span><span class="o">=</span><span class="p">[],</span>
             <span class="p">)</span>
 
