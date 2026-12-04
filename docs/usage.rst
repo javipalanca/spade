@@ -56,6 +56,11 @@ connect to a port other than 5222 with the ``port`` parameter of the agent:
 
 .. note:: The HTTP server of the file transfers (XEP-0363) of PyJabber always listens on the port 9090.
 
+.. warning:: Call ``spade.run()`` inside ``if __name__ == "__main__":`` when you use the embedded server, as in the
+    examples. PyJabber runs some work in other processes and, since Python 3.14, Python starts them importing the
+    main module again (the ``forkserver`` method on Linux, ``spawn`` on Windows and macOS): without that guard the
+    program is run again in each process, and the agents cannot connect.
+
 
 
 SPADE CLI command

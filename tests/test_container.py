@@ -391,17 +391,33 @@ async def test_start_agents_accepts_a_single_agent():
 
 
 def _free_port():
+    """A free port below the ephemeral range, which outgoing connections use."""
+    import random
     import socket
 
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    while True:
+        port = random.randint(20000, 32000)
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
 
 
 def test_run_with_the_embedded_server_in_other_ports(tmp_path):
     """The embedded server and the agents in ports that are not the default ones."""
-    client_port, server_port = _free_port(), _free_port()
-    result = _run_script(
+    for _ in range(3):  # again if another process takes a port in the meantime
+        client_port, server_port = _free_port(), _free_port()
+        result = _embedded_server_script(tmp_path, client_port, server_port)
+        if "already in use" not in result.stderr:
+            break
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["received:", "hello", "done"]
+
+
+def _embedded_server_script(tmp_path, client_port, server_port):
+    return _run_script(
         tmp_path,
         f"""
         import spade
@@ -427,18 +443,18 @@ def test_run_with_the_embedded_server_in_other_ports(tmp_path):
             await sender.send(Message(to="receiver@localhost", body="hello"))
             await spade.wait_until_finished(receiver)
 
-        spade.run(
-            main(),
-            embedded_xmpp_server=True,
-            xmpp_server_options={{
-                "client_port": {client_port}, "server_port": {server_port}
-            }},
-        )
-        print("done")
+        # PyJabber runs processes: in Python 3.14 they import this module again
+        if __name__ == "__main__":
+            spade.run(
+                main(),
+                embedded_xmpp_server=True,
+                xmpp_server_options={{
+                    "client_port": {client_port}, "server_port": {server_port}
+                }},
+            )
+            print("done")
         """,
     )
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.split() == ["received:", "hello", "done"]
 
 
 def test_run_with_the_embedded_server_in_a_port_in_use():
