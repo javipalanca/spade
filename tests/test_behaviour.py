@@ -2170,6 +2170,20 @@ async def test_wait_until_finished_returns_at_once_with_stopped_agents():
     await asyncio.wait_for(spade.wait_until_finished(agent), 0.5)
 
 
+async def test_wait_until_finished_cancelled_stops_the_agents():
+    """E.g. Ctrl+C in asyncio.run(): the main task is cancelled."""
+    import spade
+
+    agents = [await started_agent(), await started_agent()]
+    waiting = asyncio.ensure_future(spade.wait_until_finished(agents))
+    await asyncio.sleep(0.05)
+    waiting.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await waiting
+
+    assert not any(agent.is_alive() for agent in agents)
+
+
 async def test_periodic_behaviour_with_a_timezone_aware_start_at():
     class Periodic(PeriodicBehaviour):
         async def run(self):

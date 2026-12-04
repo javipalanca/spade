@@ -675,18 +675,10 @@ class FIPAMessageParser:
             "=" * 60,
         ]
 
-        # Show body if it's short
+        # Show body if it's short (parse_body() returns JSON data or the body string)
         if len(self.message.body) < 500:
-            try:
-                parsed = self.parse_body()
-                lines.append("Content:")
-                lines.append(json.dumps(parsed, indent=2, ensure_ascii=False))
-            except (json.JSONDecodeError, TypeError):
-                lines.append("Content (raw):")
-                preview = self.message.body[:200]
-                if len(self.message.body) > 200:
-                    preview += "..."
-                lines.append(preview)
+            lines.append("Content:")
+            lines.append(json.dumps(self.parse_body(), indent=2, ensure_ascii=False))
 
         lines.append("=" * 60)
 

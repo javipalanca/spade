@@ -462,3 +462,18 @@ def test_print_debug_info():
     assert "Performative: inform" in info
     assert "From: sender@localhost" in info
     assert '"temperature": 21' in info
+
+
+@pytest.mark.parametrize(
+    "body, content",
+    [("plain text", '"plain text"'), ('{"a": 1}', '"a": 1'), ("x" * 600, None)],
+)
+def test_print_debug_info_content(body, content):
+    msg = Message(to="receiver@localhost", body=body, metadata={"language": "string"})
+
+    info = FIPAMessageParser(msg).print_debug_info()
+
+    if content is None:  # a long body is not shown
+        assert "Content:" not in info
+    else:
+        assert "Content:" in info and content in info
