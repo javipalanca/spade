@@ -361,3 +361,34 @@ def test_validate_fipa_message_json_body_with_string_language():
     # Should pass because JSON validation only happens when language == 'json'
     assert is_valid is True
     assert error_msg == ""
+
+
+def test_fipa_message_through_xmpp():
+    """The FIPA metadata reach the receiver, and templates and the parser work."""
+    import slixmpp
+    from spade.template import Template
+
+    original = (
+        FIPAMessageBuilder("a@localhost", "b@localhost")
+        .set_performative("request")
+        .set_body({"action": "move"})
+        .build()
+    )
+    assert original.get_metadata("performative") == "request"
+
+    stanza = original.prepare(slixmpp.ClientXMPP("a@localhost", "x"))
+    received = Message.from_node(stanza)
+    assert received.metadata == original.metadata
+    assert Template(metadata={"performative": "request"}).match(received)
+
+    parser = FIPAMessageParser(received)
+    assert parser.get_performative() == "request"
+    assert parser.parse_body() == {"action": "move"}
+    assert parser.is_valid_fipa_message()
+
+    reply = FIPAMessageBuilder.create_response_message(received, {"ok": True})
+    assert str(reply.to) == "a@localhost"
+    assert reply.get_metadata("in-reply-to") == original.get_metadata("reply-with")
+    assert reply.get_metadata("conversation-id") == original.get_metadata(
+        "conversation-id"
+    )
