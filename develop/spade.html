@@ -305,12 +305,20 @@ This coroutine may be overloaded.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="spade.agent.Agent.start">
-<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">start</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">auto_register</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="_modules/spade/agent.html#Agent.start"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#spade.agent.Agent.start" title="Permalink to this definition"></a></dt>
+<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">start</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">auto_register</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">10.0</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="_modules/spade/agent.html#Agent.start"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#spade.agent.Agent.start" title="Permalink to this definition"></a></dt>
 <dd><p>Starts this agent.</p>
-<dl class="simple">
-<dt>Args:</dt><dd><p>auto_register (bool): register the agent in the server (Default value = True)</p>
+<dl>
+<dt>Args:</dt><dd><p>auto_register (bool): register the agent in the server (Default value = True)
+timeout (float, optional): seconds to wait for the connection to the</p>
+<blockquote>
+<div><p>XMPP server, retrying, before raising <code class="docutils literal notranslate"><span class="pre">ConnectionFailure</span></code>
+(None: no limit) (Default value = 10.0)</p>
+</div></blockquote>
 </dd>
 <dt>Returns:</dt><dd><p>None</p>
+</dd>
+<dt>Raises:</dt><dd><p>ConnectionFailure: if the agent could not connect to the server in time
+AuthenticationFailure: if the server rejected the credentials</p>
 </dd>
 </dl>
 </dd></dl>
@@ -369,6 +377,13 @@ this call is not blocking.</p>
 <dt class="sig sig-object py" id="spade.agent.AuthenticationFailure">
 <em class="property"><span class="pre">exception</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">spade.agent.</span></span><span class="sig-name descname"><span class="pre">AuthenticationFailure</span></span><a class="reference internal" href="_modules/spade/agent.html#AuthenticationFailure"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#spade.agent.AuthenticationFailure" title="Permalink to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Exception</span></code></p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="spade.agent.ConnectionFailure">
+<em class="property"><span class="pre">exception</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">spade.agent.</span></span><span class="sig-name descname"><span class="pre">ConnectionFailure</span></span><a class="reference internal" href="_modules/spade/agent.html#ConnectionFailure"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#spade.agent.ConnectionFailure" title="Permalink to this definition"></a></dt>
+<dd><p>Bases: <a class="reference internal" href="#spade.agent.DisconnectedException" title="spade.agent.DisconnectedException"><code class="xref py py-class docutils literal notranslate"><span class="pre">DisconnectedException</span></code></a></p>
+<p>The agent could not connect to the XMPP server in time.</p>
 </dd></dl>
 
 <dl class="py exception">
@@ -892,7 +907,10 @@ and winloop on Windows if available.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="spade.container.run_container">
 <span class="sig-prename descclassname"><span class="pre">spade.container.</span></span><span class="sig-name descname"><span class="pre">run_container</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">main_func</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Coroutine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">embedded_xmpp_server</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="_modules/spade/container.html#run_container"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#spade.container.run_container" title="Permalink to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Runs the main coroutine of a SPADE program, and then stops its agents.</p>
+<p>An exception raised by <code class="docutils literal notranslate"><span class="pre">main_func</span></code> is raised again once the agents are
+stopped and the event loop is closed (a <code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code> just stops SPADE).</p>
+</dd></dl>
 
 </section>
 <section id="module-spade.fipa_message">
@@ -1405,11 +1423,11 @@ without having previously set the corresponding performative.</p>
 <p>Base class for message handling in SPADE.</p>
 <dl class="py property">
 <dt class="sig sig-object py" id="spade.message.MessageBase.body">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">body</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></em><a class="headerlink" href="#spade.message.MessageBase.body" title="Permalink to this definition"></a></dt>
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">body</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></em><a class="headerlink" href="#spade.message.MessageBase.body" title="Permalink to this definition"></a></dt>
 <dd><p>Get body of the message
 Returns:</p>
 <blockquote>
-<div><p>str: the body of the message</p>
+<div><p>str: the body of the message (”” if it has no body)</p>
 </div></blockquote>
 </dd></dl>
 
@@ -1466,6 +1484,16 @@ The message can be a Message object or a Template object.</p>
 <dt>Args:</dt><dd><p>message (spade.message.Message): the message to match to</p>
 </dd>
 <dt>Returns:</dt><dd><p>bool: wether the message matches or not</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="spade.message.MessageBase.metadata">
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">metadata</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></em><a class="headerlink" href="#spade.message.MessageBase.metadata" title="Permalink to this definition"></a></dt>
+<dd><p>Gets the metadata of the message.</p>
+<dl class="simple">
+<dt>Returns:</dt><dd><p>dict: the metadata (names and values are strings)</p>
 </dd>
 </dl>
 </dd></dl>

@@ -219,6 +219,12 @@ but there is a wide range of popular servers with large communities.</p>
 <p>Make sure that <em>spade.run()</em> does not launch the internal server if your dedicated server
 is already running, as this can cause conflicts with the port binding.</p>
 </div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>If the server is not running, <code class="docutils literal notranslate"><span class="pre">agent.start()</span></code> keeps retrying the connection for <code class="docutils literal notranslate"><span class="pre">timeout</span></code> seconds
+(10 by default, e.g. <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">agent.start(timeout=30)</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> waits forever) and then raises
+<code class="docutils literal notranslate"><span class="pre">spade.agent.ConnectionFailure</span></code>.</p>
+</div>
 </section>
 </section>
 <section id="creating-your-first-dummy-agent">

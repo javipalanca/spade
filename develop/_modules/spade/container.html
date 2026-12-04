@@ -218,7 +218,7 @@
 <span class="sd">        Returns:</span>
 <span class="sd">            bool: wether the agent is or is not registered.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="n">jid</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">jid</span><span class="p">)</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">get_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">jid</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
@@ -232,7 +232,7 @@
 <span class="sd">        Raises:</span>
 <span class="sd">            KeyError: if the agent is not found</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span><span class="p">[</span><span class="n">jid</span><span class="p">]</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">jid</span><span class="p">)]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">stop_agents</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">loop</span><span class="o">.</span><span class="n">run_until_complete</span><span class="p">(</span>
@@ -250,7 +250,8 @@
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">to</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">to</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">to</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span><span class="p">[</span><span class="n">to</span><span class="p">]</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+            <span class="c1"># the receiver gets its own copy, as it does through XMPP</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span><span class="p">[</span><span class="n">to</span><span class="p">]</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">_copy</span><span class="p">())</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">await</span> <span class="n">behaviour</span><span class="o">.</span><span class="n">_xmpp_send</span><span class="p">(</span><span class="n">msg</span><span class="o">=</span><span class="n">msg</span><span class="p">)</span>
 
@@ -261,8 +262,15 @@
 <div class="viewcode-block" id="run_container"><a class="viewcode-back" href="../../spade.html#spade.container.run_container">[docs]</a><span class="k">def</span><span class="w"> </span><span class="nf">run_container</span><span class="p">(</span>
     <span class="n">main_func</span><span class="p">:</span> <span class="n">Coroutine</span><span class="p">,</span> <span class="n">embedded_xmpp_server</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># pragma: no cover</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Runs the main coroutine of a SPADE program, and then stops its agents.</span>
+
+<span class="sd">    An exception raised by ``main_func`` is raised again once the agents are</span>
+<span class="sd">    stopped and the event loop is closed (a ``KeyboardInterrupt`` just stops SPADE).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">container</span> <span class="o">=</span> <span class="n">Container</span><span class="p">()</span>
     <span class="n">server</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">try</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">embedded_xmpp_server</span><span class="p">:</span>
@@ -278,7 +286,9 @@
     <span class="k">except</span> <span class="ne">KeyboardInterrupt</span><span class="p">:</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Keyboard interrupt received. Stopping SPADE...&quot;</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># pragma: no cover</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Exception in the event loop: </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
+        <span class="c1"># it is raised again after stopping the agents and closing the loop</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Exception in the event loop: </span><span class="si">{</span><span class="n">e</span><span class="si">!r}</span><span class="s2">. Stopping SPADE...&quot;</span><span class="p">)</span>
+        <span class="n">error</span> <span class="o">=</span> <span class="n">e</span>
 
     <span class="n">container</span><span class="o">.</span><span class="n">stop_agents</span><span class="p">()</span>
 
@@ -303,7 +313,10 @@
 
     <span class="c1"># Close the event loop</span>
     <span class="n">container</span><span class="o">.</span><span class="n">loop</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">&quot;Loop closed&quot;</span><span class="p">)</span></div>
+    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">&quot;Loop closed&quot;</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">error</span></div>
 </pre></div>
 
            </div>
