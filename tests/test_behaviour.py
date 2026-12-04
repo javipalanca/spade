@@ -22,6 +22,12 @@ from spade.behaviour import (
     NotValidTransition,
     BehaviourNotFinishedException,
 )
+from slixmpp.plugins.xep_0363.http_upload import (
+    FileTooBig,
+    HTTPError,
+    UploadServiceNotFound,
+)
+
 from spade.message import Message, SPADE_X_METADATA
 from spade.template import Template
 from .conftest import wait_for_behaviour_is_killed
@@ -1988,6 +1994,77 @@ async def test_download_file(aiohttp_server, tmp_path):
     url = str(server.make_url("/files/missing.bin"))
     assert await behaviour.download_file(url, tmp_path) is None
     assert not (tmp_path / "missing.bin").exists()
+    await agent.stop()
+
+
+@pytest.mark.parametrize(
+    "error, logged",
+    [
+        (UploadServiceNotFound(), "HTTP Upload service not found"),
+        (FileTooBig(10, 5), "exceed the size limits"),
+        (HTTPError(500, "boom"), "HTTP Error during the upload"),
+        (RuntimeError("other"), "Service unavailable"),
+    ],
+)
+async def test_upload_file_errors_return_none(error, logged, caplog):
+    agent = await started_agent()
+    behaviour = Idle()
+    behaviour.set_agent(agent)
+    agent.client["xep_0363"].upload_file = AsyncMock(side_effect=error)
+
+    url = await behaviour.upload_file("f.txt", io.BytesIO(b"x"))
+
+    assert url is None
+    assert logged in caplog.text
+    await agent.stop()
+
+
+async def test_upload_file_returns_the_url_of_the_server():
+    agent = await started_agent()
+    behaviour = Idle()
+    behaviour.set_agent(agent)
+    upload = AsyncMock(return_value="http://server/slot/f.txt")
+    agent.client["xep_0363"].upload_file = upload
+    stream = io.BytesIO(b"x")
+
+    assert await behaviour.upload_file("f.txt", stream) == "http://server/slot/f.txt"
+    upload.assert_awaited_once_with(filename="f.txt", input_file=stream)
+    await agent.stop()
+
+
+async def test_download_file_to_the_current_dir_and_errors(
+    aiohttp_server, tmp_path, monkeypatch
+):
+    from aiohttp import web
+
+    async def data(request):
+        return web.Response(body=b"data")
+
+    app = web.Application()
+    app.router.add_get("/files/data.bin", data)
+    server = await aiohttp_server(app)
+    agent = await started_agent()
+    behaviour = Idle()
+    behaviour.set_agent(agent)
+
+    monkeypatch.chdir(tmp_path)  # no dest_path: the current directory
+    path = await behaviour.download_file(str(server.make_url("/files/data.bin")), None)
+    assert path == tmp_path / "data.bin" and path.read_bytes() == b"data"
+
+    # dest_path must be an existing directory
+    for wrong in (tmp_path / "file.txt", tmp_path / "missing_dir"):
+        with pytest.raises(ValueError):
+            await behaviour.download_file(
+                str(server.make_url("/files/data.bin")), wrong
+            )
+
+    # a connection error is logged and leaves no file
+    url = str(server.make_url("/files/data.bin"))
+    await server.close()
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    assert await behaviour.download_file(url, sub) is None
+    assert not (sub / "data.bin").exists()
     await agent.stop()
 
 
