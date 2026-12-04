@@ -73,6 +73,8 @@ History
   and the Makefile uses uv (``make lint``, ``make test``, ``make coverage``, ``make docs``, ``make xmpp-server``...).
 * Releases are built with ``uv build`` and uploaded with ``uv publish`` (``make release``, token in
   ``UV_PUBLISH_TOKEN``): ``twine``, ``build``, ``wheel`` and ``setuptools`` are no longer development dependencies.
+* A version tag (``X.Y.Z`` or ``vX.Y.Z``) publishes the release on PyPI (``publish.yml`` workflow, with PyPI Trusted
+  Publishing), once checked that the tag is the version of the package.
 * The version is bumped with ``bump-my-version`` (``.bumpversion.toml``): ``bump2version`` and the old ``setup.cfg``
   (which still said 4.1.3) were removed. The wheel is tagged ``py3`` (it was ``py2.py3``).
 * The coverage also measures the code run in subprocesses (``spade.run()``, the cli): the ``pragma: no cover`` of

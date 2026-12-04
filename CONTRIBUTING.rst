@@ -127,8 +127,23 @@ Tips
 To run a subset of tests::
 
     With uv:
-    $ uv run pytest tests.test_agent
+    $ uv run pytest tests/test_agent.py
 
     Or with traditional tools:
-    $ pytest tests.test_agent
+    $ pytest tests/test_agent.py
+
+Deploying
+---------
+
+A reminder for the maintainers on how to deploy. Make sure all your changes are committed (including an entry in
+HISTORY.rst) in the release commit of ``master``. Then run::
+
+    $ uv run bump-my-version bump patch  # possible: major / minor / patch
+    $ git commit -am "Bump version: X.Y.Z"
+    $ git tag X.Y.Z
+    $ git push origin master --tags
+
+The tag runs the ``publish.yml`` workflow, which checks that the tag is the version of the package, builds it with
+``uv build`` and publishes it on PyPI with ``uv publish`` (PyPI Trusted Publishing, no token). ``make release``
+publishes from a local copy instead (with a token in ``UV_PUBLISH_TOKEN``).
 
