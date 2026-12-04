@@ -76,6 +76,10 @@ History
   cli, the registration and the connection errors: 99% of coverage.
 * The API documentation understands the Google style docstrings (``sphinx.ext.napoleon``): ``Args:``,
   ``Returns:`` and ``Raises:`` are shown as fields, instead of docutils errors.
+* ``spade.run(main(), embedded_xmpp_server=True, xmpp_server_options={...})`` configures the embedded XMPP server
+  (``client_port``, ``server_port``, ``host``, ...: the parameters of the PyJabber server). If its ports are in use,
+  ``spade.run()`` raises an ``OSError`` that says so (it ended with exit code 1 and no message). The ``port`` of
+  ``Agent`` (the port of the XMPP server) is documented.
 * The documentation builds without warnings, and the API reference includes ``spade.fipa_message``.
 * Fixed ``PresenceManager.unsubscribed()``: when a contact cancels (or denies) our subscription, ``both`` becomes
   ``from`` and ``to`` becomes ``none`` (RFC 6121). It did the opposite (as if the contact had unsubscribed from us).

@@ -35,6 +35,27 @@ This is the preferred method for launching SPADE scripts, as it eliminates the n
 .. note:: The launched server will use *localhost* as its host. Keep this in mind when creating agents and assigning their JIDs.
     A valid JID would be something like *agent1@localhost* or *agent1@127.0.0.1*
 
+The embedded server listens on the default XMPP ports (5222 for the agents and 5269 for other servers). If they are
+in use (e.g. by another XMPP server), ``spade.run()`` raises an ``OSError`` before running the coroutine. The
+optional parameter ``xmpp_server_options`` configures the embedded server: ``client_port``, ``server_port``,
+``host`` (the XMPP domain, ``localhost`` by default) and the other parameters of the PyJabber server. The agents
+connect to a port other than 5222 with the ``port`` parameter of the agent:
+
+.. code-block:: python
+
+    async def main():
+        dummy = DummyAgent("dummy@localhost", "your_password", port=6222)
+        await dummy.start()
+
+    if __name__ == "__main__":
+        spade.run(
+            main(),
+            embedded_xmpp_server=True,
+            xmpp_server_options={"client_port": 6222, "server_port": 6269},
+        )
+
+.. note:: The HTTP server of the file transfers (XEP-0363) of PyJabber always listens on the port 9090.
+
 
 
 SPADE CLI command

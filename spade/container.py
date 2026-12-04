@@ -1,5 +1,7 @@
 import asyncio
+import errno
 import logging
+import socket
 import sys
 import threading
 from contextlib import suppress
@@ -153,13 +155,62 @@ class Container(object):
         self.loop.run_until_complete(coro)
 
 
-def run_container(main_func: Coroutine, embedded_xmpp_server: bool = False) -> None:
+def check_port_in_use(port: int, host: str = "0.0.0.0") -> bool:
+    """Checks if a port is in use"""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            return s.connect_ex((host, port)) == 0
+        except OSError:  # e.g. a domain that does not resolve
+            return False
+
+
+def _embedded_server_parameters(options: Optional[dict]) -> Parameters:
+    """The parameters of the embedded XMPP server, whose ports must be free."""
+    parameters = Parameters(
+        **{"host": "localhost", "database_in_memory": True, **(options or {})}
+    )
+    for address in parameters.bind_addresses or [parameters.host]:
+        for port in (parameters.client_port, parameters.server_port):
+            if check_port_in_use(port, address):
+                raise OSError(
+                    errno.EADDRINUSE,
+                    f"The port {port} of {address} is already in use (is another XMPP "
+                    "server running?). The embedded server can use other ports, e.g. "
+                    "xmpp_server_options={'client_port': 6222, 'server_port': 6269}",
+                )
+    return parameters
+
+
+def run_container(
+    main_func: Coroutine,
+    embedded_xmpp_server: bool = False,
+    xmpp_server_options: Optional[dict] = None,
+) -> None:
     """
     Runs the main coroutine of a SPADE program, and then stops its agents.
 
     An exception raised by ``main_func`` is raised again once the agents are
     stopped and the event loop is closed (a ``KeyboardInterrupt`` just stops SPADE).
+
+    Args:
+        main_func (Coroutine): the main coroutine of the program.
+        embedded_xmpp_server (bool): run an XMPP server (PyJabber) while the program
+            runs, with the domain ``localhost`` and an in-memory database.
+        xmpp_server_options (dict, optional): options of the embedded XMPP server,
+            the parameters of the PyJabber server: ``client_port`` (5222, the port
+            of the agents), ``server_port`` (5269), ``host`` (``"localhost"``, the
+            XMPP domain), ``bind_addresses``, ``database_in_memory`` (True),
+            ``database_path``... Example: ``{"client_port": 6222}``.
     """
+    if xmpp_server_options and not embedded_xmpp_server:
+        main_func.close()
+        raise ValueError("xmpp_server_options needs embedded_xmpp_server=True")
+    if embedded_xmpp_server:
+        try:
+            parameters = _embedded_server_parameters(xmpp_server_options)
+        except Exception:
+            main_func.close()  # it is not run
+            raise
     container = Container()
     server = None
     error = None
@@ -167,12 +218,20 @@ def run_container(main_func: Coroutine, embedded_xmpp_server: bool = False) -> N
     try:
         if embedded_xmpp_server:
             loguru.logger.remove()  # Silent server
-            server_instance = Server(
-                Parameters(host="localhost", database_in_memory=True)
-            )
+            server_instance = Server(parameters)
             server = container.loop.create_task(server_instance.start())
-            container.run(server_instance.ready.wait())
-            logger.info("SPADE XMPP server running on localhost:5222")
+            try:
+                container.run(server_instance.ready.wait())
+            except SystemExit:  # PyJabber could not listen (e.g. a port in use)
+                # its SystemExit leaves the loop once per task: let the server end
+                with suppress(SystemExit):
+                    container.run(server)
+                raise RuntimeError("The embedded XMPP server could not start") from None
+            logger.info(
+                "SPADE XMPP server running on %s:%s",
+                parameters.host,
+                parameters.client_port,
+            )
 
         container.run(main_func)
     except KeyboardInterrupt:
@@ -181,13 +240,16 @@ def run_container(main_func: Coroutine, embedded_xmpp_server: bool = False) -> N
         # it is raised again after stopping the agents and closing the loop
         logger.error(f"Exception in the event loop: {e!r}. Stopping SPADE...")
         error = e
+        main_func.close()  # if it was not run (no-op if it was)
 
     container.stop_agents()
 
     # Close server
-    if embedded_xmpp_server and server:
+    if server is not None and not server.done():
         server.cancel()
         container.run(server)
+    elif server is not None and not server.cancelled():
+        server.exception()  # retrieved: it is the cause of the RuntimeError above
 
     # Cancel all pending tasks
     tasks = asyncio.all_tasks(loop=container.loop)

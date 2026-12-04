@@ -68,7 +68,9 @@ class Agent(object):
         Args:
           jid (str): The identifier of the agent in the form username@server
           password (str): The password to connect to the server
-          verify_security (bool): Weather to verify or not the SSL certificates
+          port (int): The port of the XMPP server (Default value = 5222). The agent
+            connects to the server of its domain (``server``) in that port.
+          verify_security (bool): Whether to verify or not the SSL certificates
         """
         self.jid = JID(jid)
         self.password = password

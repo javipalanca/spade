@@ -2,7 +2,6 @@ import ipaddress
 import sys
 import click
 import spade
-import socket
 
 from pyjabber.server import Server
 from pyjabber.server_parameters import Parameters
@@ -10,14 +9,7 @@ from rich.console import Console
 from rich.panel import Panel
 from loguru import logger
 
-
-def check_port_in_use(port, host="0.0.0.0"):
-    """Checks if a port is in use"""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        try:
-            return s.connect_ex((host, port)) == 0
-        except OSError:  # e.g. a domain that does not resolve
-            return False
+from spade.container import check_port_in_use
 
 
 def validate_bind(ctx, param, addresses):

@@ -388,3 +388,120 @@ async def test_start_agents_accepts_a_single_agent():
     await spade.start_agents(agent)
     assert agent.is_alive()
     await agent.stop()
+
+
+def _free_port():
+    import socket
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def test_run_with_the_embedded_server_in_other_ports(tmp_path):
+    """The embedded server and the agents in ports that are not the default ones."""
+    client_port, server_port = _free_port(), _free_port()
+    result = _run_script(
+        tmp_path,
+        f"""
+        import spade
+        from spade.agent import Agent
+        from spade.behaviour import OneShotBehaviour
+        from spade.message import Message
+
+        class Receiver(Agent):
+            class Recv(OneShotBehaviour):
+                async def run(self):
+                    msg = await self.receive(timeout=10)
+                    print("received:", msg.body if msg else None)
+                    await self.agent.stop()
+
+            async def setup(self):
+                self.add_behaviour(self.Recv())
+
+        async def main():
+            receiver = Receiver("receiver@localhost", "x", port={client_port})
+            sender = Agent("sender@localhost", "x", port={client_port})
+            await receiver.start()
+            await sender.start()
+            await sender.send(Message(to="receiver@localhost", body="hello"))
+            await spade.wait_until_finished(receiver)
+
+        spade.run(
+            main(),
+            embedded_xmpp_server=True,
+            xmpp_server_options={{
+                "client_port": {client_port}, "server_port": {server_port}
+            }},
+        )
+        print("done")
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["received:", "hello", "done"]
+
+
+def test_run_with_the_embedded_server_in_a_port_in_use():
+    import errno
+    import socket
+
+    from spade.container import run_container
+
+    async def main():
+        pass  # pragma: no cover (not run)
+
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = busy.getsockname()[1]
+        with pytest.raises(OSError, match=f"The port {port} .* already in use") as e:
+            run_container(
+                main(),
+                embedded_xmpp_server=True,
+                xmpp_server_options={"client_port": port},
+            )
+    assert e.value.errno == errno.EADDRINUSE
+
+
+def test_xmpp_server_options_need_the_embedded_server():
+    from spade.container import run_container
+
+    async def main():
+        pass  # pragma: no cover (not run)
+
+    with pytest.raises(ValueError, match="embedded_xmpp_server=True"):
+        run_container(main(), xmpp_server_options={"client_port": 6222})
+
+
+def test_run_when_the_embedded_server_cannot_listen(tmp_path):
+    """The port is taken after the check: PyJabber raises SystemExit."""
+    result = _run_script(
+        tmp_path,
+        """
+        import socket
+        import spade
+        import spade.container
+
+        spade.container.check_port_in_use = lambda port, host: False
+        busy = socket.socket()
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+
+        async def main():
+            print("main run")
+
+        try:
+            spade.run(
+                main(),
+                embedded_xmpp_server=True,
+                xmpp_server_options={"client_port": busy.getsockname()[1]},
+            )
+        except RuntimeError as e:
+            print("error:", e)
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "main run" not in result.stdout
+    assert "error: The embedded XMPP server could not start" in result.stdout
+    assert "never retrieved" not in result.stderr
+    assert "never awaited" not in result.stderr
