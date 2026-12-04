@@ -86,21 +86,19 @@ Ready to contribute? Here's how to set up `spade` for local development.
 
    Now you can make your changes locally.
 
-5. When you're done making changes, check that your changes pass the linter and tests, including testing other Python versions with tox::
+5. When you're done making changes, check that your changes pass the linter and the tests. The tests need an XMPP
+   server: run ``make xmpp-server`` (``uv run spade run --memory``) in another terminal. Then::
 
-    With uv (recommended):
+    $ make lint
+    $ make test
+    $ make test-all
+
+   ``make test-all`` runs the tests on every supported Python version (``uv run --isolated --python 3.X``): uv
+   downloads the versions you do not have. Without make::
+
     $ uv run ruff check spade tests
     $ uv run ruff format --check spade tests
     $ uv run pytest
-    $ uv run tox
-
-    Or with traditional tools:
-    $ ruff check spade tests
-    $ ruff format --check spade tests
-    $ pytest
-    $ tox
-
-   If using traditional tools, make sure to install the development dependencies first with ``pip install -e .[dev]``.
 
 6. Commit your changes and push your branch to GitHub::
 

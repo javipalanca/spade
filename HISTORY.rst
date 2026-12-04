@@ -68,7 +68,11 @@ History
   ran without uvloop) and winloop 0.8.4. ``click`` and ``loguru`` are declared (SPADE imports them; they were only
   installed through PyJabber). ``pytz`` is no longer a dependency (it was not used).
 * Development tools updated: ruff 0.17, pytest 9, pytest-asyncio 1.5, Sphinx 8.1 (6.0 did not run in Python 3.13+),
-  coverage 7.16, tox 4.65 and others. ``pytest-runner`` and ``python-coveralls`` (unused) were removed.
+  coverage 7.16 and others. ``pytest-runner`` and ``python-coveralls`` (unused) were removed.
+* ``tox`` was removed: ``make test-all`` runs the tests on Python 3.10 to 3.14 with ``uv run --isolated --python``,
+  and the Makefile uses uv (``make lint``, ``make test``, ``make coverage``, ``make docs``, ``make xmpp-server``...).
+* Releases are built with ``uv build`` and uploaded with ``uv publish`` (``make release``, token in
+  ``UV_PUBLISH_TOKEN``): ``twine``, ``build``, ``wheel`` and ``setuptools`` are no longer development dependencies.
 * The version is bumped with ``bump-my-version`` (``.bumpversion.toml``): ``bump2version`` and the old ``setup.cfg``
   (which still said 4.1.3) were removed. The wheel is tagged ``py3`` (it was ``py2.py3``).
 * The coverage also measures the code run in subprocesses (``spade.run()``, the cli): the ``pragma: no cover`` of
@@ -79,7 +83,9 @@ History
 * ``spade.run(main(), embedded_xmpp_server=True, xmpp_server_options={...})`` configures the embedded XMPP server
   (``client_port``, ``server_port``, ``host``, ...: the parameters of the PyJabber server). If its ports are in use,
   ``spade.run()`` raises an ``OSError`` that says so (it ended with exit code 1 and no message). The ``port`` of
-  ``Agent`` (the port of the XMPP server) is documented.
+  ``Agent`` (the port of the XMPP server) is documented. The documentation warns that, with the embedded server,
+  ``spade.run()`` must be called inside ``if __name__ == "__main__":`` (in Python 3.14 the agents could not connect
+  without it, because the processes of PyJabber import the main module again).
 * The documentation builds without warnings, and the API reference includes ``spade.fipa_message``.
 * Fixed ``PresenceManager.unsubscribed()``: when a contact cancels (or denies) our subscription, ``both`` becomes
   ``from`` and ``to`` becomes ``none`` (RFC 6121). It did the opposite (as if the contact had unsubscribed from us).

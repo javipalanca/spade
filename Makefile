@@ -1,8 +1,9 @@
 # Variables
-PYTHON = python
 BUILD_DIR = dist
+# the Python versions of test-all
+PYTHON_VERSIONS = 3.10 3.11 3.12 3.13 3.14
 
-.PHONY: clean clean-test clean-pyc clean-build docs help
+.PHONY: clean clean-test clean-pyc clean-build docs help dist
 .DEFAULT_GOAL := help
 define BROWSER_PYSCRIPT
 import os, webbrowser, sys
@@ -25,68 +26,77 @@ for line in sys.stdin:
 		print("%-20s %s" % (target, help))
 endef
 export PRINT_HELP_PYSCRIPT
-BROWSER := python -c "$$BROWSER_PYSCRIPT"
+BROWSER := uv run python -c "$$BROWSER_PYSCRIPT"
 
 help:
-	@python -c "$$PRINT_HELP_PYSCRIPT" < $(MAKEFILE_LIST)
+	@uv run --no-project python -c "$$PRINT_HELP_PYSCRIPT" < $(MAKEFILE_LIST)
 
 clean: clean-build clean-pyc clean-test ## remove all build, test, coverage and Python artifacts
 
-
 clean-build: ## remove build artifacts
 	rm -fr build/
-	rm -fr dist/
+	rm -fr $(BUILD_DIR)/
 	rm -fr .eggs/
-	find . -name '*.egg-info' -exec rm -fr {} +
-	find . -name '*.egg' -exec rm -fr {} +
+	find . -name '*.egg-info' -not -path "./.venv/*" -exec rm -fr {} +
+	find . -name '*.egg' -not -path "./.venv/*" -exec rm -fr {} +
 
 clean-pyc: ## remove Python file artifacts
-	find . -name '*.pyc' -not -path "./.tox/*" -exec rm -f {} +
-	find . -name '*.pyo' -not -path "./.tox/*" -exec rm -f {} +
-	find . -name '*~' -not -path "./.tox/*" -exec rm -f {} +
-	find . -name '__pycache__' -not -path "./.tox/*" -exec rm -fr {} +
+	find . -name '*.pyc' -not -path "./.venv/*" -exec rm -f {} +
+	find . -name '*.pyo' -not -path "./.venv/*" -exec rm -f {} +
+	find . -name '*~' -not -path "./.venv/*" -exec rm -f {} +
+	find . -name '__pycache__' -not -path "./.venv/*" -exec rm -fr {} +
 
 clean-test: ## remove test and coverage artifacts
-	rm -fr .tox/
-	rm -f .coverage
+	rm -f .coverage .coverage.* coverage.xml
 	rm -fr htmlcov/
 
+install-dev: ## create the development environment (.venv) with uv
+	uv sync --extra dev
+
+xmpp-server: ## run the XMPP server that the tests need (in another terminal)
+	uv run spade run --memory
+
 lint: ## check style with ruff
-	ruff check spade tests
+	uv run ruff check spade tests
+	uv run ruff format --check spade tests
 
 format: ## format code with ruff
-	ruff format spade tests
+	uv run ruff format spade tests
 
-test: ## run tests quickly with the default Python
-	pytest
+test: ## run tests quickly with the default Python (needs make xmpp-server)
+	uv run pytest
 
-test-all: ## run tests on every Python version with tox
-	tox
+test-all: ## run tests on every Python version, in temporary environments
+	@for version in $(PYTHON_VERSIONS); do \
+		echo "== Python $$version"; \
+		uv run --isolated --python $$version --extra dev pytest -q || exit 1; \
+	done
 
 coverage: ## check code coverage quickly with the default Python
-	coverage run --source spade -m pytest
-	coverage report -m
-	coverage html
+	uv run coverage erase
+	uv run coverage run -m pytest
+	uv run coverage combine
+	uv run coverage report -m
+	uv run coverage html
 	$(BROWSER) htmlcov/index.html
 
 docs: ## generate Sphinx HTML documentation, including API docs
 	rm -f docs/spade.rst
 	rm -f docs/modules.rst
-	sphinx-apidoc -f --no-toc -o docs/ spade
-	$(MAKE) -C docs clean
-	$(MAKE) -C docs html
+	uv run sphinx-apidoc -f --no-toc -o docs/ spade
+	rm -fr docs/_build
+	uv run sphinx-build -b html -d docs/_build/doctrees docs docs/_build/html
 	$(BROWSER) docs/_build/html/index.html
 
 servedocs: docs ## compile the docs watching for changes
-	watchmedo shell-command -p '*.rst' -c '$(MAKE) -C docs html' -R -D .
-
-release: clean ## package and upload a release
-	$(PYTHON) -m build
-	twine upload $(BUILD_DIR)/*
+	uv run watchmedo shell-command -p '*.rst' -c 'uv run sphinx-build -b html -d docs/_build/doctrees docs docs/_build/html' -R -D .
 
 dist: clean ## builds source and wheel package
-	$(PYTHON) -m build
+	uv build -o $(BUILD_DIR)
 	ls -l $(BUILD_DIR)
 
+release: dist ## package and upload a release (token in UV_PUBLISH_TOKEN)
+	uv publish $(BUILD_DIR)/*
+
 install: clean ## install the package to the active Python's site-packages
-	$(PYTHON) -m pip install .
+	uv pip install .
