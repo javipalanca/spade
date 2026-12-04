@@ -38,7 +38,7 @@ async def start_server_in_loop(runner: AppRunner, hostname: str, port: int, agen
     await runner.setup()
     agent.web.server = aioweb.TCPSite(runner, hostname, port)
     await agent.web.server.start()
-    logger.info(f"Serving on http://{hostname}:{port}/")
+    logger.info("Serving on http://%s:%s/", hostname, port)
 
 
 class WebApp(object):

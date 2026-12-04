@@ -256,7 +256,7 @@ class Agent(object):
         elif result == "disconnected":
             raise DisconnectedException("Error during the connection with the server")
 
-        logger.info(f"Agent {str(self.jid)} connected and authenticated.")
+        logger.info("Agent %s connected and authenticated.", self.jid)
 
     async def setup(self) -> None:
         """
@@ -521,7 +521,7 @@ class Agent(object):
             list(asyncio.Future): a future for the queuing of the message in each matching behaviour.
 
         """
-        logger.debug(f"Got message: {msg}")
+        logger.debug("Got message: %s", msg)
         tasks = []
         matched = False
         for behaviour in (x for x in self.behaviours if x.match(msg)):
@@ -533,7 +533,7 @@ class Agent(object):
                 tasks.append(queued)
             else:  # enqueue() overridden (e.g. to wake up the behaviour)
                 tasks.append(self.submit(behaviour.enqueue(msg)))
-            logger.debug(f"Message enqueued to behaviour: {behaviour}")
+            logger.debug("Message enqueued to behaviour: %s", behaviour)
             self.traces.append(msg, category=str(behaviour))
             matched = True
         if not matched:

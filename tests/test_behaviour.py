@@ -2155,3 +2155,77 @@ async def test_periodic_behaviour_is_not_affected_by_changes_of_the_wall_clock(
     await asyncio.sleep(0.3)
     assert behaviour.runs >= 4
     await agent.stop()
+
+
+# --- efficiency: names of behaviours, FSM states, kill() log level -------------------
+
+
+def test_str_of_a_behaviour_is_its_class_path():
+    class Mine(OneShotBehaviour):
+        async def run(self):
+            pass
+
+    class Other(Mine):
+        pass
+
+    assert str(Mine()) == "OneShotBehaviour/Mine"
+    assert str(Mine()) is str(Mine())  # computed once per class
+    assert str(Other()) == "Mine/Other"
+
+
+async def test_fsm_does_not_reset_its_states_on_each_transition():
+    class Ping(State):
+        async def run(self):
+            self.agent.runs.append("PING")
+            self.set_next_state("PONG")
+
+    class Pong(State):
+        async def run(self):
+            self.agent.runs.append("PONG")
+            self.set_next_state("PING" if len(self.agent.runs) < 6 else "END")
+
+    class End(State):
+        async def run(self):
+            self.agent.runs.append("END")
+
+    fsm = FSMBehaviour()
+    ping, pong, end = Ping(), Pong(), End()
+    fsm.add_state("PING", ping, initial=True)
+    fsm.add_state("PONG", pong)
+    fsm.add_state("END", end)
+    fsm.add_transition("PING", "PONG")
+    fsm.add_transition("PONG", "PING")
+    fsm.add_transition("PONG", "END")
+
+    agent = await started_agent()
+    agent.runs = []
+    linked = []
+    original = State.set_agent
+
+    def set_agent(state, a):
+        linked.append(state)
+        original(state, a)
+
+    State.set_agent = set_agent
+    try:
+        agent.add_behaviour(fsm)
+        await asyncio.wait_for(fsm.join(), 1)
+    finally:
+        State.set_agent = original
+
+    assert agent.runs == ["PING", "PONG"] * 3 + ["END"]
+    assert linked == [ping, pong, end]  # once per state, not once per run
+    assert ping.is_done() and pong.is_done()
+    await agent.stop()
+
+
+async def test_kill_is_logged_at_debug_level(caplog):
+    class Idle(OneShotBehaviour):
+        async def run(self):
+            pass
+
+    behaviour = Idle()
+    with caplog.at_level("DEBUG", logger="spade.behaviour"):
+        behaviour.kill()
+    killing = [r for r in caplog.records if "Killing behaviour" in r.getMessage()]
+    assert [r.levelname for r in killing] == ["DEBUG"]

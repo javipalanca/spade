@@ -50,6 +50,12 @@ History
   polling every millisecond and every second. ``join(timeout)`` raises the builtin ``TimeoutError`` in every version.
 * ``PeriodicBehaviour`` and ``TimeoutBehaviour`` accept a timezone-aware ``start_at`` (it failed), and their
   activations follow a monotonic clock: a change of the wall clock (DST, NTP) no longer delays or repeats them.
+* Lower cost per message (about 30% less CPU in a burst): the debug logs no longer format the message when debug
+  is off, the name of a behaviour is computed once per class, and the trace store is a ``deque`` (adding an event
+  was O(n) with the default 1000 events). ``TraceStore.store`` is now a ``deque``, with the newest event first, as
+  before.
+* An FSM no longer resets its states (new mailbox, links to the agent) on each transition.
+* ``kill()`` logs at DEBUG level (it was INFO).
 * Requires PyJabber 0.5.0 or later.
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.

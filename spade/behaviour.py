@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import time
+import weakref
 from abc import ABCMeta, abstractmethod
 from asyncio import CancelledError
 from datetime import timedelta, datetime
@@ -36,6 +37,9 @@ BUSY_LOOP_WINDOW = 1.0
 _busy_loop_warned: set = set()  # behaviour classes already warned about
 
 _KILLED = object()  # result of a wait interrupted by kill()
+
+# str() of each behaviour class (weak keys: classes created at runtime are freed)
+_behaviour_names: "weakref.WeakKeyDictionary[type, str]" = weakref.WeakKeyDictionary()
 
 # The behaviour whose task is running the current code. Tasks created from a
 # behaviour (asyncio.gather, create_task, Agent.submit) inherit it, so Agent.stop()
@@ -141,11 +145,8 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         # the same events are kept: a join() in progress keeps waiting on them
         if self._is_done is None:
             self._is_done = asyncio.Event()
-        self._is_done.set()
-        if self._ended is None:
             self._ended = asyncio.Event()
-        else:
-            self._ended.clear()
+        self._mark_running()
         self.queue = Mailbox()
         self.presence = agent.presence
         self.web = agent.web
@@ -240,6 +241,11 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         self._is_done.clear()
         self._ended.set()
 
+    def _mark_running(self) -> None:
+        """The behaviour runs (again): is_done() is False and join() waits."""
+        self._is_done.set()
+        self._ended.clear()
+
     def kill(self, exit_code: Optional[Any] = None) -> None:
         """
         Stops the behaviour
@@ -251,7 +257,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         self._force_kill.set()
         if exit_code is not None:
             self._exit_code = exit_code
-        logger.info("Killing behavior {0} with exit code: {1}".format(self, exit_code))
+        logger.debug("Killing behaviour %s with exit code: %s", self, exit_code)
         self._interrupt_wait()
 
     def _interrupt_wait(self) -> None:
@@ -481,7 +487,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         """
         if msg.empty_sender():
             msg.sender = str(self.agent.jid)
-            logger.debug(f"Adding agent's jid as sender to message: {msg}")
+            logger.debug("Adding agent's jid as sender to message: %s", msg)
         await self.agent.container.send(msg, self)
         msg.sent = True
         self.agent.traces.append(msg, category=str(self))
@@ -665,10 +671,16 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
             filepath.unlink(missing_ok=True)  # do not leave half a file
 
     def __str__(self) -> str:
-        return "{}/{}".format(
-            "/".join(base.__name__ for base in self.__class__.__bases__),
-            self.__class__.__name__,
-        )
+        # it names the traces of every message: computed once per class
+        cls = self.__class__
+        try:
+            return _behaviour_names[cls]
+        except KeyError:
+            name = "{}/{}".format(
+                "/".join(base.__name__ for base in cls.__bases__), cls.__name__
+            )
+            _behaviour_names[cls] = name
+            return name
 
 
 class OneShotBehaviour(CyclicBehaviour, metaclass=ABCMeta):
@@ -894,9 +906,12 @@ class FSMBehaviour(CyclicBehaviour):
 
     async def _run(self) -> None:
         behaviour = self._states[self.current_state]
-        behaviour.set_agent(self.agent)
-        behaviour.receive = self.receive
-        logger.info(f"FSM running state {self.current_state}")
+        if behaviour.agent is not self.agent:
+            behaviour.set_agent(self.agent)
+            behaviour.receive = self.receive
+        else:  # it ran before: it is just running again
+            behaviour._mark_running()
+        logger.info("FSM running state %s", self.current_state)
         try:
             await behaviour.on_start()
         except Exception as e:
@@ -931,7 +946,9 @@ class FSMBehaviour(CyclicBehaviour):
         if dest:
             try:
                 if self.is_valid_transition(self.current_state, dest):
-                    logger.info(f"FSM transiting from {self.current_state} to {dest}.")
+                    logger.info(
+                        "FSM transiting from %s to %s.", self.current_state, dest
+                    )
                     self.current_state = dest
             except NotValidState as e:
                 logger.error(
