@@ -38,7 +38,8 @@ jobs:
     - name: Run coverage
       run: |
         uv run coverage erase
-        uv run coverage run --source=spade -m pytest -q
+        uv run coverage run -m pytest -q
+        uv run coverage combine
         uv run coverage xml -o coverage.xml
     - name: Coveralls
       uses: javipalanca/coveralls-python-action@develop

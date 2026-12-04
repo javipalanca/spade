@@ -2337,3 +2337,65 @@ async def test_a_state_receives_the_messages_of_the_fsm(added_before_start):
 
     assert agent.got.body == "one" and agent.again.body == "two"
     await agent.stop()
+
+
+async def test_kill_from_another_thread_interrupts_receive():
+    import threading
+
+    agent = await started_agent()
+    behaviour = Recorder(timeout=10)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.1)
+
+    thread = threading.Thread(target=behaviour.kill, kwargs={"exit_code": 4})
+    thread.start()
+    thread.join()
+    await asyncio.wait_for(behaviour.join(), 1)
+
+    assert behaviour.events == ["finally", "on_end"]
+    assert behaviour.exit_code == 4
+    await agent.stop()
+
+
+async def test_receive_woken_without_a_message_after_the_timeout():
+    """Another coroutine took the message, and the time is over: no wait again."""
+    agent = await started_agent()
+    behaviour = Recorder(timeout=0.05)
+
+    async def message_taken_by_another_coroutine(timeout, for_message=False):
+        await asyncio.sleep(0.1)
+        return True  # woken by a message... that is no longer in the mailbox
+
+    behaviour._wait = message_taken_by_another_coroutine
+    agent.add_behaviour(behaviour)
+    await asyncio.wait_for(behaviour.join(), 1)
+
+    assert behaviour.events == [("received", None), "finally", "on_end"]
+    await agent.stop()
+
+
+async def test_a_state_added_after_the_fsm_is_added_to_the_agent():
+    class First(State):
+        async def run(self):
+            self.set_next_state("LATE")
+
+    class Late(State):
+        async def run(self):
+            self.agent.late_ran = self.agent is not None
+            self.agent.got = await self.receive(timeout=2)
+
+    agent = await started_agent()
+    agent.late_ran, agent.got = False, None
+    fsm = FSMBehaviour()
+    fsm.add_state("FIRST", First(), initial=True)
+    agent.add_behaviour(fsm)
+    # a state added once the FSM belongs to the agent
+    late = Late()
+    fsm.add_state("LATE", late)
+    fsm.add_transition("FIRST", "LATE")
+    agent.dispatch(Message(to=str(agent.jid), body="hi"))
+    await asyncio.wait_for(fsm.join(), 3)
+
+    assert late.agent is agent
+    assert agent.late_ran and agent.got.body == "hi"
+    await agent.stop()

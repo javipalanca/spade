@@ -26,6 +26,8 @@ def run():
             (params,), _ = server.call_args
             return params, result.output, in_use
 
+        invoke.logger = spade_cli.logger
+
         yield invoke
 
 
@@ -83,3 +85,18 @@ def test_port_in_use_exits_with_error():
 
 def test_check_port_in_use_with_an_unresolvable_host():
     assert spade_cli.check_port_in_use(5222, "no-such-host.invalid") is False
+
+
+@pytest.mark.parametrize("args, level", [((), "INFO"), (("--debug",), "DEBUG")])
+def test_log_level(run, args, level):
+    run(*args)
+    _, kwargs = run.logger.add.call_args
+    assert kwargs["level"] == level
+
+
+def test_version():
+    import spade
+
+    result = CliRunner().invoke(spade_cli.cli, ["version"])
+    assert result.exit_code == 0
+    assert result.output.strip() == spade.__version__

@@ -202,9 +202,7 @@ class Agent(object):
     async def _default_hook_plugin_after_connection(self) -> None:
         """Kept for backwards compatibility: override the hook instead."""
 
-    async def _async_connect(
-        self, timeout: Optional[float] = 10.0
-    ) -> None:  # pragma: no cover
+    async def _async_connect(self, timeout: Optional[float] = 10.0) -> None:
         """connect and authenticate to the XMPP server. Async mode."""
 
         self.client.connected_event = asyncio.Event()

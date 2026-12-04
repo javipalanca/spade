@@ -621,3 +621,58 @@ async def test_internal_templates_post_the_actions(aiohttp_client):
     assert "/spade/behaviour/CyclicBehaviour/Looping/kill/" in actions
     assert not sel.css('a[href$="/kill/"], a[href="/spade/stop"]')
     await agent.stop()
+
+
+async def test_get_agent_whose_presence_has_no_show(aiohttp_client):
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+    contact = Mock()
+    contact.get_presence.return_value.show = None
+    agent.presence.contacts["friend@localhost"] = contact
+
+    response = await client.get("/spade/agent/friend@localhost/")
+
+    assert response.status == 200
+    sel = Selector(text=await response.text())
+    assert sel.css("section.content-header > h1::text").get().strip() == (
+        "friend@localhost"
+    )
+
+    await agent.stop()
+
+
+async def test_get_agent_with_an_unexpected_error(aiohttp_client):
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+    contact = Mock()
+    contact.get_presence.side_effect = RuntimeError("boom")
+    agent.presence.contacts["friend@localhost"] = contact
+
+    with LogCapture("spade.Web") as log:
+        response = await client.get("/spade/agent/friend@localhost/")
+
+    assert response.status == 500
+    log.check_present(("spade.Web", "ERROR", "boom"))
+
+    await agent.stop()
+
+
+async def test_unsubscribe_agent_error_is_logged(aiohttp_client, jid):
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    agent.client.send_presence = Mock(side_effect=RuntimeError("boom"))
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+
+    with LogCapture("spade.Web") as log:
+        response = await client.post(f"/spade/agent/unsubscribe/{jid}/")
+
+    assert str(response.url.relative()) == "/spade"
+    log.check_present(("spade.Web", "ERROR", "boom"))
+
+    agent.client.send_presence = Mock()
+    await agent.stop()

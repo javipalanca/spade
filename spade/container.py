@@ -15,14 +15,14 @@ from .message import Message
 logger = logging.getLogger("SPADE")
 
 
-def new_event_loop() -> asyncio.AbstractEventLoop:  # pragma: no cover
+def new_event_loop() -> asyncio.AbstractEventLoop:
     """
     Creates a new event loop: uvloop (winloop on Windows) if it is installed.
 
     No event loop policy is set (they are deprecated since Python 3.14): the loop
     is created directly.
     """
-    if sys.platform == "win32":
+    if sys.platform == "win32":  # pragma: no cover (tested in the Windows CI)
         try:
             import winloop  # pyright: ignore[reportMissingImports]
 
@@ -149,13 +149,11 @@ class Container(object):
         else:
             await behaviour._xmpp_send(msg=msg)
 
-    def run(self, coro: Awaitable) -> None:  # pragma: no cover
+    def run(self, coro: Awaitable) -> None:
         self.loop.run_until_complete(coro)
 
 
-def run_container(
-    main_func: Coroutine, embedded_xmpp_server: bool = False
-) -> None:  # pragma: no cover
+def run_container(main_func: Coroutine, embedded_xmpp_server: bool = False) -> None:
     """
     Runs the main coroutine of a SPADE program, and then stops its agents.
 
@@ -179,7 +177,7 @@ def run_container(
         container.run(main_func)
     except KeyboardInterrupt:
         logger.warning("Keyboard interrupt received. Stopping SPADE...")
-    except Exception as e:  # pragma: no cover
+    except Exception as e:
         # it is raised again after stopping the agents and closing the loop
         logger.error(f"Exception in the event loop: {e!r}. Stopping SPADE...")
         error = e

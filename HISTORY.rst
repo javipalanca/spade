@@ -71,6 +71,9 @@ History
   coverage 7.16, tox 4.65 and others. ``pytest-runner`` and ``python-coveralls`` (unused) were removed.
 * The version is bumped with ``bump-my-version`` (``.bumpversion.toml``): ``bump2version`` and the old ``setup.cfg``
   (which still said 4.1.3) were removed. The wheel is tagged ``py3`` (it was ``py2.py3``).
+* The coverage also measures the code run in subprocesses (``spade.run()``, the cli): the ``pragma: no cover`` of
+  the container and of the connection were removed. New tests for presence, FIPA messages, the web interface, the
+  cli, the registration and the connection errors: 99% of coverage.
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.
 * Fixed the plugin hooks (``_hook_plugin_before_connection`` / ``_hook_plugin_after_connection``): mixins that call

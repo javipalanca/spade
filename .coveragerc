@@ -1,2 +1,7 @@
 [run]
 relative_files = True
+source = spade
+# the tests that run SPADE in a subprocess (spade.run(), the cli) are measured
+# too: one data file per process, joined with `coverage combine`
+patch = subprocess
+parallel = True

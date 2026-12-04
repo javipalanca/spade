@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, Mock
 from slixmpp import Message as slixmppMessage
 
 import spade.xmpp_client
-from spade.agent import Agent
+from spade.agent import Agent, AuthenticationFailure, DisconnectedException
 from spade.behaviour import OneShotBehaviour
 from spade.message import Message
 from spade.template import Template
@@ -346,3 +346,24 @@ async def test_async_with_stops_the_agent_on_errors():
         async with agent:
             raise ValueError("in the block")
     assert not agent.is_alive()
+
+
+@pytest.mark.parametrize(
+    "event, error",
+    [
+        ("failed_all_auth", AuthenticationFailure),
+        ("disconnected", DisconnectedException),
+    ],
+)
+async def test_connection_errors(event, error):
+    agent = Agent("agent@localhost", "secret")
+    agent.client = spade.xmpp_client.XMPPClient(
+        agent.jid, "secret", verify_security=False, auto_register=False
+    )
+    # the server answers the connection with that event
+    agent.client.connect = Mock(
+        side_effect=lambda **kwargs: agent.client.event(event, None)
+    )
+
+    with pytest.raises(error):
+        await agent._async_connect(timeout=5)

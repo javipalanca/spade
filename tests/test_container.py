@@ -299,3 +299,92 @@ def test_run_uses_uvloop_if_available(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.split() == ["uvloop", "asyncio.unix_events"]
+
+
+def test_get_or_create_eventloop_reuses_the_previous_loop_if_open():
+    from spade.container import get_or_create_eventloop
+
+    previous = asyncio.new_event_loop()
+    try:
+        assert get_or_create_eventloop(previous) is previous
+    finally:
+        previous.close()
+    loop = get_or_create_eventloop(previous)
+    try:
+        assert loop is not previous and not loop.is_closed()
+    finally:
+        asyncio.set_event_loop(None)
+        loop.close()
+
+
+def test_run_without_uvloop_uses_the_asyncio_loop(tmp_path):
+    result = _run_script(
+        tmp_path,
+        """
+        import asyncio
+        import sys
+        # import uvloop / winloop raise ImportError
+        sys.modules["uvloop"] = sys.modules["winloop"] = None
+        import spade
+
+        async def main():
+            print(type(asyncio.get_running_loop()).__module__)
+
+        spade.run(main())
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split()[0].startswith("asyncio")
+
+
+def test_run_cancels_the_pending_tasks(tmp_path):
+    result = _run_script(
+        tmp_path,
+        """
+        import asyncio
+        import spade
+
+        async def forever():
+            try:
+                await asyncio.sleep(1000)
+            except asyncio.CancelledError:
+                print("task cancelled")
+                raise
+
+        async def main():
+            asyncio.get_running_loop().create_task(forever())
+            await asyncio.sleep(0)
+
+        spade.run(main())
+        print("loop closed")
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["task", "cancelled", "loop", "closed"]
+
+
+def test_run_stops_spade_on_keyboard_interrupt(tmp_path):
+    result = _run_script(
+        tmp_path,
+        """
+        import spade
+
+        async def main():
+            raise KeyboardInterrupt
+
+        spade.run(main())
+        print("stopped")
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Stopping SPADE" in result.stderr
+    assert "stopped" in result.stdout
+
+
+async def test_start_agents_accepts_a_single_agent():
+    import spade
+
+    agent = MockedAgentFactory()
+    await spade.start_agents(agent)
+    assert agent.is_alive()
+    await agent.stop()

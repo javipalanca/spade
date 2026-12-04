@@ -317,3 +317,8 @@ def test_metadata_dict_is_copied():
     a, b = Message(metadata=metadata), Message(metadata=metadata)
     a.set_metadata("x", "1")
     assert b.metadata == {"k": "v"} and metadata == {"k": "v"}
+
+
+def test_a_message_is_not_equal_to_other_types(message):
+    assert message != "message body"
+    assert not (message == object())
