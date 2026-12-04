@@ -51,10 +51,10 @@ clean-test: ## remove test and coverage artifacts
 	rm -f .coverage
 	rm -fr htmlcov/
 
-lint: ## check style with flake8
+lint: ## check style with ruff
 	ruff check spade tests
 
-format: ## format code with black
+format: ## format code with ruff
 	ruff format spade tests
 
 test: ## run tests quickly with the default Python

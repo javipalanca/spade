@@ -69,6 +69,8 @@ History
   installed through PyJabber). ``pytz`` is no longer a dependency (it was not used).
 * Development tools updated: ruff 0.17, pytest 9, pytest-asyncio 1.5, Sphinx 8.1 (6.0 did not run in Python 3.13+),
   coverage 7.16, tox 4.65 and others. ``pytest-runner`` and ``python-coveralls`` (unused) were removed.
+* The version is bumped with ``bump-my-version`` (``.bumpversion.toml``): ``bump2version`` and the old ``setup.cfg``
+  (which still said 4.1.3) were removed. The wheel is tagged ``py3`` (it was ``py2.py3``).
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.
 * Fixed the plugin hooks (``_hook_plugin_before_connection`` / ``_hook_plugin_after_connection``): mixins that call

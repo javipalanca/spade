@@ -36,7 +36,7 @@ classifiers = [
 dev = [
     "build==1.6.1",
     "setuptools==84.2.1",
-    "bump2version==1.0.1",
+    "bump-my-version==1.8.7",
     "wheel==0.48.0",
     "watchdog==6.0.0",
     "ruff==0.17.6",
