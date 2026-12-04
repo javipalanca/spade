@@ -1,5 +1,6 @@
 import asyncio
 import getpass
+import math
 import time
 from sys import getsizeof
 
@@ -13,7 +14,7 @@ class RecvBehav(OneShotBehaviour):
     async def run(self):
         self.agent.n = 0
         while self.agent.n < self.agent.nmax:
-            await self.receive(timeout=1000)
+            await self.receive(timeout=math.inf)
             self.agent.n += 1
 
 

@@ -1,6 +1,8 @@
 import asyncio
 import collections
+import contextvars
 import logging
+import math
 import os
 from pathlib import Path
 import time
@@ -27,6 +29,42 @@ now = datetime.now
 logger = logging.getLogger("spade.behaviour")
 
 BehaviourType = TypeVar("BehaviourType", bound="CyclicBehaviour")
+
+# receive() without timeout does not wait. Called this many times in a row on an
+# empty mailbox within BUSY_LOOP_WINDOW seconds, the behaviour is busy waiting.
+BUSY_LOOP_POLLS = 1000
+BUSY_LOOP_WINDOW = 1.0
+_busy_loop_warned: set = set()  # behaviour classes already warned about
+
+_KILLED = object()  # result of a wait interrupted by kill()
+
+# The behaviour whose task is running the current code. Tasks created from a
+# behaviour (asyncio.gather, create_task, Agent.submit) inherit it, so Agent.stop()
+# knows which behaviour is (maybe indirectly) waiting for it to finish.
+running_behaviour: contextvars.ContextVar = contextvars.ContextVar(
+    "spade_running_behaviour", default=None
+)
+
+
+def _resolve(waiter: asyncio.Future, result) -> None:
+    if not waiter.done():
+        waiter.set_result(result)
+
+
+class Mailbox(asyncio.Queue):
+    """
+    The mailbox of a behaviour: an asyncio.Queue that also wakes up the waits of
+    ``CyclicBehaviour.receive()``, which do not need a task.
+    """
+
+    def _init(self, maxsize):
+        super()._init(maxsize)
+        self.message_waiters: set = set()
+
+    def _put(self, item):
+        super()._put(item)
+        for waiter in self.message_waiters:
+            _resolve(waiter, True)
 
 
 class BehaviourNotFinishedException(Exception):
@@ -63,6 +101,9 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         "on_start",
         "on_end",
         "_task",
+        "_waiters",
+        "_empty_polls",
+        "_empty_polls_since",
     )
 
     def __init__(self):
@@ -77,6 +118,9 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
 
         self.queue = None
         self._task: Optional[asyncio.Task] = None
+        self._waiters: set = set()  # waits in progress, ended by kill()
+        self._empty_polls = 0
+        self._empty_polls_since = 0.0
 
         if type(self).on_start is CyclicBehaviour.on_start:
             self.on_start = self._default_on_start
@@ -96,7 +140,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         asyncio.set_event_loop(self.agent.loop)
         self._is_done = asyncio.Event()
         self._is_done.set()
-        self.queue = asyncio.Queue()
+        self.queue = Mailbox()
         self.presence = agent.presence
         self.web = agent.web
 
@@ -174,6 +218,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         if previous is not None and not previous.done():
             # The previous run (removed or killed) ends, with its on_end, first.
             await asyncio.wait([previous])
+        running_behaviour.set(self)
         await self.agent._alive.wait()
         try:
             await self.on_start()
@@ -198,6 +243,50 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         if exit_code is not None:
             self._exit_code = exit_code
         logger.info("Killing behavior {0} with exit code: {1}".format(self, exit_code))
+        self._interrupt_wait()
+
+    def _interrupt_wait(self) -> None:
+        """Ends the waits in progress (receive, or the sleep of a periodic behaviour)."""
+        for waiter in list(self._waiters):
+            loop = waiter.get_loop()
+            try:
+                running = asyncio.get_running_loop()
+            except RuntimeError:
+                running = None
+            if running is loop:
+                _resolve(waiter, _KILLED)
+            else:  # kill() from another thread
+                loop.call_soon_threadsafe(_resolve, waiter, _KILLED)
+
+    async def _wait(self, timeout: Optional[float], for_message: bool = False) -> bool:
+        """
+        Waits ``timeout`` seconds (None: no limit) or, if ``for_message``, until a
+        message arrives to the mailbox. It does not create any task.
+
+        kill() interrupts the wait: then it raises asyncio.CancelledError, which
+        ends the current run() of the behaviour (and its on_end() is run).
+
+        Returns:
+            bool: whether a message arrived (False: the timeout was reached).
+        """
+        loop = asyncio.get_running_loop()
+        waiter = loop.create_future()
+        timer = None
+        if timeout is not None:
+            timer = loop.call_later(timeout, _resolve, waiter, False)
+        self._waiters.add(waiter)
+        if for_message:
+            self.queue.message_waiters.add(waiter)
+        try:
+            result = await waiter
+        finally:
+            self._waiters.discard(waiter)
+            self.queue.message_waiters.discard(waiter)
+            if timer is not None:
+                timer.cancel()
+        if result is _KILLED:
+            raise CancelledError(f"Behaviour {self} killed")
+        return result
 
     def is_killed(self) -> bool:
         """
@@ -325,14 +414,20 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         checks whether behaviour is done or killed,
         ortherwise it calls run() coroutine.
         """
-        cancelled = False
         while not self._done() and not self.is_killed() and self._is_current_run():
             try:
                 await self._run()
                 await asyncio.sleep(0)  # relinquish cpu
-            except CancelledError:  # pragma: no cover
+            except CancelledError:
+                # kill() while waiting in receive() (or for the next period), or
+                # Agent.stop() cancelling the behaviours still running after its
+                # timeout: the behaviour ends, running its on_end
                 logger.debug("Behaviour {} cancelled".format(self))
-                cancelled = True
+                self._force_kill.set()
+                task = asyncio.current_task()
+                if hasattr(task, "uncancel"):  # Python 3.11+
+                    task.uncancel()  # the cancellation is handled: on_end runs
+                break
             except Exception as e:
                 logger.error(
                     "Exception running behaviour {behav}: {exc}".format(
@@ -342,8 +437,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
                 logger.error(traceback.format_exc())
                 self.kill(exit_code=e)
         try:
-            if not cancelled:
-                await self.on_end()
+            await self.on_end()
         except Exception as e:
             logger.error("Exception running on_end in behaviour {}: {}".format(self, e))
             self.kill(exit_code=e)
@@ -353,12 +447,16 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
 
     async def enqueue(self, message: Message) -> None:
         """
-        Enqueues a message in the behaviour's mailbox
+        Enqueues a message in the behaviour's mailbox.
+
+        It can be overridden to be told of every new message: the override must
+        call ``await super().enqueue(message)``, which puts the message in the
+        mailbox at once.
 
         Args:
             message (spade.message.Message): the message to be enqueued
         """
-        asyncio.create_task(self.queue.put(message))
+        self.queue.put_nowait(message)  # the mailbox has no size limit
 
     def mailbox_size(self) -> int:
         """
@@ -391,27 +489,68 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
     async def receive(self, timeout: Optional[float] = None) -> Optional[Message]:
         """
         Receives a message for this behaviour.
-        If timeout is not None it returns the message or "None"
-        after timeout is done.
+
+        * ``receive()`` or ``receive(timeout=0)``: does not wait. It returns the
+          first message of the mailbox, or None if it is empty.
+        * ``receive(timeout=10)``: waits at most 10 seconds for a message, and
+          returns None if none arrives.
+        * ``receive(timeout=math.inf)``: waits for a message without time limit.
+
+        Killing the behaviour (``kill()``, ``Agent.stop()``,
+        ``Agent.remove_behaviour()``) interrupts the wait: the current ``run()``
+        ends there with ``asyncio.CancelledError`` (``finally`` blocks are run),
+        and then ``on_end()`` is run. A killed behaviour does not wait (e.g. in its
+        ``on_end()``): ``receive()`` returns the first message, or None.
+
+        .. warning:: ``receive()`` without timeout does not wait: calling it in a
+            loop (e.g. in the ``run()`` of a CyclicBehaviour) with an empty mailbox
+            keeps the CPU busy. Use a timeout to wait for the messages.
 
         Args:
-            timeout (float, optional): number of seconds until return
+            timeout (float, optional): maximum number of seconds to wait
+              (``math.inf``: no limit; None or 0: no wait)
 
         Returns:
             spade.message.Message: a Message or None
         """
-        if timeout:
-            coro = self.queue.get()
-            try:
-                msg = await asyncio.wait_for(coro, timeout=timeout)
-            except asyncio.TimeoutError:
-                msg = None
-        else:
-            try:
-                msg = self.queue.get_nowait()
-            except asyncio.QueueEmpty:
-                msg = None
-        return msg
+        if self.queue.empty():
+            if not timeout or timeout < 0 or self.is_killed():
+                if timeout is None:
+                    self._check_busy_loop()
+                return None
+            loop = asyncio.get_running_loop()
+            deadline = None if math.isinf(timeout) else loop.time() + timeout
+            # a loop, in case another coroutine of the behaviour takes the message
+            while self.queue.empty():
+                remaining = None if deadline is None else deadline - loop.time()
+                if remaining is not None and remaining <= 0:
+                    return None
+                if not await self._wait(remaining, for_message=True):
+                    return None
+        self._empty_polls = 0
+        return self.queue.get_nowait()
+
+    def _check_busy_loop(self) -> None:
+        """Warns once per class when receive() without timeout is busy waiting."""
+        clock = time.monotonic()
+        if self._empty_polls == 0:
+            self._empty_polls_since = clock
+        self._empty_polls += 1
+        if self._empty_polls < BUSY_LOOP_POLLS:
+            return
+        if (
+            clock - self._empty_polls_since <= BUSY_LOOP_WINDOW
+            and type(self) not in _busy_loop_warned
+        ):
+            _busy_loop_warned.add(type(self))
+            logger.warning(
+                f"Behaviour {type(self).__name__} calls receive() without timeout "
+                "in a loop with an empty mailbox: receive() does not wait, so the "
+                "agent is busy waiting. Use receive(timeout=...) to wait for "
+                "messages (math.inf: no limit), or receive(timeout=0) to poll the "
+                "mailbox on purpose."
+            )
+        self._empty_polls = 0
 
     async def upload_file(
         self, filename: str, input_file: Union[IO[bytes], None]
@@ -606,7 +745,7 @@ class PeriodicBehaviour(CyclicBehaviour, metaclass=ABCMeta):
                 logger.debug(
                     f"Periodic behaviour going to sleep for {seconds} seconds: {self}"
                 )
-                await asyncio.sleep(seconds)
+                await self._wait(seconds)
 
 
 class TimeoutBehaviour(OneShotBehaviour, metaclass=ABCMeta):
@@ -638,7 +777,7 @@ class TimeoutBehaviour(OneShotBehaviour, metaclass=ABCMeta):
                     f"Timeout behaviour going to sleep for {seconds} seconds: {self}"
                 )
                 start_time = time.monotonic()
-                await asyncio.sleep(seconds)
+                await self._wait(seconds)  # kill() interrupts it
                 elapsed = time.monotonic() - start_time
                 if elapsed >= seconds:
                     await self.run()

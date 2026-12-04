@@ -7,7 +7,7 @@ from typing import Coroutine, Optional, Type, Any, List, TypeVar
 from slixmpp import JID
 from slixmpp import Message as slixmppMessage
 
-from .behaviour import BehaviourType, FSMBehaviour, CyclicBehaviour
+from .behaviour import BehaviourType, FSMBehaviour, CyclicBehaviour, running_behaviour
 from .container import Container
 from .message import Message
 from .presence import PresenceManager
@@ -48,6 +48,7 @@ class Agent(object):
         "web",
         "traces",
         "_alive",
+        "_tasks",
         "__dict__",
     )
 
@@ -86,6 +87,7 @@ class Agent(object):
         self.traces = TraceStore(size=1000)
 
         self._alive = asyncio.Event()
+        self._tasks: set = set()  # keeps a reference to the tasks of submit()
 
     def set_loop(self, loop) -> None:
         self.loop = loop
@@ -281,7 +283,11 @@ class Agent(object):
             asyncio.Task: the Task assigned to the coroutine execution
 
         """
-        return asyncio.create_task(coro)
+        task = asyncio.create_task(coro)
+        # the event loop keeps only weak references to its tasks
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
 
     def add_behaviour(
         self, behaviour: BehaviourType, template: Optional[Template] = None
@@ -337,18 +343,29 @@ class Agent(object):
         """
         return behaviour in self.behaviours
 
-    async def stop(self) -> None:
+    async def stop(self, timeout: float = 5.0) -> None:
         """
         Stops this agent.
-        """
-        return await self._async_stop()
 
-    async def _async_stop(self) -> None:
+        Its behaviours are killed: the ``run()`` of a behaviour waiting for a
+        message (or for its next period) is interrupted, and the behaviours end
+        running their ``on_end()`` while the agent is still connected. The
+        behaviours still running after ``timeout`` seconds are cancelled (their
+        ``on_end()`` is run too).
+
+        Args:
+          timeout (float): seconds to wait for the behaviours to end (Default value = 5.0)
+        """
+        return await self._async_stop(timeout=timeout)
+
+    async def _async_stop(self, timeout: float = 5.0) -> None:
         """Stops an agent and kills all its behaviours."""
         if self.presence:
             self.presence.set_unavailable()
-        for behav in self.behaviours:
+        behaviours = list(self.behaviours)
+        for behav in behaviours:
             behav.kill()
+        await self._wait_behaviours(behaviours, timeout)
         if self.web.is_started():
             await self.web.runner.cleanup()
 
@@ -358,6 +375,33 @@ class Agent(object):
             logger.info("Client disconnected.")
 
         self._alive.clear()
+
+    @staticmethod
+    async def _wait_behaviours(behaviours: list, timeout: float) -> None:
+        """Waits for the (killed) behaviours to end, and cancels the late ones."""
+        # A behaviour stopping its own agent, directly or from a task it created
+        # (e.g. asyncio.gather), is not waited for: it ends after stop() returns.
+        current = asyncio.current_task()
+        caller = running_behaviour.get()
+        tasks = {
+            b._task
+            for b in behaviours
+            if b._task is not None
+            and b._task is not current
+            and b is not caller
+            and not b._task.done()
+        }
+        if not tasks:
+            return
+        _, pending = await asyncio.wait(tasks, timeout=timeout)
+        if pending:
+            logger.warning(
+                f"Cancelling {len(pending)} behaviour(s) still running {timeout}s "
+                "after stopping the agent."
+            )
+            for task in pending:
+                task.cancel()
+            await asyncio.wait(pending, timeout=1.0)
 
     def is_alive(self) -> bool:
         """
@@ -423,14 +467,21 @@ class Agent(object):
           msg (spade.message.Message): the message to dispatch.
 
         Returns:
-            list(asyncio.Future): a list of tasks for each message queuing in each matching behavior.
+            list(asyncio.Future): a future for the queuing of the message in each matching behaviour.
 
         """
         logger.debug(f"Got message: {msg}")
         tasks = []
         matched = False
         for behaviour in (x for x in self.behaviours if x.match(msg)):
-            tasks.append(self.submit(behaviour.enqueue(msg)))
+            if getattr(behaviour.enqueue, "__func__", None) is CyclicBehaviour.enqueue:
+                # straight to the mailbox: no task per message and behaviour
+                behaviour.queue.put_nowait(msg)
+                queued = asyncio.get_running_loop().create_future()
+                queued.set_result(None)
+                tasks.append(queued)
+            else:  # enqueue() overridden (e.g. to wake up the behaviour)
+                tasks.append(self.submit(behaviour.enqueue(msg)))
             logger.debug(f"Message enqueued to behaviour: {behaviour}")
             self.traces.append(msg, category=str(behaviour))
             matched = True

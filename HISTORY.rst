@@ -2,8 +2,22 @@
 History
 =======
 
-4.1.5 (unreleased)
+4.2.0 (unreleased)
 ---------------------
+* ``receive(timeout=math.inf)`` waits for a message with no time limit (as ``timeout=1000000`` did before). The three
+  ways of calling ``receive()`` (wait, wait up to a timeout, do not wait) are documented in "Waiting for messages".
+* A warning is logged (once per behaviour class) when a behaviour calls ``receive()`` without timeout in a busy loop
+  with an empty mailbox, which keeps a CPU core at 100%. ``receive()`` still returns ``None`` immediately in that case.
+* ``kill()``, ``remove_behaviour()`` and ``Agent.stop()`` interrupt a behaviour waiting in ``receive()``, or sleeping
+  in a ``PeriodicBehaviour`` / ``TimeoutBehaviour``: the wait raises ``CancelledError`` and ``on_end()`` is run.
+* ``Agent.stop(timeout=5.0)`` kills the behaviours and waits for them to end before disconnecting the agent.
+  Behaviours still running after ``timeout`` seconds (e.g. blocked in their own ``await``) are cancelled.
+* A behaviour task cancelled from outside ends and runs ``on_end()`` instead of looping again.
+* ``Agent.submit()`` keeps a reference to the submitted tasks, so they are not garbage collected while running.
+* Messages are delivered to the behaviours without creating a task per message (the mailbox wakes the waiting
+  ``receive()`` directly): about 1.7x more messages per second in a burst, and ~35% lower ping-pong latency.
+  Behaviours that override ``enqueue()`` keep working (and must keep calling ``super().enqueue()``).
+* Fixed the ``receive()`` examples of the documentation.
 * Requires PyJabber 0.5.0 or later.
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.

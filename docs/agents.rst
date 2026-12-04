@@ -238,6 +238,37 @@ The code below would output
 
     Process finished with exit code 0
 
+Waiting for messages
+~~~~~~~~~~~~~~~~~~~~
+
+The ``timeout`` of ``receive`` is the maximum number of seconds to wait for a message:
+
+========================================  ==================================================================
+Call                                      What it does
+========================================  ==================================================================
+``await self.receive(timeout=10)``        Waits at most 10 seconds. Returns the message, or ``None`` if none
+                                          arrives.
+``await self.receive(timeout=math.inf)``  Waits for a message without time limit: it never returns ``None``.
+``await self.receive()``                  Does **not** wait: returns the first message of the mailbox, or
+                                          ``None`` if it is empty (the same as ``timeout=0``).
+========================================  ==================================================================
+
+.. warning:: ``receive()`` without timeout does not wait. Calling it in the ``run()`` of a ``CyclicBehaviour`` keeps
+    the CPU busy while the mailbox is empty, and SPADE logs a warning when it detects it. To process the messages as
+    they arrive, wait for them::
+
+        import math
+
+        class ProcessMessages(CyclicBehaviour):
+            async def run(self):
+                msg = await self.receive(timeout=math.inf)
+                ...  # process msg
+
+    Use ``receive(timeout=0)`` to check the mailbox on purpose, e.g. in a behaviour that also does other things.
+
+Killing a behaviour (``kill()``, ``agent.stop()`` or ``agent.remove_behaviour()``) interrupts its wait: its ``run()``
+ends there with ``asyncio.CancelledError`` (``finally`` blocks are run), and then its ``on_end()`` is run.
+
 Using FIPA Messages
 -------------------
 
@@ -399,11 +430,11 @@ The following example demonstrates how to implement both the sender and the rece
 
     class ReceiveFileBehaviour(CyclicBehaviour):
         async def run(self):
-        msg = self.receive(5)
-        if msg:
-            url = msg.get_metadata("url")
-            if url:
-                await self.download_file(url, "path/to/download")
+            msg = await self.receive(timeout=5)
+            if msg:
+                url = msg.get_metadata("url")
+                if url:
+                    await self.download_file(url, "path/to/download")
 
     receive_template = Template()
     receive_template.set_metadata("performative", "0363")
@@ -429,11 +460,11 @@ It is possible to upload and send the file in separated methods, to achieve more
 
     class ReceiveFileBehaviour(CyclicBehaviour):
         async def run(self):
-        msg = self.receive(5)
-        if msg:
-            url = msg.get_metadata("url")
-            if url:
-                await self.download_file(url, "path/to/download")
+            msg = await self.receive(timeout=5)
+            if msg:
+                url = msg.get_metadata("url")
+                if url:
+                    await self.download_file(url, "path/to/download")
 
     receive_template = Template()
     receive_template.set_metadata("performative", "0363")

@@ -1,6 +1,8 @@
 import asyncio
 import datetime
 import io
+import math
+import time
 from unittest.mock import AsyncMock, Mock, MagicMock
 
 import pytest
@@ -1346,7 +1348,8 @@ async def test_join_with_timeout():
 
     assert not behaviour.is_done()
 
-    await agent.stop()
+    # the behaviour sleeps 100 s: cancel it now instead of waiting for it 5 s
+    await agent.stop(timeout=0)
 
 
 async def test_join_with_long_timeout():
@@ -1497,3 +1500,443 @@ def test_get_state(fsm):
     assert isinstance(fsm.get_state(STATE_ONE), StateOne)
     assert isinstance(fsm.get_state(STATE_TWO), StateTwo)
     assert isinstance(fsm.get_state(STATE_THREE), StateThree)
+
+
+# --- receive() modes, busy-loop warning, kill()/stop() interrupting waits ---------
+
+
+async def started_agent():
+    agent = MockedAgentFactory()
+    await agent.start(auto_register=False)
+    return agent
+
+
+def deliver_later(agent, delay, body="hi"):
+    msg = Message(to=str(agent.jid), body=body)
+    asyncio.get_running_loop().call_later(delay, agent.dispatch, msg)
+
+
+class Recorder(OneShotBehaviour):
+    """Waits for a message with the given timeout and records what happens."""
+
+    def __init__(self, timeout):
+        super().__init__()
+        self.timeout = timeout
+        self.events = []
+
+    async def run(self):
+        try:
+            msg = await self.receive(timeout=self.timeout)
+            self.events.append(("received", msg.body if msg else None))
+        finally:
+            self.events.append("finally")
+
+    async def on_end(self):
+        self.events.append("on_end")
+
+
+async def test_receive_without_limit_waits_for_the_message():
+    agent = await started_agent()
+    behaviour = Recorder(timeout=math.inf)
+    agent.add_behaviour(behaviour)
+    deliver_later(agent, 0.3)
+    await asyncio.wait_for(behaviour.join(), 2)
+    assert behaviour.events == [("received", "hi"), "finally", "on_end"]
+    await agent.stop()
+
+
+@pytest.mark.parametrize("timeout", [None, 0, -1])
+async def test_receive_without_wait_returns_none_at_once(timeout):
+    agent = await started_agent()
+    behaviour = Recorder(timeout=timeout)
+    agent.add_behaviour(behaviour)
+    await asyncio.wait_for(behaviour.join(), 1)
+    assert behaviour.events == [("received", None), "finally", "on_end"]
+    await agent.stop()
+
+
+async def test_receive_with_timeout_returns_none_after_it():
+    agent = await started_agent()
+    behaviour = Recorder(timeout=0.2)
+    agent.add_behaviour(behaviour)
+    start = time.monotonic()
+    await asyncio.wait_for(behaviour.join(), 2)
+    assert 0.15 < time.monotonic() - start < 1
+    assert behaviour.events == [("received", None), "finally", "on_end"]
+    await agent.stop()
+
+
+@pytest.mark.parametrize("timeout", [math.inf, 1000])
+async def test_kill_interrupts_receive(timeout):
+    agent = await started_agent()
+    behaviour = Recorder(timeout=timeout)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.1)
+
+    behaviour.kill(exit_code=3)
+    await asyncio.wait_for(behaviour.join(), 1)
+
+    # run() ends at the receive: the code after it is not run, finally is
+    assert behaviour.events == ["finally", "on_end"]
+    assert behaviour.exit_code == 3
+    assert not agent.has_behaviour(behaviour)
+    await agent.stop()
+
+
+async def test_remove_behaviour_interrupts_receive():
+    agent = await started_agent()
+    behaviour = Recorder(timeout=math.inf)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.1)
+    agent.remove_behaviour(behaviour)
+    await asyncio.wait_for(behaviour._task, 1)
+    assert behaviour.events == ["finally", "on_end"]
+    await agent.stop()
+
+
+async def test_killed_behaviour_does_not_wait_in_receive():
+    class Ending(OneShotBehaviour):
+        async def run(self):
+            self.kill()
+
+        async def on_end(self):
+            self.msg = await self.receive(timeout=10)
+
+    agent = await started_agent()
+    behaviour = Ending()
+    agent.add_behaviour(behaviour)
+    await asyncio.wait_for(behaviour.join(), 1)
+    assert behaviour.msg is None
+    await agent.stop()
+
+
+async def test_kill_interrupts_the_sleep_of_a_periodic_behaviour():
+    class Periodic(PeriodicBehaviour):
+        async def run(self):
+            self.runs = getattr(self, "runs", 0) + 1
+
+        async def on_end(self):
+            self.ended = True
+
+    agent = await started_agent()
+    behaviour = Periodic(period=60)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.1)  # first run done, now sleeping 60 s
+
+    behaviour.kill()
+    await asyncio.wait_for(behaviour.join(), 1)
+    assert behaviour.runs == 1 and behaviour.ended
+    await agent.stop()
+
+
+async def test_killed_timeout_behaviour_is_not_run():
+    class Later(TimeoutBehaviour):
+        async def run(self):
+            self.run_called = True
+
+    agent = await started_agent()
+    behaviour = Later(start_at=datetime.datetime.now() + datetime.timedelta(seconds=60))
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.1)
+
+    behaviour.kill()
+    await asyncio.wait_for(behaviour.join(), 1)
+    assert not hasattr(behaviour, "run_called")
+    await agent.stop()
+
+
+async def test_stop_ends_the_behaviours_while_the_agent_is_alive():
+    class Waiting(CyclicBehaviour):
+        async def run(self):
+            await self.receive(timeout=math.inf)
+
+        async def on_end(self):
+            self.alive_on_end = self.agent.is_alive()
+
+    agent = await started_agent()
+    behaviours = [Waiting(), Waiting()]
+    for behaviour in behaviours:
+        agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.1)
+
+    start = time.monotonic()
+    await agent.stop()
+
+    assert time.monotonic() - start < 1
+    assert all(b.alive_on_end for b in behaviours)  # e.g. to send a last message
+    assert all(b._task.done() for b in behaviours)
+    assert not agent.is_alive()
+
+
+async def test_stop_cancels_the_behaviours_after_its_timeout(caplog):
+    class Sleeping(OneShotBehaviour):
+        async def run(self):
+            await asyncio.sleep(60)  # not a wait of SPADE: kill() cannot end it
+            self.after_sleep = True
+
+        async def on_end(self):
+            self.ended = True
+
+    agent = await started_agent()
+    behaviour = Sleeping()
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.1)
+
+    start = time.monotonic()
+    await agent.stop(timeout=0.2)
+
+    assert 0.15 < time.monotonic() - start < 1
+    assert behaviour._task.done()
+    assert behaviour.ended and not hasattr(behaviour, "after_sleep")
+    assert "Cancelling 1 behaviour" in caplog.text
+
+
+async def test_behaviour_stopping_its_own_agent():
+    class Stopper(OneShotBehaviour):
+        async def run(self):
+            await self.agent.stop()
+            self.after_stop = True
+
+    agent = await started_agent()
+    behaviour = Stopper()
+    agent.add_behaviour(behaviour)
+    await asyncio.wait_for(behaviour.join(), 1)  # used to wait for itself
+    assert behaviour.after_stop
+    assert not agent.is_alive()
+
+
+@pytest.mark.parametrize("how", ["gather", "create_task", "submit"])
+async def test_behaviour_stopping_its_own_agent_from_another_task(how, caplog):
+    # e.g. an agent whose stop() is ``await asyncio.gather(super().stop(), ...)``:
+    # stop() runs in a new task, but the behaviour is still waiting for it
+    class Stopper(OneShotBehaviour):
+        async def run(self):
+            if how == "gather":
+                await asyncio.gather(self.agent.stop(), other.stop())
+            elif how == "create_task":
+                await asyncio.create_task(self.agent.stop())
+            else:
+                await self.agent.submit(self.agent.stop())
+            self.after_stop = True
+
+    class Waiting(CyclicBehaviour):
+        async def run(self):
+            await self.receive(timeout=math.inf)
+
+        async def on_end(self):
+            self.alive_on_end = self.agent.is_alive()
+
+    agent = await started_agent()
+    other = await started_agent()
+    behaviour, waiting = Stopper(), Waiting()
+    agent.add_behaviour(waiting)
+    agent.add_behaviour(behaviour)
+
+    start = time.monotonic()
+    await asyncio.wait_for(behaviour.join(), 1)
+
+    assert time.monotonic() - start < 1  # it used to wait 5 s for itself
+    assert behaviour.after_stop
+    assert waiting.alive_on_end and waiting._task.done()  # the others are waited for
+    assert not agent.is_alive()
+    assert "Cancelling" not in caplog.text
+    await other.stop()
+
+
+async def test_cancelled_behaviour_ends_instead_of_looping():
+    agent = await started_agent()
+    behaviour = CountingBehaviour(period=0.05)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.1)
+
+    behaviour._task.cancel()
+    await asyncio.wait_for(behaviour._task, 1)
+    runs = behaviour.runs
+    await asyncio.sleep(0.1)
+
+    assert behaviour.runs == runs  # it used to swallow the cancellation and go on
+    assert behaviour.ends == 1 and behaviour.is_killed()
+    assert not agent.has_behaviour(behaviour)
+    await agent.stop()
+
+
+async def test_submit_keeps_a_reference_to_the_task():
+    agent = await started_agent()
+    event = asyncio.Event()
+    task = agent.submit(event.wait())
+    assert task in agent._tasks
+    event.set()
+    await task
+    assert task not in agent._tasks
+    await agent.stop()
+
+
+class Poller(CyclicBehaviour):
+    def __init__(self, timeout=None, pause=0):
+        super().__init__()
+        self.timeout = timeout
+        self.pause = pause
+
+    async def run(self):
+        await self.receive(timeout=self.timeout)
+        if self.pause:
+            await asyncio.sleep(self.pause)
+
+
+@pytest.fixture
+def busy_loop(monkeypatch, caplog):
+    import spade.behaviour as behaviour_module
+
+    monkeypatch.setattr(behaviour_module, "BUSY_LOOP_POLLS", 20)
+    monkeypatch.setattr(behaviour_module, "_busy_loop_warned", set())
+
+    async def run(*behaviours, seconds=0.3):
+        agent = await started_agent()
+        for behaviour in behaviours:
+            agent.add_behaviour(behaviour)
+        await asyncio.sleep(seconds)
+        await agent.stop()
+        return [r for r in caplog.records if "busy waiting" in r.getMessage()]
+
+    return run
+
+
+async def test_receive_without_timeout_in_a_loop_warns_once_per_class(busy_loop):
+    warnings = await busy_loop(Poller(), Poller())
+    assert len(warnings) == 1
+    assert warnings[0].levelname == "WARNING"
+    assert "Poller" in warnings[0].getMessage()
+
+
+async def test_polling_on_purpose_does_not_warn(busy_loop):
+    assert await busy_loop(Poller(timeout=0)) == []
+
+
+async def test_slow_polling_does_not_warn(busy_loop, monkeypatch):
+    import spade.behaviour as behaviour_module
+
+    monkeypatch.setattr(behaviour_module, "BUSY_LOOP_WINDOW", 0.1)
+    # 20 polls take 20 * 0.02 s > 0.1 s
+    assert await busy_loop(Poller(pause=0.02), seconds=0.6) == []
+
+
+async def test_waiting_for_messages_does_not_warn(busy_loop):
+    assert await busy_loop(Poller(timeout=0.01)) == []
+
+
+# --- message delivery to the mailboxes -------------------------------------------
+
+
+async def test_dispatch_puts_the_message_in_the_mailbox_without_tasks():
+    agent = await started_agent()
+    behaviours = [Recorder(timeout=math.inf), CountingBehaviour()]
+    for behaviour in behaviours:
+        agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.05)
+    tasks_before = set(agent._tasks)
+
+    queued = agent.dispatch(Message(to=str(agent.jid), body="x"))
+
+    assert len(queued) == 2 and all(f.done() for f in queued)
+    assert set(agent._tasks) == tasks_before
+    assert behaviours[1].mailbox_size() == 1  # at once, no await needed
+    await asyncio.gather(*queued)  # still awaitable, as before
+    await agent.stop()
+
+
+async def test_dispatch_keeps_the_order_of_the_messages():
+    class Collector(CyclicBehaviour):
+        bodies = []
+
+        async def run(self):
+            msg = await self.receive(timeout=math.inf)
+            self.bodies.append(msg.body)
+
+    agent = await started_agent()
+    agent.add_behaviour(Collector())
+    for i in range(200):
+        agent.dispatch(Message(to=str(agent.jid), body=str(i)))
+    await asyncio.sleep(0.1)
+    assert Collector.bodies == [str(i) for i in range(200)]
+    await agent.stop()
+
+
+async def test_overridden_enqueue_is_still_called():
+    class Waking(CyclicBehaviour):
+        """As spade_bdi and pygomas: told of every message."""
+
+        seen = []
+
+        async def enqueue(self, message):
+            await super().enqueue(message)
+            # the message is already in the mailbox when the hook runs
+            self.seen.append((message.body, self.mailbox_size()))
+
+        async def run(self):
+            await asyncio.sleep(0.01)
+
+    agent = await started_agent()
+    agent.add_behaviour(Waking())
+    queued = agent.dispatch(Message(to=str(agent.jid), body="x"))
+    await asyncio.gather(*queued)
+    assert Waking.seen == [("x", 1)]
+    await agent.stop()
+
+
+async def test_dispatch_without_matching_behaviour():
+    agent = await started_agent()
+    template = Template(metadata={"performative": "never"})
+    agent.add_behaviour(CountingBehaviour(), template)
+    assert agent.dispatch(Message(to=str(agent.jid), body="x")) == []
+    await agent.stop()
+
+
+async def test_mailbox_is_still_an_asyncio_queue():
+    agent = await started_agent()
+    behaviour = Recorder(timeout=math.inf)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.05)
+    assert isinstance(behaviour.queue, asyncio.Queue)
+
+    # a message put straight into the queue wakes up the receive
+    behaviour.queue.put_nowait(Message(to=str(agent.jid), body="direct"))
+    await asyncio.wait_for(behaviour.join(), 1)
+    assert behaviour.events[0] == ("received", "direct")
+    await agent.stop()
+
+
+async def test_concurrent_receives_of_a_behaviour():
+    class Two(OneShotBehaviour):
+        async def run(self):
+            self.got = await asyncio.gather(
+                self.receive(timeout=math.inf), self.receive(timeout=math.inf)
+            )
+
+    agent = await started_agent()
+    behaviour = Two()
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.05)
+    deliver_later(agent, 0.05, "a")
+    deliver_later(agent, 0.1, "b")
+    await asyncio.wait_for(behaviour.join(), 1)
+    assert sorted(m.body for m in behaviour.got) == ["a", "b"]
+    await agent.stop()
+
+
+async def test_receive_timeout_is_not_extended_by_other_receivers():
+    class Two(OneShotBehaviour):
+        async def run(self):
+            start = time.monotonic()
+            self.got = await asyncio.gather(
+                self.receive(timeout=0.3), self.receive(timeout=0.3)
+            )
+            self.elapsed = time.monotonic() - start
+
+    agent = await started_agent()
+    behaviour = Two()
+    agent.add_behaviour(behaviour)
+    deliver_later(agent, 0.1, "a")  # one message for two receivers
+    await asyncio.wait_for(behaviour.join(), 2)
+    assert sorted(str(m and m.body) for m in behaviour.got) == ["None", "a"]
+    assert behaviour.elapsed < 0.5
+    await agent.stop()
