@@ -1,5 +1,7 @@
 import asyncio
 
+import pytest
+
 from testfixtures import LogCapture
 from unittest.mock import AsyncMock, Mock
 
@@ -264,3 +266,83 @@ def test_container_lookups_accept_a_jid():
     agent = MockedAgentFactory(jid="lookup@jid")
     assert agent.container.has_agent(agent.jid)
     assert agent.container.get_agent(agent.jid) is agent
+
+
+# --- Agent.send() and async with ---------------------------------------------------
+
+
+async def test_agent_send_to_an_agent_in_the_same_process():
+    class Receive(OneShotBehaviour):
+        async def run(self):
+            self.msg = await self.receive(timeout=2)
+
+    sender = MockedAgentFactory(jid="sender@localhost")
+    receiver = MockedAgentFactory(jid="receiver@localhost")
+    await sender.start(auto_register=False)
+    await receiver.start(auto_register=False)
+    behaviour = Receive()
+    receiver.add_behaviour(behaviour)
+    sender.client.send = Mock()
+
+    msg = Message(to="receiver@localhost", body="hello")
+    await sender.send(msg)
+    await asyncio.wait_for(behaviour.join(), 2)
+
+    assert behaviour.msg.body == "hello"
+    assert str(behaviour.msg.sender) == "sender@localhost"  # set by send()
+    assert behaviour.msg is not msg  # a copy, as through XMPP
+    sender.client.send.assert_not_called()
+    assert msg.sent
+    assert sender.traces.all()[-1][1] is msg
+    await sender.stop()
+    await receiver.stop()
+
+
+async def test_agent_send_through_xmpp():
+    agent = MockedAgentFactory(jid="sender@localhost")
+    await agent.start(auto_register=False)
+    agent.client.send = Mock()
+
+    await agent.send(Message(to="nobody@localhost", body="hello", thread="t1"))
+
+    agent.client.send.assert_called_once()
+    stanza = agent.client.send.call_args[0][0]
+    assert stanza["to"] == "nobody@localhost"
+    assert stanza["from"].bare == "sender@localhost"
+    assert stanza["body"] == "hello"
+    assert stanza["thread"] == "t1"
+    await agent.stop()
+
+
+async def test_agent_send_keeps_the_sender_given():
+    agent = MockedAgentFactory(jid="sender@localhost")
+    await agent.start(auto_register=False)
+    agent.client.send = Mock()
+
+    await agent.send(
+        Message(to="nobody@localhost", sender="sender@localhost/res", body="x")
+    )
+    assert str(agent.client.send.call_args[0][0]["from"]) == "sender@localhost/res"
+    await agent.stop()
+
+
+async def test_agent_send_requires_a_started_agent():
+    agent = MockedAgentFactory()
+    with pytest.raises(RuntimeError, match="not started"):
+        await agent.send(Message(to="nobody@localhost"))
+
+
+async def test_async_with_starts_and_stops_the_agent():
+    agent = MockedAgentFactory()
+    async with agent as started:
+        assert started is agent
+        assert agent.is_alive()
+    assert not agent.is_alive()
+
+
+async def test_async_with_stops_the_agent_on_errors():
+    agent = MockedAgentFactory()
+    with pytest.raises(ValueError):
+        async with agent:
+            raise ValueError("in the block")
+    assert not agent.is_alive()

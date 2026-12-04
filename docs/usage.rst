@@ -325,6 +325,15 @@ may send a SIGINT (ctrl+C) signal. This signal will stop all agents.
 
 .. warning:: The ``quit_spade()`` method has been deprecated since the current version of SPADE (3.3).
 
+An agent can also be used as an asynchronous context manager: ``async with`` starts it (with the default arguments of
+``start()``) and stops it at the end of the block, even if an exception is raised in it::
+
+    async def main():
+        async with DummyAgent("your_jid@your_xmpp_server", "your_password") as agent:
+            await agent.send(Message(to="friend@your_xmpp_server", body="Hello"))
+            await asyncio.sleep(1)
+        # here the agent is stopped
+
 
 Creating an agent from within another agent
 -------------------------------------------

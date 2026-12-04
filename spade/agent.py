@@ -450,6 +450,46 @@ class Agent(object):
                 task.cancel()
             await asyncio.wait(pending, timeout=1.0)
 
+    async def __aenter__(self) -> "Agent":
+        """
+        ``async with Agent(jid, password) as agent:`` starts the agent (with the
+        default arguments of ``start()``) and stops it at the end of the block,
+        even if an exception is raised.
+        """
+        await self.start()
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback) -> None:
+        await self.stop()
+
+    async def send(self, msg: Message) -> None:
+        """
+        Sends a message from the agent itself, outside its behaviours (e.g. from
+        ``setup()`` or from the main coroutine).
+
+        The sender is the agent if it is not set. As ``behaviour.send()``, the
+        message is delivered directly to a receiver in the same process, or
+        through XMPP otherwise.
+
+        Args:
+            msg (spade.message.Message): the message to be sent.
+
+        Raises:
+            RuntimeError: if the agent is not started.
+        """
+        if not self.is_alive():
+            raise RuntimeError(
+                f"Agent {self.jid} cannot send messages: it is not started"
+            )
+        if msg.empty_sender():
+            msg.sender = str(self.jid)
+        await self.container.send(msg, self)
+        msg.sent = True
+        self.traces.append(msg)
+
+    async def _xmpp_send(self, msg: Message) -> None:
+        msg.prepare(self.client).send()
+
     async def _wait_until_stopped(self) -> None:
         """Waits until the agent is stopped (it returns at once if it is not alive)."""
         await self._stopped.wait()

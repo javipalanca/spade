@@ -56,6 +56,9 @@ History
   before.
 * An FSM no longer resets its states (new mailbox, links to the agent) on each transition.
 * ``kill()`` logs at DEBUG level (it was INFO).
+* ``async with Agent(jid, password) as agent:`` starts the agent and stops it at the end of the block.
+* ``await agent.send(msg)`` sends a message from the agent itself (e.g. from ``setup()`` or the main coroutine), as
+  ``behaviour.send()`` does.
 * Requires PyJabber 0.5.0 or later.
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.
