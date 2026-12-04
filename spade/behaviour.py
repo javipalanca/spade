@@ -6,7 +6,6 @@ import math
 import os
 from pathlib import Path
 import time
-import traceback
 from abc import ABCMeta, abstractmethod
 from asyncio import CancelledError
 from datetime import timedelta, datetime
@@ -223,9 +222,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         try:
             await self.on_start()
         except Exception as e:
-            logger.error(
-                "Exception running on_start in behaviour {}: {}".format(self, e)
-            )
+            logger.exception("Exception running on_start in behaviour %s: %s", self, e)
             self.kill(exit_code=e)
         await self._step()
         if self._is_current_run():
@@ -429,17 +426,12 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
                     task.uncancel()  # the cancellation is handled: on_end runs
                 break
             except Exception as e:
-                logger.error(
-                    "Exception running behaviour {behav}: {exc}".format(
-                        behav=self, exc=e
-                    )
-                )
-                logger.error(traceback.format_exc())
+                logger.exception("Exception running behaviour %s: %s", self, e)
                 self.kill(exit_code=e)
         try:
             await self.on_end()
         except Exception as e:
-            logger.error("Exception running on_end in behaviour {}: {}".format(self, e))
+            logger.exception("Exception running on_end in behaviour %s: %s", self, e)
             self.kill(exit_code=e)
         if self._is_current_run():
             self.is_running = False
@@ -616,24 +608,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         url = await self.upload_file(filename, input_file)
         if url:
             await self.send_file(to, url)
-            return url
-
-        try:
-            return await self.agent.client["xep_0363"].upload_file(
-                filename=filename, input_file=input_file
-            )
-        except UploadServiceNotFound:
-            logger.error("HTTP Upload service not found in server. Unable to upload")
-            return None
-        except FileTooBig:
-            logger.error("File exceed the size limits of the server")
-            return None
-        except HTTPError:
-            logger.error("HTTP Error during the upload")
-            return None
-        except Exception:
-            logger.error("Service unavailable")
-            return None
+        return url
 
     async def download_file(self, url: str, dest_path: Optional[str]):
         """
@@ -659,13 +634,23 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.get(url) as resp:
-                    with open(filepath, "wb") as file:
-                        async for chunk in resp.content.iter_chunked(8192):
-                            file.write(chunk)
+                    if not resp.ok:
+                        logger.error(
+                            f"Error downloading from {url}: HTTP {resp.status}"
+                        )
+                        return None
+                    # the disk is written in a thread, not to block the event loop
+                    file = await asyncio.to_thread(open, filepath, "wb")
+                    try:
+                        async for chunk in resp.content.iter_chunked(65536):
+                            await asyncio.to_thread(file.write, chunk)
+                    finally:
+                        await asyncio.to_thread(file.close)
 
             return filepath
         except aiohttp.ClientError as e:
             logger.error(f"Error downloading from {url}: {e}")
+            filepath.unlink(missing_ok=True)  # do not leave half a file
 
     def __str__(self) -> str:
         return "{}/{}".format(
@@ -888,17 +873,29 @@ class FSMBehaviour(CyclicBehaviour):
         try:
             await behaviour.on_start()
         except Exception as e:
-            logger.error("Exception running on_start in state {}: {}".format(self, e))
+            logger.exception(
+                "Exception running on_start in state %s of %s: %s",
+                self.current_state,
+                self,
+                e,
+            )
             self.kill(exit_code=e)
         try:
             await behaviour.run()
         except Exception as e:
-            logger.error("Exception running state {}: {}".format(self, e))
+            logger.exception(
+                "Exception running state %s of %s: %s", self.current_state, self, e
+            )
             self.kill(exit_code=e)
         try:
             await behaviour.on_end()
         except Exception as e:
-            logger.error("Exception running on_start in state {}: {}".format(self, e))
+            logger.exception(
+                "Exception running on_end in state %s of %s: %s",
+                self.current_state,
+                self,
+                e,
+            )
             self.kill(exit_code=e)
 
         dest = behaviour.next_state

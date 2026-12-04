@@ -493,3 +493,66 @@ async def test_add_menu_entry(aiohttp_client):
     assert menu_entry.css("li > a > span::text").get().strip() == "Test"
     assert menu_entry.css("a > i::attr(class)").get().strip() == "fa fa-test"
     assert menu_entry.css("a::attr(href)").get().strip() == "/test"
+
+
+async def test_index_with_a_contact_without_presence(aiohttp_client):
+    from spade.presence import Contact
+
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    # subscribed, but it never sent its presence (e.g. it is offline)
+    agent.presence.contacts["friend@server"] = Contact(
+        jid=JID("friend@server"),
+        name="friend",
+        subscription="both",
+        ask="",
+        groups=[],
+    )
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+
+    response = await client.get("/spade")
+
+    assert response.status == 200  # it was a 500 error
+    assert "friend@server" in await response.text()
+    await agent.stop()
+
+
+async def test_unknown_behaviour_is_not_found(aiohttp_client):
+    agent = MockedAgentFactory()
+    await agent.start(auto_register=False)
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+
+    for url in ("/spade/behaviour/X/Y/", "/spade/behaviour/X/Y/kill/"):
+        response = await client.get(url, allow_redirects=False)
+        assert response.status == 404  # they were 500 errors
+    await agent.stop()
+
+
+async def test_stop_now_stops_the_agent_with_its_web_server():
+    import socket
+    import time
+
+    import aiohttp
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    agent = MockedAgentFactory()
+    await agent.start(auto_register=False)
+    await agent.web.start(port=port)
+
+    start = time.monotonic()
+    timeout = aiohttp.ClientTimeout(total=5)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.get(f"http://localhost:{port}/spade/stop/now/") as r:
+            assert r.status == 200
+    for _ in range(50):
+        if not agent.is_alive():
+            break
+        await asyncio.sleep(0.1)
+
+    # it used to wait for itself: no answer, and the agent was not stopped
+    assert not agent.is_alive()
+    assert time.monotonic() - start < 5
