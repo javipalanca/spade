@@ -41,6 +41,13 @@ History
   the HTTP status (an error page was saved as the file) and writes the file without blocking the event loop.
 * The exceptions of ``on_start()``, ``run()`` and ``on_end()`` of behaviours and FSM states are logged with their
   traceback.
+* No event loop policy is set (they are deprecated in Python 3.14): ``spade.run()`` creates its loop with uvloop
+  (winloop on Windows) if it is installed, and the global policy of the program is not changed. Agents and behaviours
+  no longer call ``asyncio.set_event_loop()``. The ``singletonify`` dependency is no longer needed.
+* ``behaviour.join()`` and ``spade.wait_until_finished()`` wake up when the behaviour or the agents end, instead of
+  polling every millisecond and every second. ``join(timeout)`` raises the builtin ``TimeoutError`` in every version.
+* ``PeriodicBehaviour`` and ``TimeoutBehaviour`` accept a timezone-aware ``start_at`` (it failed), and their
+  activations follow a monotonic clock: a change of the wall clock (DST, NTP) no longer delays or repeats them.
 * Requires PyJabber 0.5.0 or later.
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.

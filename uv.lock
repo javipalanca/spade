@@ -2010,15 +2010,6 @@ wheels = [
 ]
 
 [[package]]
-name = "singletonify"
-version = "0.2.4"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/97/61/b297dab1cca05651aac73e93fd6e8083ae08bab7b549cb2d3f0ce7e92111/singletonify-0.2.4.tar.gz", hash = "sha256:05be9f3eefc9dcd93fc18eabc72468f586a317af6b216a821e7a1f2ea351f26f", size = 2173, upload-time = "2018-10-17T03:26:59.566Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/31/7aa2ad2a40cada659a46ad2441de4bda08cc2385c40ce7886b976f59b2ca/singletonify-0.2.4-py3-none-any.whl", hash = "sha256:2508c0630611f72061bb396427c9a2932d9909cc07ebaa479edef01f64dab336", size = 3211, upload-time = "2018-10-17T03:26:58.687Z" },
-]
-
-[[package]]
 name = "six"
 version = "1.17.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2080,7 +2071,6 @@ dependencies = [
     { name = "pyjabber" },
     { name = "pytz" },
     { name = "rich" },
-    { name = "singletonify" },
     { name = "slixmpp-multiplatform" },
     { name = "timeago" },
     { name = "uvloop", marker = "sys_platform != 'win32'" },
@@ -2142,7 +2132,6 @@ requires-dist = [
     { name = "rich", specifier = ">=13.9.4" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.3.3" },
     { name = "setuptools", marker = "extra == 'dev'", specifier = "==80.9.0" },
-    { name = "singletonify", specifier = "==0.2.4" },
     { name = "slixmpp-multiplatform", specifier = "==1.12.0" },
     { name = "sphinx", marker = "extra == 'dev'", specifier = "==6.0.0" },
     { name = "sphinx-rtd-theme", marker = "extra == 'dev'", specifier = "==3.1.0" },

@@ -1,4 +1,5 @@
 import asyncio
+import pytest
 from unittest.mock import AsyncMock, MagicMock, Mock
 
 from slixmpp import JID
@@ -221,3 +222,80 @@ def test_run_raises_the_exception_of_main_after_stopping(tmp_path):
     assert "agent stopped" in result.stdout and "not reached" not in result.stdout
     assert "ValueError: boom in main" in result.stderr
     assert result.stderr.count("Traceback") == 1
+
+
+def test_container_is_a_singleton():
+    assert Container() is Container()
+
+
+async def test_reset_keeps_the_running_loop():
+    container = Container()
+    container.reset()
+    assert container.loop is asyncio.get_running_loop()
+    assert Container().loop is container.loop
+
+
+def _run_script(tmp_path, code):
+    import subprocess
+    import sys
+    import textwrap
+
+    script = tmp_path / "main.py"
+    script.write_text(textwrap.dedent(code))
+    return subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, timeout=60
+    )
+
+
+def test_run_does_not_use_the_deprecated_loop_policies(tmp_path):
+    # asyncio.set_event_loop_policy() is deprecated in Python 3.14
+    result = _run_script(
+        tmp_path,
+        """
+        import asyncio
+        import warnings
+        warnings.filterwarnings(
+            "error", message=".*event_loop_policy", category=DeprecationWarning
+        )
+
+        def fail(policy):
+            raise AssertionError("set_event_loop_policy() called")
+
+        asyncio.set_event_loop_policy = fail  # in any Python version
+        import spade
+
+        async def main():
+            print("main run")
+
+        spade.run(main())
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "main run" in result.stdout
+
+
+def test_run_uses_uvloop_if_available(tmp_path):
+    import sys
+
+    if sys.platform == "win32":
+        pytest.skip("uvloop is not available on Windows")
+    try:
+        import uvloop  # noqa: F401
+    except ImportError:  # e.g. uvloop < 0.22 in Python 3.14
+        pytest.skip("uvloop cannot be imported")
+    result = _run_script(
+        tmp_path,
+        """
+        import asyncio
+        import spade
+
+        async def main():
+            print(type(asyncio.get_running_loop()).__module__)
+
+        spade.run(main())
+        # the global event loop policy is not changed
+        print(type(asyncio.new_event_loop()).__module__)
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["uvloop", "asyncio.unix_events"]

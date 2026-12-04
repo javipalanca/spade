@@ -2033,3 +2033,125 @@ async def test_exceptions_of_a_state_are_logged_with_traceback(caplog):
     assert "in the state" in failures
     assert "on_end in state BROKEN" in failures["'in on_end'"]  # it said on_start
     await agent.stop()
+
+
+# --- join() and wait_until_finished() without polling, timezones, monotonic clock --
+
+
+async def test_join_wakes_up_when_the_behaviour_ends():
+    class Waiting(OneShotBehaviour):
+        async def run(self):
+            await self.agent.go.wait()
+
+    agent = await started_agent()
+    agent.go = asyncio.Event()
+    behaviour = Waiting()
+    agent.add_behaviour(behaviour)
+    join = asyncio.ensure_future(behaviour.join())
+    await asyncio.sleep(0.05)
+    assert not join.done()
+
+    agent.go.set()
+    await asyncio.wait_for(join, 0.5)
+    assert behaviour.is_done()
+    await behaviour.join()  # a done behaviour returns at once
+    await agent.stop()
+
+
+async def test_join_timeout_raises_the_builtin_timeout_error():
+    class Waiting(OneShotBehaviour):
+        async def run(self):
+            await asyncio.sleep(10)
+
+    agent = await started_agent()
+    behaviour = Waiting()
+    agent.add_behaviour(behaviour)
+    with pytest.raises(TimeoutError) as error:
+        await behaviour.join(timeout=0.01)
+    assert type(error.value) is TimeoutError  # asyncio's one in Python 3.10
+    await agent.stop(timeout=0)
+
+
+async def test_wait_until_finished_returns_when_the_agents_stop():
+    import spade
+
+    agents = [await started_agent(), await started_agent()]
+    loop = asyncio.get_running_loop()
+    for delay, agent in zip((0.05, 0.1), agents):
+        loop.call_later(delay, agent.submit, agent.stop())
+
+    start = time.monotonic()
+    await asyncio.wait_for(spade.wait_until_finished(agents), 2)
+    assert time.monotonic() - start < 0.5  # it polled every second
+    assert not any(agent.is_alive() for agent in agents)
+
+
+async def test_wait_until_finished_returns_at_once_with_stopped_agents():
+    import spade
+
+    agent = MockedAgentFactory()
+    await asyncio.wait_for(spade.wait_until_finished(agent), 0.5)
+
+
+async def test_periodic_behaviour_with_a_timezone_aware_start_at():
+    class Periodic(PeriodicBehaviour):
+        async def run(self):
+            self.runs = getattr(self, "runs", 0) + 1
+
+    start_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+        seconds=0.05
+    )
+    agent = await started_agent()
+    behaviour = Periodic(period=0.05, start_at=start_at)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.3)
+
+    # comparing it with a naive datetime failed and killed it
+    assert not behaviour.is_killed()
+    assert behaviour.runs >= 2
+    assert behaviour._next_activation.tzinfo is datetime.timezone.utc
+    await agent.stop()
+
+
+async def test_timeout_behaviour_with_a_timezone_aware_start_at():
+    class Later(TimeoutBehaviour):
+        async def run(self):
+            self.run_called = True
+
+    start_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+        seconds=0.05
+    )
+    agent = await started_agent()
+    behaviour = Later(start_at=start_at)
+    agent.add_behaviour(behaviour)
+    await asyncio.wait_for(behaviour.join(), 1)
+
+    assert behaviour.exit_code == 0
+    assert behaviour.run_called
+    await agent.stop()
+
+
+async def test_periodic_behaviour_is_not_affected_by_changes_of_the_wall_clock(
+    monkeypatch,
+):
+    class Periodic(PeriodicBehaviour):
+        async def run(self):
+            self.runs = getattr(self, "runs", 0) + 1
+
+    class OneHourBack(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.datetime.now(tz) - datetime.timedelta(hours=1)
+
+    agent = await started_agent()
+    behaviour = Periodic(period=0.05)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.02)
+    assert behaviour.runs == 1
+
+    # the wall clock goes back one hour (e.g. DST): it slept one hour
+    monkeypatch.setattr("spade.behaviour.datetime", OneHourBack)
+    monkeypatch.setattr("spade.behaviour.now", OneHourBack.now)
+    await asyncio.sleep(0.3)
+    assert behaviour.runs >= 4
+    await agent.stop()

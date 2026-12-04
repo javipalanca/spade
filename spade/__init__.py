@@ -24,8 +24,7 @@ async def wait_until_finished(agents: Union[List[AgentType], AgentType]) -> None
     if not isinstance(agents, list):
         agents = [agents]
     try:
-        while any([ag.is_alive() for ag in agents]):
-            await asyncio.sleep(1)
+        await asyncio.gather(*[ag._wait_until_stopped() for ag in agents])
     except KeyboardInterrupt:
         logger.warning("Keyboard interrupt received. Stopping SPADE...")
     finally:

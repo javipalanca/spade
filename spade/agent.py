@@ -54,6 +54,7 @@ class Agent(object):
         "web",
         "traces",
         "_alive",
+        "_stopped",
         "_tasks",
         "__dict__",
     )
@@ -85,7 +86,6 @@ class Agent(object):
         self.container.register(self)
 
         self.loop = self.container.loop
-        asyncio.set_event_loop(self.loop)
 
         # Web service
         self.web = WebApp(agent=self)
@@ -93,6 +93,8 @@ class Agent(object):
         self.traces = TraceStore(size=1000)
 
         self._alive = asyncio.Event()
+        self._stopped = asyncio.Event()  # set while the agent is not alive
+        self._stopped.set()
         self._tasks: set = set()  # keeps a reference to the tasks of submit()
 
     def set_loop(self, loop) -> None:
@@ -164,6 +166,7 @@ class Agent(object):
 
         await self.setup()
         self._alive.set()
+        self._stopped.clear()
         for behaviour in self.behaviours:
             if not behaviour.is_running:
                 behaviour.set_agent(self)
@@ -410,6 +413,7 @@ class Agent(object):
             await asyncio.wait([sending_loop])
 
         self._alive.clear()
+        self._stopped.set()
         # the messages sent to it from this process go through XMPP from now on
         if (
             self.container.has_agent(str(self.jid))
@@ -443,6 +447,10 @@ class Agent(object):
             for task in pending:
                 task.cancel()
             await asyncio.wait(pending, timeout=1.0)
+
+    async def _wait_until_stopped(self) -> None:
+        """Waits until the agent is stopped (it returns at once if it is not alive)."""
+        await self._stopped.wait()
 
     def is_alive(self) -> bool:
         """

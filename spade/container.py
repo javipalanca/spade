@@ -1,79 +1,92 @@
 import asyncio
 import logging
 import sys
-import platform
+import threading
 from contextlib import suppress
-from typing import Coroutine, Awaitable
+from typing import Coroutine, Awaitable, Optional
 
 import loguru
 from pyjabber.server import Server
 from pyjabber.server_parameters import Parameters
-from singletonify import singleton
 
 from .behaviour import BehaviourType
 from .message import Message
 
 logger = logging.getLogger("SPADE")
 
-# check if python is 3.6 or higher
-if sys.version_info >= (3, 7) and sys.platform == "win32":
-    asyncio.set_event_loop_policy(
-        asyncio.WindowsSelectorEventLoopPolicy()
-    )  # pragma: no cover
 
+def new_event_loop() -> asyncio.AbstractEventLoop:  # pragma: no cover
+    """
+    Creates a new event loop: uvloop (winloop on Windows) if it is installed.
 
-def get_or_create_eventloop():  # pragma: no cover
+    No event loop policy is set (they are deprecated since Python 3.14): the loop
+    is created directly.
     """
-    Create or retrieve the appropriate event loop, using uvloop on Linux/macOS
-    and winloop on Windows if available.
-    """
-    # Use uvloop or winloop if available
-    if platform.system() == "Windows":
+    if sys.platform == "win32":
         try:
             import winloop  # pyright: ignore[reportMissingImports]
 
-            asyncio.set_event_loop_policy(winloop.EventLoopPolicy())
+            factory = getattr(winloop, "new_event_loop", None) or winloop.Loop
+            return factory()
         except ImportError:
-            pass  # winloop is not available, use default
-    else:
-        try:
-            import uvloop
+            # slixmpp needs a selector loop on Windows (the default is proactor)
+            return asyncio.SelectorEventLoop()
+    try:
+        import uvloop
 
-            asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
-        except ImportError:
-            pass  # uvloop is not available, use default
+        return uvloop.new_event_loop()
+    except ImportError:
+        return asyncio.new_event_loop()
 
-    # Create or retrieve the event loop
-    if sys.version_info < (3, 10):
-        loop = asyncio.get_event_loop()
-    else:
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
+
+def get_or_create_eventloop(
+    previous: Optional[asyncio.AbstractEventLoop] = None,
+) -> asyncio.AbstractEventLoop:
+    """
+    Returns the running event loop or, if there is none, ``previous`` (if it is
+    not closed) or a new one (uvloop or winloop if available), which is set as
+    the current event loop.
+    """
+    try:
+        return asyncio.get_running_loop()
+    except RuntimeError:
+        pass
+    if previous is not None and not previous.is_closed():
+        return previous
+    loop = new_event_loop()
+    asyncio.set_event_loop(loop)
     return loop
 
 
-@singleton()
 class Container(object):
     """
     The container class allows agents to exchange messages
     without using the XMPP socket if they are in the same
     process.
-    The container is a singleton.
+    The container is a singleton: ``Container()`` always returns the same instance.
     """
 
     __slots__ = ("__agents", "loop", "is_running")
+    _instance = None
+    _instance_lock = threading.Lock()
 
-    def __init__(self):
+    def __new__(cls):
+        if cls._instance is None:
+            with cls._instance_lock:
+                if cls._instance is None:
+                    instance = super().__new__(cls)
+                    instance._setup()
+                    cls._instance = instance
+        return cls._instance
+
+    def _setup(self, previous_loop: Optional[asyncio.AbstractEventLoop] = None):
         self.__agents = {}
-        self.loop = get_or_create_eventloop()
+        self.loop = get_or_create_eventloop(previous_loop)
         self.is_running = True
 
     def reset(self) -> None:
         """Empty the container by unregistering all the agents."""
-        self.__init__()
+        self._setup(previous_loop=self.loop)
 
     def register(self, agent) -> None:
         """
@@ -179,10 +192,7 @@ def run_container(
         container.run(server)
 
     # Cancel all pending tasks
-    if sys.version_info >= (3, 7):  # pragma: no cover
-        tasks = asyncio.all_tasks(loop=container.loop)
-    else:
-        tasks = asyncio.Task.all_tasks(loop=container.loop)
+    tasks = asyncio.all_tasks(loop=container.loop)
 
     for task in tasks:
         task.cancel()
