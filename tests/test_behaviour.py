@@ -2399,3 +2399,32 @@ async def test_a_state_added_after_the_fsm_is_added_to_the_agent():
     assert late.agent is agent
     assert agent.late_ran and agent.got.body == "hi"
     await agent.stop()
+
+
+async def test_a_state_that_runs_again_without_next_state_is_final():
+    """The transition of the previous run was repeated forever."""
+
+    class Counting(State):
+        async def run(self):
+            self.agent.runs += 1
+            if self.agent.runs == 1:
+                self.set_next_state("OTHER")
+
+    class Other(State):
+        async def run(self):
+            self.set_next_state("COUNT")
+
+    agent = await started_agent()
+    agent.runs = 0
+    fsm = FSMBehaviour()
+    fsm.add_state("COUNT", Counting(), initial=True)
+    fsm.add_state("OTHER", Other())
+    fsm.add_transition("COUNT", "OTHER")
+    fsm.add_transition("OTHER", "COUNT")
+    agent.add_behaviour(fsm)
+    await asyncio.wait_for(fsm.join(), 2)
+
+    # COUNT -> OTHER -> COUNT (final: it did not call set_next_state)
+    assert agent.runs == 2
+    assert fsm.current_state == "COUNT"
+    await agent.stop()

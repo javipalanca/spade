@@ -942,6 +942,9 @@ class FSMBehaviour(CyclicBehaviour):
             self.kill(exit_code=e)
 
         dest = behaviour.next_state
+        # the transition is chosen in each run: if the state runs again and does not
+        # call set_next_state(), it is a final state (it does not repeat the old one)
+        behaviour.next_state = None
         behaviour._mark_done()
 
         if dest:

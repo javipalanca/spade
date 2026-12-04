@@ -626,14 +626,32 @@ async def test_unsubscribe_updates_the_subscription(before, after):
     await agent.stop()
 
 
-async def test_unsubscribed_from_an_unknown_contact():
+@pytest.mark.parametrize(
+    "before, after",
+    [
+        (None, ("none", "")),  # an unknown contact
+        # the contact cancels our subscription: we no longer receive its presence,
+        # it still receives ours (RFC 6121, 3.2)
+        (("both", ""), ("from", "")),
+        (("to", ""), ("none", "")),
+        # the contact denies our subscription request
+        (("none", "subscribe"), ("none", "")),
+        (("from", "subscribe"), ("from", "")),
+    ],
+)
+async def test_unsubscribed_updates_the_subscription(before, after):
     agent = MockedPresenceAgentFactory()
     await agent.start(auto_register=False)
     contact = "friend@localhost"
+    if before:
+        agent.presence.contacts[contact] = Contact(JID(contact), contact, *before, [])
 
     agent.presence.unsubscribed(contact)
 
-    assert agent.presence.contacts[contact].subscription == "none"
+    assert (
+        agent.presence.contacts[contact].subscription,
+        agent.presence.contacts[contact].ask,
+    ) == after
     assert not agent.presence.contacts[contact].is_subscribed()
 
     await agent.stop()
