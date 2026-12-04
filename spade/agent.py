@@ -398,6 +398,8 @@ class Agent(object):
             behav.kill()
         await self._wait_behaviours(behaviours, timeout)
         if self.web.is_started():
+            # stopped right after web.start(): the server must not start later
+            await self.web._wait_started()
             await self.web.runner.cleanup()
 
         if self.is_alive():

@@ -33,6 +33,8 @@ History
 * ``Message(body=None)`` has an empty body (``""``), as the messages received through XMPP.
 * Web interface: stopping the agent from it works (it waited for itself), and the index page no longer fails with a
   contact that sent no presence. An unknown behaviour is a 404 error.
+* Stopping an agent right after ``web.start()`` waits for the web server to start before closing it: the server was
+  left starting, and could keep listening after the stop.
 * ``spade.run()`` raises the exception of the main coroutine after stopping the agents (it was logged in one line and
   the program ended with exit code 0).
 * Presence callbacks can be coroutines (``async def on_available(...)``): they were never run. An available resource

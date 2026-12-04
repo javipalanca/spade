@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 import logging
 import socket
@@ -52,6 +53,7 @@ class WebApp(object):
         "app",
         "loaders",
         "menu_entries",
+        "_start_task",
     )
 
     def __init__(self, agent):
@@ -68,6 +70,7 @@ class WebApp(object):
         self.loaders = [internal_loader, cwd_loader]
         self._set_loaders()
         self.menu_entries = {}
+        self._start_task = None
 
     def start(
         self,
@@ -94,9 +97,16 @@ class WebApp(object):
             self._set_loaders()
         self.setup_routes()
         self.runner = aioweb.AppRunner(self.app)
-        return self.agent.submit(
+        self._start_task = self.agent.submit(
             start_server_in_loop(self.runner, self.hostname, self.port, self.agent)
         )
+        return self._start_task
+
+    async def _wait_started(self, timeout: float = 5.0) -> None:
+        """Waits for the server to finish starting, so that it can be stopped."""
+        task = self._start_task
+        if task is not None and not task.done():
+            await asyncio.wait([task], timeout=timeout)
 
     def add_template_path(self, templates_path):
         self.loaders.insert(0, jinja2.FileSystemLoader(templates_path))

@@ -1,6 +1,7 @@
 import asyncio
 from unittest.mock import Mock
 
+import pytest
 import requests
 from aiohttp import web
 from aiohttp_jinja2 import get_env
@@ -556,3 +557,19 @@ async def test_stop_now_stops_the_agent_with_its_web_server():
     # it used to wait for itself: no answer, and the agent was not stopped
     assert not agent.is_alive()
     assert time.monotonic() - start < 5
+
+
+async def test_stop_right_after_starting_the_web_server():
+    from spade.web import unused_port
+
+    agent = Agent("jid@server", "password")
+    port = unused_port("localhost")
+    agent.web.start(port=port)
+    await agent.stop()
+
+    # the server is not left starting (and listening) after the stop
+    assert not agent._tasks
+    await asyncio.sleep(0.1)
+    with pytest.raises(OSError):
+        _, writer = await asyncio.open_connection("localhost", port)
+        writer.close()
