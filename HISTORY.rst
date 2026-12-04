@@ -59,6 +59,9 @@ History
 * ``async with Agent(jid, password) as agent:`` starts the agent and stops it at the end of the block.
 * ``await agent.send(msg)`` sends a message from the agent itself (e.g. from ``setup()`` or the main coroutine), as
   ``behaviour.send()`` does.
+* Web interface: stopping the agent, killing a behaviour and unsubscribing from a contact are ``POST`` requests (a
+  link or a page of another site could run them with a ``GET``). The internal templates use forms; custom templates
+  linking to these URLs must be updated.
 * Requires PyJabber 0.5.0 or later.
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.

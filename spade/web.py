@@ -127,13 +127,15 @@ class WebApp(object):
     def setup_routes(self) -> None:
         self.app.router.add_get("/spade", self.index)
         self.app.router.add_get("/spade/", self.index)
-        self.app.router.add_get("/spade/stop", self.stop_agent)
-        self.app.router.add_get("/spade/stop/now/", self.stop_now)
+        # the actions that change the agent are POST requests: a link, a crawler
+        # or a page of another site cannot run them with a GET
+        self.app.router.add_post("/spade/stop", self.stop_agent)
+        self.app.router.add_post("/spade/stop/now/", self.stop_now)
         self.app.router.add_get("/spade/messages/", self.get_messages)
         self.app.router.add_get(
             "/spade/behaviour/{behaviour_type}/{behaviour_class}/", self.get_behaviour
         )
-        self.app.router.add_get(
+        self.app.router.add_post(
             "/spade/behaviour/{behaviour_type}/{behaviour_class}/kill/",
             self.kill_behaviour,
         )
@@ -141,7 +143,7 @@ class WebApp(object):
         self.app.router.add_get(
             "/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/", self.get_agent
         )
-        self.app.router.add_get(
+        self.app.router.add_post(
             "/spade/agent/unsubscribe/{agentjid:[^/]+(?:/[^/]+)?}/",
             self.unsubscribe_agent,
         )

@@ -202,7 +202,7 @@ async def test_kill_behaviour(aiohttp_client):
     agent.web.setup_routes()
     client = await aiohttp_client(agent.web.app)
 
-    await client.get("/spade/behaviour/CyclicBehaviour/EmptyCyclicBehaviour/kill/")
+    await client.post("/spade/behaviour/CyclicBehaviour/EmptyCyclicBehaviour/kill/")
 
     assert behaviour.is_killed()
 
@@ -245,7 +245,7 @@ async def test_unsubscribe_agent(aiohttp_client, jid):
 
     agent.client.update_roster(jid=jid, name="friend", subscription="both")
 
-    response = await client.get(f"/spade/agent/unsubscribe/{jid}/")
+    response = await client.post(f"/spade/agent/unsubscribe/{jid}/")
 
     assert str(response.url.relative()) == "/spade"
 
@@ -398,7 +398,7 @@ async def test_stop(aiohttp_client):
     agent.web.setup_routes()
     client = await aiohttp_client(agent.web.app)
 
-    response = await client.get("/spade/stop")
+    response = await client.post("/spade/stop")
     assert response.status == 200
 
     response = await response.text()
@@ -411,7 +411,7 @@ async def test_stop(aiohttp_client):
 
     with LogCapture() as log:
         try:
-            await client.get("/spade/stop/now/", timeout=0.05)
+            await client.post("/spade/stop/now/", timeout=0.05)
         except requests.exceptions.ReadTimeout:
             pass
         except asyncio.exceptions.TimeoutError:
@@ -525,9 +525,10 @@ async def test_unknown_behaviour_is_not_found(aiohttp_client):
     agent.web.setup_routes()
     client = await aiohttp_client(agent.web.app)
 
-    for url in ("/spade/behaviour/X/Y/", "/spade/behaviour/X/Y/kill/"):
-        response = await client.get(url, allow_redirects=False)
-        assert response.status == 404  # they were 500 errors
+    response = await client.get("/spade/behaviour/X/Y/")
+    assert response.status == 404  # they were 500 errors
+    response = await client.post("/spade/behaviour/X/Y/kill/", allow_redirects=False)
+    assert response.status == 404
     await agent.stop()
 
 
@@ -547,7 +548,7 @@ async def test_stop_now_stops_the_agent_with_its_web_server():
     start = time.monotonic()
     timeout = aiohttp.ClientTimeout(total=5)
     async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.get(f"http://localhost:{port}/spade/stop/now/") as r:
+        async with session.post(f"http://localhost:{port}/spade/stop/now/") as r:
             assert r.status == 200
     for _ in range(50):
         if not agent.is_alive():
@@ -573,3 +574,50 @@ async def test_stop_right_after_starting_the_web_server():
     with pytest.raises(OSError):
         _, writer = await asyncio.open_connection("localhost", port)
         writer.close()
+
+
+async def test_actions_that_change_the_agent_are_post_only(aiohttp_client):
+    class Looping(CyclicBehaviour):
+        async def run(self):
+            await asyncio.sleep(0.1)
+
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    behaviour = Looping()
+    agent.add_behaviour(behaviour)
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+
+    for url in (
+        "/spade/stop",
+        "/spade/stop/now/",
+        "/spade/behaviour/CyclicBehaviour/Looping/kill/",
+    ):
+        response = await client.get(url, allow_redirects=False)
+        assert response.status == 405, url
+    agent.client.send_presence = Mock()
+    # a GET is the page of a contact named "unsubscribe/...": not found
+    response = await client.get("/spade/agent/unsubscribe/friend@localhost/")
+    assert response.status == 404
+    agent.client.send_presence.assert_not_called()
+    assert agent.is_alive() and not behaviour.is_killed()
+    await agent.stop()
+
+
+async def test_internal_templates_post_the_actions(aiohttp_client):
+    class Looping(CyclicBehaviour):
+        async def run(self):
+            await asyncio.sleep(0.1)
+
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    agent.add_behaviour(Looping())
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+
+    sel = Selector(text=await (await client.get("/spade/")).text())
+    actions = sel.css("form[method=post]::attr(action)").getall()
+    assert "/spade/stop" in actions
+    assert "/spade/behaviour/CyclicBehaviour/Looping/kill/" in actions
+    assert not sel.css('a[href$="/kill/"], a[href="/spade/stop"]')
+    await agent.stop()
