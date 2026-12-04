@@ -2229,3 +2229,34 @@ async def test_kill_is_logged_at_debug_level(caplog):
         behaviour.kill()
     killing = [r for r in caplog.records if "Killing behaviour" in r.getMessage()]
     assert [r.levelname for r in killing] == ["DEBUG"]
+
+
+@pytest.mark.parametrize("added_before_start", [True, False])
+async def test_a_state_receives_the_messages_of_the_fsm(added_before_start):
+    class Waiting(State):
+        async def run(self):
+            self.agent.got = await self.receive(timeout=2)
+            self.set_next_state("AGAIN")
+
+    class Again(State):
+        async def run(self):
+            self.agent.again = await self.receive(timeout=2)
+
+    agent = MockedAgentFactory()
+    agent.got = agent.again = None
+    fsm = FSMBehaviour()
+    fsm.add_state("WAIT", Waiting(), initial=True)
+    fsm.add_state("AGAIN", Again())
+    fsm.add_transition("WAIT", "AGAIN")
+    if added_before_start:
+        agent.add_behaviour(fsm)
+        await agent.start(auto_register=False)
+    else:
+        await agent.start(auto_register=False)
+        agent.add_behaviour(fsm)
+    agent.dispatch(Message(to=str(agent.jid), body="one"))
+    agent.dispatch(Message(to=str(agent.jid), body="two"))
+    await asyncio.wait_for(fsm.join(), 3)
+
+    assert agent.got.body == "one" and agent.again.body == "two"
+    await agent.stop()

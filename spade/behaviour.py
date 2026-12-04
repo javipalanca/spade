@@ -908,9 +908,10 @@ class FSMBehaviour(CyclicBehaviour):
         behaviour = self._states[self.current_state]
         if behaviour.agent is not self.agent:
             behaviour.set_agent(self.agent)
-            behaviour.receive = self.receive
-        else:  # it ran before: it is just running again
+        else:  # linked by the agent, or it ran before: it just runs (again)
             behaviour._mark_running()
+        # the states receive the messages of the FSM
+        behaviour.receive = self.receive
         logger.info("FSM running state %s", self.current_state)
         try:
             await behaviour.on_start()
