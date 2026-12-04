@@ -238,3 +238,37 @@ async def test_send_file(tmp_path):
     assert uploader.url is not None
     assert downloader.url is not None
     assert uploader.url == downloader.url
+
+
+async def test_start_without_server_fails_after_the_timeout():
+    import socket
+    import time
+
+    from spade.agent import ConnectionFailure, DisconnectedException
+
+    with socket.socket() as s:  # a port where nobody listens
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    agent = Agent(f"{uuid4()}@localhost", "x", port=port)
+
+    start = time.monotonic()
+    with pytest.raises(ConnectionFailure, match="Is the server running") as error:
+        await agent.start(timeout=1)
+
+    assert time.monotonic() - start < 3  # it used to wait forever
+    assert isinstance(error.value, DisconnectedException)  # old except clauses
+    assert f"localhost:{port}" in str(error.value)
+    assert not agent.is_alive()
+    attempt = agent.client._current_connection_attempt
+    assert attempt is None or attempt.done()  # slixmpp no longer retries
+
+
+async def test_stop_ends_the_sending_loop_of_the_client():
+    agent = Agent(f"{uuid4()}@localhost", "1234")
+    await agent.start()
+    sending_loop = agent.client._run_out_filters
+    assert not sending_loop.done()
+
+    await agent.stop()
+
+    assert sending_loop.done()  # slixmpp left it running forever

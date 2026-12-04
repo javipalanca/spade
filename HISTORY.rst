@@ -18,6 +18,29 @@ History
   ``receive()`` directly): about 1.7x more messages per second in a burst, and ~35% lower ping-pong latency.
   Behaviours that override ``enqueue()`` keep working (and must keep calling ``super().enqueue()``).
 * Fixed the ``receive()`` examples of the documentation.
+* Fixed the FIPA-ACL messages: ``FIPAMessageBuilder`` did not send their metadata (performative, conversation-id...),
+  so templates did not match them, and ``FIPAMessageParser`` / ``create_response_message`` failed with the received
+  messages. ``Message.metadata`` is now a public property.
+* ``Agent.start(timeout=10.0)`` raises ``ConnectionFailure`` (a ``DisconnectedException``) when it cannot connect to
+  the XMPP server in time, instead of waiting forever. ``timeout=None`` keeps waiting.
+* Calling ``Agent.start()`` on a started agent logs a warning and does nothing (it used to open a second connection).
+* A stopped agent leaves the container: the messages sent to it from the same process go through XMPP, instead of
+  being lost. Stopping an agent also ends the sending task that slixmpp left running for each agent.
+* The thread of a message is sent in the standard ``<thread/>`` element: it was lost through XMPP when the message
+  had no metadata. It is also kept in the metadata form, for the receivers with older SPADE versions.
+* A message delivered in the same process is a copy, as through XMPP: the receiver no longer shares (and changes) the
+  sender's object. The metadata dict given to a ``Message`` is copied too.
+* ``Message(body=None)`` has an empty body (``""``), as the messages received through XMPP.
+* Web interface: stopping the agent from it works (it waited for itself), and the index page no longer fails with a
+  contact that sent no presence. An unknown behaviour is a 404 error.
+* ``spade.run()`` raises the exception of the main coroutine after stopping the agents (it was logged in one line and
+  the program ended with exit code 0).
+* Presence callbacks can be coroutines (``async def on_available(...)``): they were never run. An available resource
+  of a contact wins over its unavailable ones.
+* ``upload_and_send_file()`` no longer uploads the file twice when the upload fails, and ``download_file()`` checks
+  the HTTP status (an error page was saved as the file) and writes the file without blocking the event loop.
+* The exceptions of ``on_start()``, ``run()`` and ``on_end()`` of behaviours and FSM states are logged with their
+  traceback.
 * Requires PyJabber 0.5.0 or later.
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.

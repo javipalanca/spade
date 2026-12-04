@@ -1,3 +1,4 @@
+import asyncio
 from enum import Enum
 from typing import Dict, Optional, Union
 
@@ -97,8 +98,11 @@ class Contact:
         if presence_info == self.resources.get(resource):
             return
         self.resources[resource] = presence_info
+        # an available resource wins over the unavailable ones, whatever priority
         new_presence = max(
-            self.resources.values(), key=lambda p: p.priority, default=None
+            self.resources.values(),
+            key=lambda p: (p.is_available(), p.priority),
+            default=None,
         )
         if new_presence != self.current_presence:
             self.last_presence = self.current_presence
@@ -192,6 +196,12 @@ class PresenceManager:
         )
         self.agent.client.add_event_handler("roster_update", self.handle_roster_update)
 
+    def _call(self, callback, *args) -> None:
+        """Runs a user callback: a coroutine function is run as a task of the agent."""
+        result = callback(*args)
+        if asyncio.iscoroutine(result):
+            self.agent.submit(result)
+
     def is_available(self) -> bool:
         return (
             self.current_presence is not None and self.current_presence.is_available()
@@ -239,15 +249,21 @@ class PresenceManager:
         self.contacts[bare_jid].update_presence(resource, presence_info)
         # Call user-defined handler
         if presence_type == PresenceType.AVAILABLE:
-            self.on_available(
-                peer_jid, presence_info, self.contacts[bare_jid].last_presence
+            self._call(
+                self.on_available,
+                peer_jid,
+                presence_info,
+                self.contacts[bare_jid].last_presence,
             )
         elif presence_type == PresenceType.UNAVAILABLE:
-            self.on_unavailable(
-                peer_jid, presence_info, self.contacts[bare_jid].last_presence
+            self._call(
+                self.on_unavailable,
+                peer_jid,
+                presence_info,
+                self.contacts[bare_jid].last_presence,
             )
 
-        self.on_presence_received(presence)
+        self._call(self.on_presence_received, presence)
 
     def handle_subscription(self, presence: Presence):
         peer_jid = presence["from"].bare
@@ -266,17 +282,17 @@ class PresenceManager:
         # Call user-defined handler or automatically approve if approve_all is True
         if subscription_type == "subscribe" and self.approve_all:
             self.approve_subscription(peer_jid)
-            self.on_subscribe(peer_jid)
+            self._call(self.on_subscribe, peer_jid)
         elif subscription_type == "subscribe":
-            self.on_subscribe(peer_jid)
+            self._call(self.on_subscribe, peer_jid)
         elif subscription_type == "subscribed":
             self.subscribed(peer_jid)
-            self.on_subscribed(peer_jid)
+            self._call(self.on_subscribed, peer_jid)
         elif subscription_type == "unsubscribe":
-            self.on_unsubscribe(peer_jid)
+            self._call(self.on_unsubscribe, peer_jid)
         elif subscription_type == "unsubscribed":
             self.unsubscribed(peer_jid)
-            self.on_unsubscribed(peer_jid)
+            self._call(self.on_unsubscribed, peer_jid)
 
     def handle_roster_update(self, event):
         """Executed when the roster is received or updated."""

@@ -89,6 +89,10 @@ but there is a wide range of popular servers with large communities.
 .. warning:: Make sure that *spade.run()* does not launch the internal server if your dedicated server
     is already running, as this can cause conflicts with the port binding.
 
+.. note:: If the server is not running, ``agent.start()`` keeps retrying the connection for ``timeout`` seconds
+    (10 by default, e.g. ``await agent.start(timeout=30)``; ``None`` waits forever) and then raises
+    ``spade.agent.ConnectionFailure``.
+
 
 Creating your first dummy agent
 -------------------------------

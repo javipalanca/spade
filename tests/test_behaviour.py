@@ -1940,3 +1940,96 @@ async def test_receive_timeout_is_not_extended_by_other_receivers():
     assert sorted(str(m and m.body) for m in behaviour.got) == ["None", "a"]
     assert behaviour.elapsed < 0.5
     await agent.stop()
+
+
+class Idle(OneShotBehaviour):
+    async def run(self):
+        pass
+
+
+async def test_upload_and_send_file_does_not_upload_twice_when_it_fails():
+    agent = await started_agent()
+    behaviour = Idle()
+    behaviour.set_agent(agent)
+    behaviour.upload_file = AsyncMock(return_value=None)
+    behaviour.send_file = AsyncMock()
+
+    url = await behaviour.upload_and_send_file("to@jid", "f.txt", io.BytesIO(b"x"))
+
+    assert url is None
+    behaviour.upload_file.assert_awaited_once()  # it was tried twice
+    behaviour.send_file.assert_not_awaited()
+    await agent.stop()
+
+
+async def test_download_file(aiohttp_server, tmp_path):
+    from aiohttp import web
+
+    async def data(request):
+        return web.Response(body=b"x" * 200000)
+
+    async def missing(request):
+        return web.Response(status=404)
+
+    app = web.Application()
+    app.router.add_get("/files/data.bin", data)
+    app.router.add_get("/files/missing.bin", missing)
+    server = await aiohttp_server(app)
+    agent = await started_agent()
+    behaviour = Idle()
+    behaviour.set_agent(agent)
+
+    path = await behaviour.download_file(
+        str(server.make_url("/files/data.bin")), tmp_path
+    )
+    assert path == tmp_path / "data.bin" and path.read_bytes() == b"x" * 200000
+
+    # an HTTP error is not saved as if it were the file
+    url = str(server.make_url("/files/missing.bin"))
+    assert await behaviour.download_file(url, tmp_path) is None
+    assert not (tmp_path / "missing.bin").exists()
+    await agent.stop()
+
+
+async def test_exceptions_of_a_behaviour_are_logged_with_traceback(caplog):
+    class Failing(OneShotBehaviour):
+        async def on_start(self):
+            raise ValueError("in on_start")
+
+        async def run(self):
+            raise ValueError("in run")
+
+        async def on_end(self):
+            raise ValueError("in on_end")
+
+    agent = await started_agent()
+    behaviour = Failing()
+    agent.add_behaviour(behaviour)
+    await asyncio.wait_for(behaviour.join(), 1)
+
+    failures = [r for r in caplog.records if r.exc_info]
+    messages = [str(r.exc_info[1]) for r in failures]
+    assert "in on_start" in messages and "in on_end" in messages
+    await agent.stop()
+
+
+async def test_exceptions_of_a_state_are_logged_with_traceback(caplog):
+    class Broken(State):
+        async def run(self):
+            raise ValueError("in the state")
+
+        async def on_end(self):
+            raise KeyError("in on_end")
+
+    fsm = FSMBehaviour()
+    fsm.add_state("BROKEN", Broken(), initial=True)
+    agent = await started_agent()
+    agent.add_behaviour(fsm)
+    await asyncio.wait_for(fsm.join(), 1)
+
+    failures = {
+        str(r.exc_info[1]): r.getMessage() for r in caplog.records if r.exc_info
+    }
+    assert "in the state" in failures
+    assert "on_end in state BROKEN" in failures["'in on_end'"]  # it said on_start
+    await agent.stop()

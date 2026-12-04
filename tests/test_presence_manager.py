@@ -240,3 +240,61 @@ async def test_handle_subscription_reads_only_presence_fields(jid, type_, caplog
 
     assert "Unknown stanza interface" not in caplog.text
     assert manager.get_contact(jid.bare).ask == ""
+
+
+async def test_async_presence_callbacks_are_run(jid):
+    import asyncio
+
+    agent = MockedPresenceAgentFactory()
+    await agent.start()
+    events = []
+
+    async def on_available(peer_jid, presence_info, last_presence):
+        await asyncio.sleep(0)
+        events.append(("available", peer_jid))
+
+    async def on_subscribe(peer_jid):
+        events.append(("subscribe", peer_jid))
+
+    agent.presence.on_available = on_available
+    agent.presence.on_subscribe = on_subscribe
+
+    presence = Presence()
+    presence["from"] = jid
+    presence["type"] = "available"
+    agent.presence.handle_presence(presence)
+    subscribe = Presence()
+    subscribe["from"] = jid
+    subscribe["type"] = "subscribe"
+    agent.presence.handle_subscription(subscribe)
+    for _ in range(5):
+        await asyncio.sleep(0)
+
+    # coroutine callbacks used to be created and never run
+    assert ("available", str(jid)) in events
+    assert ("subscribe", jid.bare) in events
+    await agent.stop()
+
+
+async def test_an_available_resource_wins_over_an_unavailable_one(jid):
+    agent = MockedPresenceAgentFactory()
+    await agent.start()
+    phone = JID(f"{jid.bare}/phone")
+    laptop = JID(f"{jid.bare}/laptop")
+
+    for who, kind, priority in ((phone, "available", "0"), (laptop, "available", "-1")):
+        presence = Presence()
+        presence["from"] = who
+        presence["type"] = kind
+        presence["priority"] = priority
+        agent.presence.handle_presence(presence)
+    leaving = Presence()
+    leaving["from"] = phone
+    leaving["type"] = "unavailable"
+    agent.presence.handle_presence(leaving)
+
+    contact = agent.presence.get_contact(jid.bare)
+    assert contact.is_available()  # the laptop is still online
+    assert contact.get_presence().priority == -1
+    assert contact.resources["phone"].type == PresenceType.UNAVAILABLE  # still listed
+    await agent.stop()

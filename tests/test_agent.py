@@ -215,3 +215,52 @@ async def test_stop_agent_with_blocking_await():
 
     assert not agent1.is_alive()
     assert agent1.value == 1000
+
+
+async def test_start_twice_warns_and_does_nothing(caplog):
+    agent = MockedAgentFactory()
+    await agent.start(auto_register=False)
+    client = agent.client
+
+    await agent.start(auto_register=False)
+
+    assert "is already started" in caplog.text
+    agent._async_connect.assert_called_once()
+    assert agent.client is client
+    await agent.stop()
+
+
+async def test_start_passes_the_timeout_to_connect():
+    agent = MockedAgentFactory()
+    await agent.start(auto_register=False, timeout=3)
+    agent._async_connect.assert_called_once_with(timeout=3)
+    await agent.stop()
+
+
+async def test_stopped_agent_leaves_the_container():
+    agent = MockedAgentFactory(jid="leaves@container")
+    await agent.start(auto_register=False)
+    assert agent.container.has_agent("leaves@container")
+
+    await agent.stop()
+    assert not agent.container.has_agent("leaves@container")
+
+    await agent.start(auto_register=False)  # it joins it again
+    assert agent.container.get_agent("leaves@container") is agent
+    await agent.stop()
+
+
+async def test_stopping_an_agent_keeps_a_newer_one_with_its_jid():
+    old = MockedAgentFactory(jid="same@jid")
+    await old.start(auto_register=False)
+    new = MockedAgentFactory(jid="same@jid")  # replaces it in the container
+
+    await old.stop()
+
+    assert old.container.get_agent("same@jid") is new
+
+
+def test_container_lookups_accept_a_jid():
+    agent = MockedAgentFactory(jid="lookup@jid")
+    assert agent.container.has_agent(agent.jid)
+    assert agent.container.get_agent(agent.jid) is agent

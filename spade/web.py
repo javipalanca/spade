@@ -240,21 +240,25 @@ class WebApp(object):
 
     @aiohttp_jinja2.template("internal_tpl_index.html")
     async def index(self, request):
-        contacts = [
-            {
-                "jid": jid,
-                "avatar": self.agent.build_avatar_url(jid),
-                "available": c.is_available(),
-                "show": c.get_presence().show,
-                "resources": c.resources,
-                "resource0": (
-                    list(c.resources.values())[0].show,
-                    list(c.resources.values())[0].status,
-                    list(c.resources.values())[0].priority,
-                ),
-            }
-            for jid, c in self.agent.presence.get_contacts().items()
-        ]
+        contacts = []
+        for jid, c in self.agent.presence.get_contacts().items():
+            # a contact may have sent no presence yet (e.g. it is offline)
+            presence = c.current_presence
+            first = next(iter(c.resources.values()), None)
+            contacts.append(
+                {
+                    "jid": jid,
+                    "avatar": self.agent.build_avatar_url(jid),
+                    "available": c.is_available(),
+                    "show": presence.show if presence else PresenceShow.NONE,
+                    "resources": c.resources,
+                    "resource0": (
+                        (first.show, first.status, first.priority)
+                        if first
+                        else (PresenceShow.NONE, None, 0)
+                    ),
+                }
+            )
         return {"contacts": contacts}
 
     @aiohttp_jinja2.template("internal_tpl_index.html")
@@ -263,8 +267,10 @@ class WebApp(object):
 
     async def stop_now(self, request):
         logger.warning("Stopping agent from web interface.")
-        await self.agent.stop()
-        return aioweb.json_response({})  # pragma: no cover
+        # stop() waits for the web server to finish its requests (this one too):
+        # it is run apart, after answering
+        self.agent.submit(self.agent.stop())
+        return aioweb.json_response({})
 
     @aiohttp_jinja2.template("internal_tpl_messages.html")
     async def get_messages(self, request):
@@ -274,7 +280,7 @@ class WebApp(object):
     @aiohttp_jinja2.template("internal_tpl_behaviour.html")
     async def get_behaviour(self, request):
         behaviour_str = f"{request.match_info['behaviour_type']}/{request.match_info['behaviour_class']}"
-        behaviour = self.find_behaviour(behaviour_str)
+        behaviour = self._get_behaviour(behaviour_str)
         messages = [
             (self.timeago(m[0]), m[1])
             for m in self.agent.traces.filter(category=behaviour_str)
@@ -283,7 +289,7 @@ class WebApp(object):
 
     async def kill_behaviour(self, request):
         behaviour_str = f"{request.match_info['behaviour_type']}/{request.match_info['behaviour_class']}"
-        behaviour = self.find_behaviour(behaviour_str)
+        behaviour = self._get_behaviour(behaviour_str)
         behaviour.kill()
         raise aioweb.HTTPFound("/spade")
 
@@ -330,6 +336,12 @@ class WebApp(object):
         msg.sent = True
         self.agent.traces.append(msg)
         raise aioweb.HTTPFound("/spade/agent/{agentjid}/".format(agentjid=agent_jid))
+
+    def _get_behaviour(self, behaviour_str: str) -> CyclicBehaviour:
+        behaviour = self.find_behaviour(behaviour_str)
+        if behaviour is None:
+            raise aioweb.HTTPNotFound(text=f"Behaviour {behaviour_str} not found")
+        return behaviour
 
     def find_behaviour(self, behaviour_str: str) -> Optional[Type[CyclicBehaviour]]:
         behav = None
