@@ -27,7 +27,7 @@ def test_init():
     trace = TraceStore(10)
 
     assert trace.size == 10
-    assert trace.store == []
+    assert list(trace.store) == []
 
 
 def test_reset():
@@ -213,3 +213,23 @@ def test_filter_to_and_category_limit():
         (x[1].body, x[2]) for x in trace.filter(to="1@server", category="1", limit=1)
     ]
     assert result == [("1", "1")]
+
+
+def test_store_keeps_the_newest_events():
+    trace = TraceStore(3)
+    for i in range(10):
+        trace.append(i)
+    assert [event for _, event, _ in trace.store] == [9, 8, 7]
+    assert [event for _, event, _ in trace.all()] == [7, 8, 9]
+    assert [event for _, event, _ in trace.all(limit=2)] == [8, 9]
+
+
+def test_size_can_be_changed():
+    trace = TraceStore(5)
+    for i in range(5):
+        trace.append(i)
+    trace.size = 2
+    assert trace.size == 2
+    assert [event for _, event, _ in trace.store] == [4, 3]
+    trace.append(5)
+    assert [event for _, event, _ in trace.store] == [5, 4]

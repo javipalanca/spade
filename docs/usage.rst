@@ -35,6 +35,32 @@ This is the preferred method for launching SPADE scripts, as it eliminates the n
 .. note:: The launched server will use *localhost* as its host. Keep this in mind when creating agents and assigning their JIDs.
     A valid JID would be something like *agent1@localhost* or *agent1@127.0.0.1*
 
+The embedded server listens on the default XMPP ports (5222 for the agents and 5269 for other servers). If they are
+in use (e.g. by another XMPP server), ``spade.run()`` raises an ``OSError`` before running the coroutine. The
+optional parameter ``xmpp_server_options`` configures the embedded server: ``client_port``, ``server_port``,
+``host`` (the XMPP domain, ``localhost`` by default) and the other parameters of the PyJabber server. The agents
+connect to a port other than 5222 with the ``port`` parameter of the agent:
+
+.. code-block:: python
+
+    async def main():
+        dummy = DummyAgent("dummy@localhost", "your_password", port=6222)
+        await dummy.start()
+
+    if __name__ == "__main__":
+        spade.run(
+            main(),
+            embedded_xmpp_server=True,
+            xmpp_server_options={"client_port": 6222, "server_port": 6269},
+        )
+
+.. note:: The HTTP server of the file transfers (XEP-0363) of PyJabber always listens on the port 9090.
+
+.. warning:: Call ``spade.run()`` inside ``if __name__ == "__main__":`` when you use the embedded server, as in the
+    examples. PyJabber runs some work in other processes and, since Python 3.14, Python starts them importing the
+    main module again (the ``forkserver`` method on Linux, ``spawn`` on Windows and macOS): without that guard the
+    program is run again in each process, and the agents cannot connect.
+
 
 
 SPADE CLI command
@@ -324,6 +350,15 @@ A SPADE script will be running until all agents are stopped. If you want to stop
 may send a SIGINT (ctrl+C) signal. This signal will stop all agents.
 
 .. warning:: The ``quit_spade()`` method has been deprecated since the current version of SPADE (3.3).
+
+An agent can also be used as an asynchronous context manager: ``async with`` starts it (with the default arguments of
+``start()``) and stops it at the end of the block, even if an exception is raised in it::
+
+    async def main():
+        async with DummyAgent("your_jid@your_xmpp_server", "your_password") as agent:
+            await agent.send(Message(to="friend@your_xmpp_server", body="Hello"))
+            await asyncio.sleep(1)
+        # here the agent is stopped
 
 
 Creating an agent from within another agent

@@ -1,6 +1,7 @@
 import asyncio
 from unittest.mock import Mock
 
+import pytest
 import requests
 from aiohttp import web
 from aiohttp_jinja2 import get_env
@@ -201,7 +202,7 @@ async def test_kill_behaviour(aiohttp_client):
     agent.web.setup_routes()
     client = await aiohttp_client(agent.web.app)
 
-    await client.get("/spade/behaviour/CyclicBehaviour/EmptyCyclicBehaviour/kill/")
+    await client.post("/spade/behaviour/CyclicBehaviour/EmptyCyclicBehaviour/kill/")
 
     assert behaviour.is_killed()
 
@@ -244,7 +245,7 @@ async def test_unsubscribe_agent(aiohttp_client, jid):
 
     agent.client.update_roster(jid=jid, name="friend", subscription="both")
 
-    response = await client.get(f"/spade/agent/unsubscribe/{jid}/")
+    response = await client.post(f"/spade/agent/unsubscribe/{jid}/")
 
     assert str(response.url.relative()) == "/spade"
 
@@ -397,7 +398,7 @@ async def test_stop(aiohttp_client):
     agent.web.setup_routes()
     client = await aiohttp_client(agent.web.app)
 
-    response = await client.get("/spade/stop")
+    response = await client.post("/spade/stop")
     assert response.status == 200
 
     response = await response.text()
@@ -410,7 +411,7 @@ async def test_stop(aiohttp_client):
 
     with LogCapture() as log:
         try:
-            await client.get("/spade/stop/now/", timeout=0.05)
+            await client.post("/spade/stop/now/", timeout=0.05)
         except requests.exceptions.ReadTimeout:
             pass
         except asyncio.exceptions.TimeoutError:
@@ -524,9 +525,10 @@ async def test_unknown_behaviour_is_not_found(aiohttp_client):
     agent.web.setup_routes()
     client = await aiohttp_client(agent.web.app)
 
-    for url in ("/spade/behaviour/X/Y/", "/spade/behaviour/X/Y/kill/"):
-        response = await client.get(url, allow_redirects=False)
-        assert response.status == 404  # they were 500 errors
+    response = await client.get("/spade/behaviour/X/Y/")
+    assert response.status == 404  # they were 500 errors
+    response = await client.post("/spade/behaviour/X/Y/kill/", allow_redirects=False)
+    assert response.status == 404
     await agent.stop()
 
 
@@ -546,7 +548,7 @@ async def test_stop_now_stops_the_agent_with_its_web_server():
     start = time.monotonic()
     timeout = aiohttp.ClientTimeout(total=5)
     async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.get(f"http://localhost:{port}/spade/stop/now/") as r:
+        async with session.post(f"http://localhost:{port}/spade/stop/now/") as r:
             assert r.status == 200
     for _ in range(50):
         if not agent.is_alive():
@@ -556,3 +558,121 @@ async def test_stop_now_stops_the_agent_with_its_web_server():
     # it used to wait for itself: no answer, and the agent was not stopped
     assert not agent.is_alive()
     assert time.monotonic() - start < 5
+
+
+async def test_stop_right_after_starting_the_web_server():
+    from spade.web import unused_port
+
+    agent = Agent("jid@server", "password")
+    port = unused_port("localhost")
+    agent.web.start(port=port)
+    await agent.stop()
+
+    # the server is not left starting (and listening) after the stop
+    assert not agent._tasks
+    await asyncio.sleep(0.1)
+    with pytest.raises(OSError):
+        _, writer = await asyncio.open_connection("localhost", port)
+        writer.close()
+
+
+async def test_actions_that_change_the_agent_are_post_only(aiohttp_client):
+    class Looping(CyclicBehaviour):
+        async def run(self):
+            await asyncio.sleep(0.1)
+
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    behaviour = Looping()
+    agent.add_behaviour(behaviour)
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+
+    for url in (
+        "/spade/stop",
+        "/spade/stop/now/",
+        "/spade/behaviour/CyclicBehaviour/Looping/kill/",
+    ):
+        response = await client.get(url, allow_redirects=False)
+        assert response.status == 405, url
+    agent.client.send_presence = Mock()
+    # a GET is the page of a contact named "unsubscribe/...": not found
+    response = await client.get("/spade/agent/unsubscribe/friend@localhost/")
+    assert response.status == 404
+    agent.client.send_presence.assert_not_called()
+    assert agent.is_alive() and not behaviour.is_killed()
+    await agent.stop()
+
+
+async def test_internal_templates_post_the_actions(aiohttp_client):
+    class Looping(CyclicBehaviour):
+        async def run(self):
+            await asyncio.sleep(0.1)
+
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    agent.add_behaviour(Looping())
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+
+    sel = Selector(text=await (await client.get("/spade/")).text())
+    actions = sel.css("form[method=post]::attr(action)").getall()
+    assert "/spade/stop" in actions
+    assert "/spade/behaviour/CyclicBehaviour/Looping/kill/" in actions
+    assert not sel.css('a[href$="/kill/"], a[href="/spade/stop"]')
+    await agent.stop()
+
+
+async def test_get_agent_whose_presence_has_no_show(aiohttp_client):
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+    contact = Mock()
+    contact.get_presence.return_value.show = None
+    agent.presence.contacts["friend@localhost"] = contact
+
+    response = await client.get("/spade/agent/friend@localhost/")
+
+    assert response.status == 200
+    sel = Selector(text=await response.text())
+    assert sel.css("section.content-header > h1::text").get().strip() == (
+        "friend@localhost"
+    )
+
+    await agent.stop()
+
+
+async def test_get_agent_with_an_unexpected_error(aiohttp_client):
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+    contact = Mock()
+    contact.get_presence.side_effect = RuntimeError("boom")
+    agent.presence.contacts["friend@localhost"] = contact
+
+    with LogCapture("spade.Web") as log:
+        response = await client.get("/spade/agent/friend@localhost/")
+
+    assert response.status == 500
+    log.check_present(("spade.Web", "ERROR", "boom"))
+
+    await agent.stop()
+
+
+async def test_unsubscribe_agent_error_is_logged(aiohttp_client, jid):
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    agent.client.send_presence = Mock(side_effect=RuntimeError("boom"))
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+
+    with LogCapture("spade.Web") as log:
+        response = await client.post(f"/spade/agent/unsubscribe/{jid}/")
+
+    assert str(response.url.relative()) == "/spade"
+    log.check_present(("spade.Web", "ERROR", "boom"))
+
+    agent.client.send_presence = Mock()
+    await agent.stop()

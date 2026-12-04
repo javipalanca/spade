@@ -33,6 +33,8 @@ History
 * ``Message(body=None)`` has an empty body (``""``), as the messages received through XMPP.
 * Web interface: stopping the agent from it works (it waited for itself), and the index page no longer fails with a
   contact that sent no presence. An unknown behaviour is a 404 error.
+* Stopping an agent right after ``web.start()`` waits for the web server to start before closing it: the server was
+  left starting, and could keep listening after the stop.
 * ``spade.run()`` raises the exception of the main coroutine after stopping the agents (it was logged in one line and
   the program ended with exit code 0).
 * Presence callbacks can be coroutines (``async def on_available(...)``): they were never run. An available resource
@@ -41,7 +43,56 @@ History
   the HTTP status (an error page was saved as the file) and writes the file without blocking the event loop.
 * The exceptions of ``on_start()``, ``run()`` and ``on_end()`` of behaviours and FSM states are logged with their
   traceback.
+* No event loop policy is set (they are deprecated in Python 3.14): ``spade.run()`` creates its loop with uvloop
+  (winloop on Windows) if it is installed, and the global policy of the program is not changed. Agents and behaviours
+  no longer call ``asyncio.set_event_loop()``. The ``singletonify`` dependency is no longer needed.
+* ``behaviour.join()`` and ``spade.wait_until_finished()`` wake up when the behaviour or the agents end, instead of
+  polling every millisecond and every second. ``join(timeout)`` raises the builtin ``TimeoutError`` in every version.
+* ``PeriodicBehaviour`` and ``TimeoutBehaviour`` accept a timezone-aware ``start_at`` (it failed), and their
+  activations follow a monotonic clock: a change of the wall clock (DST, NTP) no longer delays or repeats them.
+* Lower cost per message (about 30% less CPU in a burst): the debug logs no longer format the message when debug
+  is off, the name of a behaviour is computed once per class, and the trace store is a ``deque`` (adding an event
+  was O(n) with the default 1000 events). ``TraceStore.store`` is now a ``deque``, with the newest event first, as
+  before.
+* An FSM no longer resets its states (new mailbox, links to the agent) on each transition.
+* ``kill()`` logs at DEBUG level (it was INFO).
+* ``async with Agent(jid, password) as agent:`` starts the agent and stops it at the end of the block.
+* ``await agent.send(msg)`` sends a message from the agent itself (e.g. from ``setup()`` or the main coroutine), as
+  ``behaviour.send()`` does.
+* Web interface: stopping the agent, killing a behaviour and unsubscribing from a contact are ``POST`` requests (a
+  link or a page of another site could run them with a ``GET``). The internal templates use forms; custom templates
+  linking to these URLs must be updated.
 * Requires PyJabber 0.5.0 or later.
+* Updated dependencies, to the latest versions that work in Python 3.10 to 3.14: aiohttp 3.14.5, rich 15.0.0,
+  packaging 26.4 (it was pinned to an exact version), uvloop 0.23.0 (0.21 could not be imported in Python 3.14, which
+  ran without uvloop) and winloop 0.8.4. ``click`` and ``loguru`` are declared (SPADE imports them; they were only
+  installed through PyJabber). ``pytz`` is no longer a dependency (it was not used).
+* Development tools updated: ruff 0.17, pytest 9, pytest-asyncio 1.5, Sphinx 8.1 (6.0 did not run in Python 3.13+),
+  coverage 7.16 and others. ``pytest-runner`` and ``python-coveralls`` (unused) were removed.
+* ``tox`` was removed: ``make test-all`` runs the tests on Python 3.10 to 3.14 with ``uv run --isolated --python``,
+  and the Makefile uses uv (``make lint``, ``make test``, ``make coverage``, ``make docs``, ``make xmpp-server``...).
+* Releases are built with ``uv build`` and uploaded with ``uv publish`` (``make release``, token in
+  ``UV_PUBLISH_TOKEN``): ``twine``, ``build``, ``wheel`` and ``setuptools`` are no longer development dependencies.
+* A version tag (``X.Y.Z`` or ``vX.Y.Z``) publishes the release on PyPI (``publish.yml`` workflow, with PyPI Trusted
+  Publishing), once checked that the tag is the version of the package.
+* The version is bumped with ``bump-my-version`` (``.bumpversion.toml``): ``bump2version`` and the old ``setup.cfg``
+  (which still said 4.1.3) were removed. The wheel is tagged ``py3`` (it was ``py2.py3``).
+* The coverage also measures the code run in subprocesses (``spade.run()``, the cli): the ``pragma: no cover`` of
+  the container and of the connection were removed. New tests for presence, FIPA messages, the web interface, the
+  cli, the registration and the connection errors: 99% of coverage.
+* The API documentation understands the Google style docstrings (``sphinx.ext.napoleon``): ``Args:``,
+  ``Returns:`` and ``Raises:`` are shown as fields, instead of docutils errors.
+* ``spade.run(main(), embedded_xmpp_server=True, xmpp_server_options={...})`` configures the embedded XMPP server
+  (``client_port``, ``server_port``, ``host``, ...: the parameters of the PyJabber server). If its ports are in use,
+  ``spade.run()`` raises an ``OSError`` that says so (it ended with exit code 1 and no message). The ``port`` of
+  ``Agent`` (the port of the XMPP server) is documented. The documentation warns that, with the embedded server,
+  ``spade.run()`` must be called inside ``if __name__ == "__main__":`` (in Python 3.14 the agents could not connect
+  without it, because the processes of PyJabber import the main module again).
+* The documentation builds without warnings, and the API reference includes ``spade.fipa_message``.
+* Fixed ``PresenceManager.unsubscribed()``: when a contact cancels (or denies) our subscription, ``both`` becomes
+  ``from`` and ``to`` becomes ``none`` (RFC 6121). It did the opposite (as if the contact had unsubscribed from us).
+* Fixed a ``FSMBehaviour`` state that runs again and does not call ``set_next_state()``: it repeated the transition
+  of its previous run (which could loop forever), and now it is a final state, as documented.
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.
 * Fixed the plugin hooks (``_hook_plugin_before_connection`` / ``_hook_plugin_after_connection``): mixins that call

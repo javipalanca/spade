@@ -15,7 +15,7 @@ Types of Contributions
 Implement Plugins
 ~~~~~~~~~~~~~~~~~
 
-SPADE can be extended by means of plugins. See how to develop one at :ref:`Extending SPADE with plugins`.
+SPADE can be extended by means of plugins. See how to develop one at :doc:`extending`.
 
 Report Bugs
 ~~~~~~~~~~~
@@ -86,21 +86,19 @@ Ready to contribute? Here's how to set up `spade` for local development.
 
    Now you can make your changes locally.
 
-5. When you're done making changes, check that your changes pass the linter and tests, including testing other Python versions with tox::
+5. When you're done making changes, check that your changes pass the linter and the tests. The tests need an XMPP
+   server: run ``make xmpp-server`` (``uv run spade run --memory``) in another terminal. Then::
 
-    With uv (recommended):
+    $ make lint
+    $ make test
+    $ make test-all
+
+   ``make test-all`` runs the tests on every supported Python version (``uv run --isolated --python 3.X``): uv
+   downloads the versions you do not have. Without make::
+
     $ uv run ruff check spade tests
     $ uv run ruff format --check spade tests
     $ uv run pytest
-    $ uv run tox
-
-    Or with traditional tools:
-    $ ruff check spade tests
-    $ ruff format --check spade tests
-    $ pytest
-    $ tox
-
-   If using traditional tools, make sure to install the development dependencies first with ``pip install -e .[dev]``.
 
 6. Commit your changes and push your branch to GitHub::
 
@@ -119,7 +117,7 @@ Before you submit a pull request, check that it meets these guidelines:
 2. If the pull request adds functionality, the docs should be updated. Put
    your new functionality into a function with a docstring, and add the
    feature to the list in README.rst.
-3. The pull request should work for Python 3.9, 3.10, 3.11 and 3.12. Check
+3. The pull request should work for Python 3.10, 3.11, 3.12, 3.13 and 3.14. Check
    https://github.com/javipalanca/spade/actions
    and make sure that the tests pass for all supported Python versions.
 
@@ -129,8 +127,23 @@ Tips
 To run a subset of tests::
 
     With uv:
-    $ uv run pytest tests.test_agent
+    $ uv run pytest tests/test_agent.py
 
     Or with traditional tools:
-    $ pytest tests.test_agent
+    $ pytest tests/test_agent.py
+
+Deploying
+---------
+
+A reminder for the maintainers on how to deploy. Make sure all your changes are committed (including an entry in
+HISTORY.rst) in the release commit of ``master``. Then run::
+
+    $ uv run bump-my-version bump patch  # possible: major / minor / patch
+    $ git commit -am "Bump version: X.Y.Z"
+    $ git tag X.Y.Z
+    $ git push origin master --tags
+
+The tag runs the ``publish.yml`` workflow, which checks that the tag is the version of the package, builds it with
+``uv build`` and publishes it on PyPI with ``uv publish`` (PyPI Trusted Publishing, no token). ``make release``
+publishes from a local copy instead (with a token in ``UV_PUBLISH_TOKEN``).
 

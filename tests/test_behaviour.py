@@ -22,6 +22,12 @@ from spade.behaviour import (
     NotValidTransition,
     BehaviourNotFinishedException,
 )
+from slixmpp.plugins.xep_0363.http_upload import (
+    FileTooBig,
+    HTTPError,
+    UploadServiceNotFound,
+)
+
 from spade.message import Message, SPADE_X_METADATA
 from spade.template import Template
 from .conftest import wait_for_behaviour_is_killed
@@ -1991,6 +1997,77 @@ async def test_download_file(aiohttp_server, tmp_path):
     await agent.stop()
 
 
+@pytest.mark.parametrize(
+    "error, logged",
+    [
+        (UploadServiceNotFound(), "HTTP Upload service not found"),
+        (FileTooBig(10, 5), "exceed the size limits"),
+        (HTTPError(500, "boom"), "HTTP Error during the upload"),
+        (RuntimeError("other"), "Service unavailable"),
+    ],
+)
+async def test_upload_file_errors_return_none(error, logged, caplog):
+    agent = await started_agent()
+    behaviour = Idle()
+    behaviour.set_agent(agent)
+    agent.client["xep_0363"].upload_file = AsyncMock(side_effect=error)
+
+    url = await behaviour.upload_file("f.txt", io.BytesIO(b"x"))
+
+    assert url is None
+    assert logged in caplog.text
+    await agent.stop()
+
+
+async def test_upload_file_returns_the_url_of_the_server():
+    agent = await started_agent()
+    behaviour = Idle()
+    behaviour.set_agent(agent)
+    upload = AsyncMock(return_value="http://server/slot/f.txt")
+    agent.client["xep_0363"].upload_file = upload
+    stream = io.BytesIO(b"x")
+
+    assert await behaviour.upload_file("f.txt", stream) == "http://server/slot/f.txt"
+    upload.assert_awaited_once_with(filename="f.txt", input_file=stream)
+    await agent.stop()
+
+
+async def test_download_file_to_the_current_dir_and_errors(
+    aiohttp_server, tmp_path, monkeypatch
+):
+    from aiohttp import web
+
+    async def data(request):
+        return web.Response(body=b"data")
+
+    app = web.Application()
+    app.router.add_get("/files/data.bin", data)
+    server = await aiohttp_server(app)
+    agent = await started_agent()
+    behaviour = Idle()
+    behaviour.set_agent(agent)
+
+    monkeypatch.chdir(tmp_path)  # no dest_path: the current directory
+    path = await behaviour.download_file(str(server.make_url("/files/data.bin")), None)
+    assert path == tmp_path / "data.bin" and path.read_bytes() == b"data"
+
+    # dest_path must be an existing directory
+    for wrong in (tmp_path / "file.txt", tmp_path / "missing_dir"):
+        with pytest.raises(ValueError):
+            await behaviour.download_file(
+                str(server.make_url("/files/data.bin")), wrong
+            )
+
+    # a connection error is logged and leaves no file
+    url = str(server.make_url("/files/data.bin"))
+    await server.close()
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    assert await behaviour.download_file(url, sub) is None
+    assert not (sub / "data.bin").exists()
+    await agent.stop()
+
+
 async def test_exceptions_of_a_behaviour_are_logged_with_traceback(caplog):
     class Failing(OneShotBehaviour):
         async def on_start(self):
@@ -2032,4 +2109,336 @@ async def test_exceptions_of_a_state_are_logged_with_traceback(caplog):
     }
     assert "in the state" in failures
     assert "on_end in state BROKEN" in failures["'in on_end'"]  # it said on_start
+    await agent.stop()
+
+
+# --- join() and wait_until_finished() without polling, timezones, monotonic clock --
+
+
+async def test_join_wakes_up_when_the_behaviour_ends():
+    class Waiting(OneShotBehaviour):
+        async def run(self):
+            await self.agent.go.wait()
+
+    agent = await started_agent()
+    agent.go = asyncio.Event()
+    behaviour = Waiting()
+    agent.add_behaviour(behaviour)
+    join = asyncio.ensure_future(behaviour.join())
+    await asyncio.sleep(0.05)
+    assert not join.done()
+
+    agent.go.set()
+    await asyncio.wait_for(join, 0.5)
+    assert behaviour.is_done()
+    await behaviour.join()  # a done behaviour returns at once
+    await agent.stop()
+
+
+async def test_join_timeout_raises_the_builtin_timeout_error():
+    class Waiting(OneShotBehaviour):
+        async def run(self):
+            await asyncio.sleep(10)
+
+    agent = await started_agent()
+    behaviour = Waiting()
+    agent.add_behaviour(behaviour)
+    with pytest.raises(TimeoutError) as error:
+        await behaviour.join(timeout=0.01)
+    assert type(error.value) is TimeoutError  # asyncio's one in Python 3.10
+    await agent.stop(timeout=0)
+
+
+async def test_wait_until_finished_returns_when_the_agents_stop():
+    import spade
+
+    agents = [await started_agent(), await started_agent()]
+    loop = asyncio.get_running_loop()
+    for delay, agent in zip((0.05, 0.1), agents):
+        loop.call_later(delay, agent.submit, agent.stop())
+
+    start = time.monotonic()
+    await asyncio.wait_for(spade.wait_until_finished(agents), 2)
+    assert time.monotonic() - start < 0.5  # it polled every second
+    assert not any(agent.is_alive() for agent in agents)
+
+
+async def test_wait_until_finished_returns_at_once_with_stopped_agents():
+    import spade
+
+    agent = MockedAgentFactory()
+    await asyncio.wait_for(spade.wait_until_finished(agent), 0.5)
+
+
+async def test_wait_until_finished_cancelled_stops_the_agents():
+    """E.g. Ctrl+C in asyncio.run(): the main task is cancelled."""
+    import spade
+
+    agents = [await started_agent(), await started_agent()]
+    waiting = asyncio.ensure_future(spade.wait_until_finished(agents))
+    await asyncio.sleep(0.05)
+    waiting.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await waiting
+
+    assert not any(agent.is_alive() for agent in agents)
+
+
+async def test_periodic_behaviour_with_a_timezone_aware_start_at():
+    class Periodic(PeriodicBehaviour):
+        async def run(self):
+            self.runs = getattr(self, "runs", 0) + 1
+
+    start_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+        seconds=0.05
+    )
+    agent = await started_agent()
+    behaviour = Periodic(period=0.05, start_at=start_at)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.3)
+
+    # comparing it with a naive datetime failed and killed it
+    assert not behaviour.is_killed()
+    assert behaviour.runs >= 2
+    assert behaviour._next_activation.tzinfo is datetime.timezone.utc
+    await agent.stop()
+
+
+async def test_timeout_behaviour_with_a_timezone_aware_start_at():
+    class Later(TimeoutBehaviour):
+        async def run(self):
+            self.run_called = True
+
+    start_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+        seconds=0.05
+    )
+    agent = await started_agent()
+    behaviour = Later(start_at=start_at)
+    agent.add_behaviour(behaviour)
+    await asyncio.wait_for(behaviour.join(), 1)
+
+    assert behaviour.exit_code == 0
+    assert behaviour.run_called
+    await agent.stop()
+
+
+async def test_periodic_behaviour_is_not_affected_by_changes_of_the_wall_clock(
+    monkeypatch,
+):
+    class Periodic(PeriodicBehaviour):
+        async def run(self):
+            self.runs = getattr(self, "runs", 0) + 1
+
+    class OneHourBack(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.datetime.now(tz) - datetime.timedelta(hours=1)
+
+    agent = await started_agent()
+    behaviour = Periodic(period=0.05)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.02)
+    assert behaviour.runs == 1
+
+    # the wall clock goes back one hour (e.g. DST): it slept one hour
+    monkeypatch.setattr("spade.behaviour.datetime", OneHourBack)
+    monkeypatch.setattr("spade.behaviour.now", OneHourBack.now)
+    await asyncio.sleep(0.3)
+    assert behaviour.runs >= 4
+    await agent.stop()
+
+
+# --- efficiency: names of behaviours, FSM states, kill() log level -------------------
+
+
+def test_str_of_a_behaviour_is_its_class_path():
+    class Mine(OneShotBehaviour):
+        async def run(self):
+            pass
+
+    class Other(Mine):
+        pass
+
+    assert str(Mine()) == "OneShotBehaviour/Mine"
+    assert str(Mine()) is str(Mine())  # computed once per class
+    assert str(Other()) == "Mine/Other"
+
+
+async def test_fsm_does_not_reset_its_states_on_each_transition():
+    class Ping(State):
+        async def run(self):
+            self.agent.runs.append("PING")
+            self.set_next_state("PONG")
+
+    class Pong(State):
+        async def run(self):
+            self.agent.runs.append("PONG")
+            self.set_next_state("PING" if len(self.agent.runs) < 6 else "END")
+
+    class End(State):
+        async def run(self):
+            self.agent.runs.append("END")
+
+    fsm = FSMBehaviour()
+    ping, pong, end = Ping(), Pong(), End()
+    fsm.add_state("PING", ping, initial=True)
+    fsm.add_state("PONG", pong)
+    fsm.add_state("END", end)
+    fsm.add_transition("PING", "PONG")
+    fsm.add_transition("PONG", "PING")
+    fsm.add_transition("PONG", "END")
+
+    agent = await started_agent()
+    agent.runs = []
+    linked = []
+    original = State.set_agent
+
+    def set_agent(state, a):
+        linked.append(state)
+        original(state, a)
+
+    State.set_agent = set_agent
+    try:
+        agent.add_behaviour(fsm)
+        await asyncio.wait_for(fsm.join(), 1)
+    finally:
+        State.set_agent = original
+
+    assert agent.runs == ["PING", "PONG"] * 3 + ["END"]
+    assert linked == [ping, pong, end]  # once per state, not once per run
+    assert ping.is_done() and pong.is_done()
+    await agent.stop()
+
+
+async def test_kill_is_logged_at_debug_level(caplog):
+    class Idle(OneShotBehaviour):
+        async def run(self):
+            pass
+
+    behaviour = Idle()
+    with caplog.at_level("DEBUG", logger="spade.behaviour"):
+        behaviour.kill()
+    killing = [r for r in caplog.records if "Killing behaviour" in r.getMessage()]
+    assert [r.levelname for r in killing] == ["DEBUG"]
+
+
+@pytest.mark.parametrize("added_before_start", [True, False])
+async def test_a_state_receives_the_messages_of_the_fsm(added_before_start):
+    class Waiting(State):
+        async def run(self):
+            self.agent.got = await self.receive(timeout=2)
+            self.set_next_state("AGAIN")
+
+    class Again(State):
+        async def run(self):
+            self.agent.again = await self.receive(timeout=2)
+
+    agent = MockedAgentFactory()
+    agent.got = agent.again = None
+    fsm = FSMBehaviour()
+    fsm.add_state("WAIT", Waiting(), initial=True)
+    fsm.add_state("AGAIN", Again())
+    fsm.add_transition("WAIT", "AGAIN")
+    if added_before_start:
+        agent.add_behaviour(fsm)
+        await agent.start(auto_register=False)
+    else:
+        await agent.start(auto_register=False)
+        agent.add_behaviour(fsm)
+    agent.dispatch(Message(to=str(agent.jid), body="one"))
+    agent.dispatch(Message(to=str(agent.jid), body="two"))
+    await asyncio.wait_for(fsm.join(), 3)
+
+    assert agent.got.body == "one" and agent.again.body == "two"
+    await agent.stop()
+
+
+async def test_kill_from_another_thread_interrupts_receive():
+    import threading
+
+    agent = await started_agent()
+    behaviour = Recorder(timeout=10)
+    agent.add_behaviour(behaviour)
+    await asyncio.sleep(0.1)
+
+    thread = threading.Thread(target=behaviour.kill, kwargs={"exit_code": 4})
+    thread.start()
+    thread.join()
+    await asyncio.wait_for(behaviour.join(), 1)
+
+    assert behaviour.events == ["finally", "on_end"]
+    assert behaviour.exit_code == 4
+    await agent.stop()
+
+
+async def test_receive_woken_without_a_message_after_the_timeout():
+    """Another coroutine took the message, and the time is over: no wait again."""
+    agent = await started_agent()
+    behaviour = Recorder(timeout=0.05)
+
+    async def message_taken_by_another_coroutine(timeout, for_message=False):
+        await asyncio.sleep(0.1)
+        return True  # woken by a message... that is no longer in the mailbox
+
+    behaviour._wait = message_taken_by_another_coroutine
+    agent.add_behaviour(behaviour)
+    await asyncio.wait_for(behaviour.join(), 1)
+
+    assert behaviour.events == [("received", None), "finally", "on_end"]
+    await agent.stop()
+
+
+async def test_a_state_added_after_the_fsm_is_added_to_the_agent():
+    class First(State):
+        async def run(self):
+            self.set_next_state("LATE")
+
+    class Late(State):
+        async def run(self):
+            self.agent.late_ran = self.agent is not None
+            self.agent.got = await self.receive(timeout=2)
+
+    agent = await started_agent()
+    agent.late_ran, agent.got = False, None
+    fsm = FSMBehaviour()
+    fsm.add_state("FIRST", First(), initial=True)
+    agent.add_behaviour(fsm)
+    # a state added once the FSM belongs to the agent
+    late = Late()
+    fsm.add_state("LATE", late)
+    fsm.add_transition("FIRST", "LATE")
+    agent.dispatch(Message(to=str(agent.jid), body="hi"))
+    await asyncio.wait_for(fsm.join(), 3)
+
+    assert late.agent is agent
+    assert agent.late_ran and agent.got.body == "hi"
+    await agent.stop()
+
+
+async def test_a_state_that_runs_again_without_next_state_is_final():
+    """The transition of the previous run was repeated forever."""
+
+    class Counting(State):
+        async def run(self):
+            self.agent.runs += 1
+            if self.agent.runs == 1:
+                self.set_next_state("OTHER")
+
+    class Other(State):
+        async def run(self):
+            self.set_next_state("COUNT")
+
+    agent = await started_agent()
+    agent.runs = 0
+    fsm = FSMBehaviour()
+    fsm.add_state("COUNT", Counting(), initial=True)
+    fsm.add_state("OTHER", Other())
+    fsm.add_transition("COUNT", "OTHER")
+    fsm.add_transition("OTHER", "COUNT")
+    agent.add_behaviour(fsm)
+    await asyncio.wait_for(fsm.join(), 2)
+
+    # COUNT -> OTHER -> COUNT (final: it did not call set_next_state)
+    assert agent.runs == 2
+    assert fsm.current_state == "COUNT"
     await agent.stop()

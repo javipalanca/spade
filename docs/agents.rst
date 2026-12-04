@@ -36,7 +36,7 @@ An example of template matching::
 
     assert template.match(message)
 
-Templates also support boolean operators to create more complex templates. Bitwise operators (&, |, ^ and ~) may be used
+Templates also support boolean operators to create more complex templates. Bitwise operators (``&``, ``|``, ``^`` and ``~``) may be used
 to combine simpler templates.
 
 * **&**: Does a boolean AND between templates.
@@ -268,6 +268,22 @@ Call                                      What it does
 
 Killing a behaviour (``kill()``, ``agent.stop()`` or ``agent.remove_behaviour()``) interrupts its wait: its ``run()``
 ends there with ``asyncio.CancelledError`` (``finally`` blocks are run), and then its ``on_end()`` is run.
+
+Sending messages from the agent
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Messages are usually sent from a behaviour (``await self.send(msg)``). A started agent can also send a message by
+itself, for example from its ``setup()`` or from the main coroutine, with ``await agent.send(msg)``. As
+``behaviour.send()``, it sets the agent as the sender of the message if there is none, and delivers the message
+directly to a receiver in the same process, or through XMPP otherwise::
+
+    async def main():
+        sender = Agent("sender@your_xmpp_server", "sender_password")
+        await sender.start()
+        await sender.send(Message(to="receiver@your_xmpp_server", body="Hello World"))
+
+The message is stored in the traces of the agent without category (the traces of ``behaviour.send()`` have the
+behaviour as category). ``agent.send()`` raises ``RuntimeError`` if the agent is not started.
 
 Using FIPA Messages
 -------------------

@@ -413,16 +413,23 @@ class PresenceManager:
         self.agent.client.send_presence(pto=jid, ptype="unsubscribe")
 
     def unsubscribed(self, jid: str):
-        # Logic to update contact subscription with unsubscribe
+        """
+        The contact cancelled (or denied) our subscription to its presence: we no
+        longer receive its presence (RFC 6121, 3.2). Its subscription to our presence
+        does not change.
+        """
         if jid not in self.contacts:
             self.contacts[jid] = Contact(
                 jid=JID(jid), name=jid, subscription="none", ask="", groups=[]
             )
         else:
-            if self.contacts[jid].subscription == "both":
-                self.contacts[jid].update_subscription("to", "")
-            elif self.contacts[jid].subscription == "from":
-                self.contacts[jid].update_subscription("none", "")
+            contact = self.contacts[jid]
+            if contact.subscription == "both":
+                contact.update_subscription("from", "")
+            elif contact.subscription == "to":
+                contact.update_subscription("none", "")
+            else:  # "none" or "from": a pending subscription request was denied
+                contact.update_subscription(contact.subscription, "")
 
     def approve_subscription(self, jid: str):
         # Logic to approve a subscription request

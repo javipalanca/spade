@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import time
+import weakref
 from abc import ABCMeta, abstractmethod
 from asyncio import CancelledError
 from datetime import timedelta, datetime
@@ -36,6 +37,9 @@ BUSY_LOOP_WINDOW = 1.0
 _busy_loop_warned: set = set()  # behaviour classes already warned about
 
 _KILLED = object()  # result of a wait interrupted by kill()
+
+# str() of each behaviour class (weak keys: classes created at runtime are freed)
+_behaviour_names: "weakref.WeakKeyDictionary[type, str]" = weakref.WeakKeyDictionary()
 
 # The behaviour whose task is running the current code. Tasks created from a
 # behaviour (asyncio.gather, create_task, Agent.submit) inherit it, so Agent.stop()
@@ -92,6 +96,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         "template",
         "_force_kill",
         "_is_done",
+        "_ended",
         "_exit_code",
         "presence",
         "web",
@@ -110,6 +115,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         self.template = None
         self._force_kill = Event()
         self._is_done = None
+        self._ended = None  # set when the run of the behaviour ends (for join)
         self._exit_code = 0
         self.presence = None
         self.web = None
@@ -136,9 +142,11 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
 
         """
         self.agent = agent
-        asyncio.set_event_loop(self.agent.loop)
-        self._is_done = asyncio.Event()
-        self._is_done.set()
+        # the same events are kept: a join() in progress keeps waiting on them
+        if self._is_done is None:
+            self._is_done = asyncio.Event()
+            self._ended = asyncio.Event()
+        self._mark_running()
         self.queue = Mailbox()
         self.presence = agent.presence
         self.web = agent.web
@@ -226,7 +234,17 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
             self.kill(exit_code=e)
         await self._step()
         if self._is_current_run():
-            self._is_done.clear()
+            self._mark_done()
+
+    def _mark_done(self) -> None:
+        """The behaviour is done: is_done() is True and join() returns."""
+        self._is_done.clear()
+        self._ended.set()
+
+    def _mark_running(self) -> None:
+        """The behaviour runs (again): is_done() is False and join() waits."""
+        self._is_done.set()
+        self._ended.clear()
 
     def kill(self, exit_code: Optional[Any] = None) -> None:
         """
@@ -239,7 +257,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         self._force_kill.set()
         if exit_code is not None:
             self._exit_code = exit_code
-        logger.info("Killing behavior {0} with exit code: {1}".format(self, exit_code))
+        logger.debug("Killing behaviour %s with exit code: %s", self, exit_code)
         self._interrupt_wait()
 
     def _interrupt_wait(self) -> None:
@@ -371,12 +389,12 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         Raises:
             TimeoutError: fi the timeout is reached
         """
-        t_start = time.time()
-        while not self.is_done():
-            await asyncio.sleep(0.001)
-            t = time.time()
-            if timeout is not None and t - t_start > timeout:
-                raise TimeoutError
+        if self.is_done():
+            return
+        try:
+            await asyncio.wait_for(self._ended.wait(), timeout)
+        except asyncio.TimeoutError:  # not the builtin TimeoutError in Python 3.10
+            raise TimeoutError from None
 
     async def _default_on_start(self) -> None:
         """
@@ -469,7 +487,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         """
         if msg.empty_sender():
             msg.sender = str(self.agent.jid)
-            logger.debug(f"Adding agent's jid as sender to message: {msg}")
+            logger.debug("Adding agent's jid as sender to message: %s", msg)
         await self.agent.container.send(msg, self)
         msg.sent = True
         self.agent.traces.append(msg, category=str(self))
@@ -653,10 +671,16 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
             filepath.unlink(missing_ok=True)  # do not leave half a file
 
     def __str__(self) -> str:
-        return "{}/{}".format(
-            "/".join(base.__name__ for base in self.__class__.__bases__),
-            self.__class__.__name__,
-        )
+        # it names the traces of every message: computed once per class
+        cls = self.__class__
+        try:
+            return _behaviour_names[cls]
+        except KeyError:
+            name = "{}/{}".format(
+                "/".join(base.__name__ for base in cls.__bases__), cls.__name__
+            )
+            _behaviour_names[cls] = name
+            return name
 
 
 class OneShotBehaviour(CyclicBehaviour, metaclass=ABCMeta):
@@ -676,10 +700,15 @@ class OneShotBehaviour(CyclicBehaviour, metaclass=ABCMeta):
         return True
 
 
+def _seconds_until(moment: datetime) -> float:
+    """Seconds from now until ``moment`` (naive: local time, or timezone aware)."""
+    return (moment - datetime.now(moment.tzinfo)).total_seconds()
+
+
 class PeriodicBehaviour(CyclicBehaviour, metaclass=ABCMeta):
     """This behaviour is executed periodically with an interval"""
 
-    __slots__ = ("_period", "_next_activation")
+    __slots__ = ("_period", "_next_activation", "_deadline")
 
     def __init__(self, period: float, start_at: Optional[datetime] = None):
         """
@@ -688,6 +717,7 @@ class PeriodicBehaviour(CyclicBehaviour, metaclass=ABCMeta):
         Args:
             period (float): interval of the behaviour in seconds
             start_at (datetime.datetime): whether to start the behaviour with an offset
+              (naive, in local time, or timezone aware)
         """
         super().__init__()
         self._period = None
@@ -697,6 +727,9 @@ class PeriodicBehaviour(CyclicBehaviour, metaclass=ABCMeta):
             self._next_activation = start_at
         else:
             self._next_activation = now()
+        # when to run next, in time.monotonic() seconds: changes of the wall
+        # clock (DST, NTP) do not move the activations
+        self._deadline: Optional[float] = None
 
     @property
     def period(self) -> timedelta:
@@ -716,57 +749,63 @@ class PeriodicBehaviour(CyclicBehaviour, metaclass=ABCMeta):
         self._period = timedelta(seconds=value)
 
     async def _run(self) -> None:
-        if now() >= self._next_activation:
-            logger.debug(f"Periodic behaviour activated: {self}")
+        clock = time.monotonic()
+        if self._deadline is None:
+            self._deadline = clock + _seconds_until(self._next_activation)
+        remaining = self._deadline - clock
+        if remaining <= 0:
+            logger.debug("Periodic behaviour activated: %s", self)
             await self.run()
-            if self.period <= timedelta(seconds=0):
-                self._next_activation = now()
-            else:
-                while self._next_activation <= now():
-                    self._next_activation += self._period
+            clock = time.monotonic()
+            period = self._period.total_seconds()
+            if period <= 0:
+                self._deadline = clock
+            elif self._deadline <= clock:
+                # the activations missed while running are skipped
+                missed = math.floor((clock - self._deadline) / period) + 1
+                self._deadline += missed * period
+            self._next_activation = datetime.now(
+                self._next_activation.tzinfo
+            ) + timedelta(seconds=self._deadline - clock)
         else:
-            seconds = (self._next_activation - now()).total_seconds()
-            if seconds > 0:
-                logger.debug(
-                    f"Periodic behaviour going to sleep for {seconds} seconds: {self}"
-                )
-                await self._wait(seconds)
+            logger.debug(
+                "Periodic behaviour going to sleep for %s seconds: %s", remaining, self
+            )
+            await self._wait(remaining)
 
 
 class TimeoutBehaviour(OneShotBehaviour, metaclass=ABCMeta):
     """This behaviour is executed once at after specified datetime"""
 
-    __slots__ = ("_timeout", "_timeout_triggered")
+    __slots__ = ("_timeout", "_timeout_triggered", "_deadline")
 
     def __init__(self, start_at):
         """
         Creates a timeout behaviour, which is run at start_at
 
         Args:
-            start_at (datetime.datetime): when to start the behaviour
+            start_at (datetime.datetime): when to start the behaviour (naive, in
+              local time, or timezone aware)
         """
         super().__init__()
 
         self._timeout = start_at
         self._timeout_triggered = False
+        self._deadline: Optional[float] = None  # in time.monotonic() seconds
 
     async def _run(self) -> None:
-        if now() >= self._timeout:
-            logger.debug(f"Timeout behaviour activated: {self}")
+        if self._deadline is None:
+            self._deadline = time.monotonic() + _seconds_until(self._timeout)
+        remaining = self._deadline - time.monotonic()
+        if remaining > 0:
+            logger.debug(
+                "Timeout behaviour going to sleep for %s seconds: %s", remaining, self
+            )
+            await self._wait(remaining)  # kill() interrupts it
+        if time.monotonic() >= self._deadline:
+            logger.debug("Timeout behaviour activated: %s", self)
             await self.run()
             self._timeout_triggered = True
-        else:
-            seconds = (self._timeout - now()).total_seconds()
-            if seconds > 0:
-                logger.debug(
-                    f"Timeout behaviour going to sleep for {seconds} seconds: {self}"
-                )
-                start_time = time.monotonic()
-                await self._wait(seconds)  # kill() interrupts it
-                elapsed = time.monotonic() - start_time
-                if elapsed >= seconds:
-                    await self.run()
-                    self._timeout_triggered = True
 
     def _done(self) -> bool:
         """ """
@@ -867,9 +906,13 @@ class FSMBehaviour(CyclicBehaviour):
 
     async def _run(self) -> None:
         behaviour = self._states[self.current_state]
-        behaviour.set_agent(self.agent)
+        if behaviour.agent is not self.agent:
+            behaviour.set_agent(self.agent)
+        else:  # linked by the agent, or it ran before: it just runs (again)
+            behaviour._mark_running()
+        # the states receive the messages of the FSM
         behaviour.receive = self.receive
-        logger.info(f"FSM running state {self.current_state}")
+        logger.info("FSM running state %s", self.current_state)
         try:
             await behaviour.on_start()
         except Exception as e:
@@ -899,12 +942,17 @@ class FSMBehaviour(CyclicBehaviour):
             self.kill(exit_code=e)
 
         dest = behaviour.next_state
-        behaviour._is_done.clear()
+        # the transition is chosen in each run: if the state runs again and does not
+        # call set_next_state(), it is a final state (it does not repeat the old one)
+        behaviour.next_state = None
+        behaviour._mark_done()
 
         if dest:
             try:
                 if self.is_valid_transition(self.current_state, dest):
-                    logger.info(f"FSM transiting from {self.current_state} to {dest}.")
+                    logger.info(
+                        "FSM transiting from %s to %s.", self.current_state, dest
+                    )
                     self.current_state = dest
             except NotValidState as e:
                 logger.error(

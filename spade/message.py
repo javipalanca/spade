@@ -273,7 +273,7 @@ class MessageBase(object):
             if message.get_metadata(key) != value:
                 return False
 
-        logger.debug(f"message matched {self} == {message}")
+        logger.debug("message matched %s == %s", self, message)
         return True
 
     @property

@@ -36,9 +36,9 @@
                                 <a href="/spade/behaviour/{{behaviour}}/" class="product-title">{{ behaviour }}
                                 </a>
                                 {% if not behaviour.is_killed() %}
-                                <a href="/spade/behaviour/{{behaviour}}/kill/">
-                                    <button type="button" class="btn btn-danger pull-right">Kill</button>
-                                </a>
+                                <form method="post" action="/spade/behaviour/{{behaviour}}/kill/" class="pull-right">
+                                    <button type="submit" class="btn btn-danger">Kill</button>
+                                </form>
                                 {% endif %}
                                 <span class="product-description">Template: {% filter escape %}{{ behaviour.template  }}{% endfilter %}</span>
                             </div>

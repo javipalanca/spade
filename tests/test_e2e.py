@@ -200,44 +200,45 @@ async def test_presence_subscribe():
     assert contact1.jid == jid
 
 
-@pytest.mark.asyncio
-@pytest.mark.skip(reason="Wait until fix on PyJabber")
 async def test_send_file(tmp_path):
-    mock_input_file = io.BytesIO(b"Testing!")
+    """Upload (XEP-0363), send the url and download, with the server of spade run."""
+    data = b"Testing! " * 1000
 
     class UploadBehaviour(OneShotBehaviour):
         async def run(self):
-            self.agent.url = await self.send_file(
-                filename="test.txt", input_file=mock_input_file
+            self.agent.url = await self.upload_and_send_file(
+                to=self.agent.jid_to_send,
+                filename="test.txt",
+                input_file=io.BytesIO(data),
             )
-            msg = Message(
-                to=self.agent.jid_to_send, metadata={"0363_url": self.agent.url}
-            )
-            await self.send(msg)
-            self.kill()
 
     class DownloadBehaviour(OneShotBehaviour):
         async def run(self):
-            msg = await self.receive(10)
-            if msg:
-                self.agent.url = msg.get_metadata("0363_url")
-            self.kill()
+            self.agent.msg = await self.receive(timeout=10)
+            self.agent.path = await self.download_file(
+                self.agent.msg.get_metadata("url"), str(tmp_path)
+            )
 
-    uploader: Agent = Agent(jid="uploader@localhost", password="1234")
-    up_beh = UploadBehaviour()
+    uploader = Agent(f"{uuid4()}@localhost", "1234")
+    downloader = Agent(f"{uuid4()}@localhost", "1234")
+    uploader.jid_to_send = str(downloader.jid)
+    up_beh, down_beh = UploadBehaviour(), DownloadBehaviour()
     uploader.add_behaviour(up_beh)
-    downloader: Agent = Agent(jid="downloader@localhost", password="1234")
-    down_beh = DownloadBehaviour()
     downloader.add_behaviour(down_beh)
 
-    await asyncio.gather(*[uploader.start(), downloader.start()])
-    assert uploader.is_alive() and downloader.is_alive()
+    await downloader.start()
+    await uploader.start()
+    try:
+        await asyncio.wait_for(asyncio.gather(up_beh.join(), down_beh.join()), 20)
+    finally:
+        await uploader.stop()
+        await downloader.stop()
 
-    await asyncio.gather(*[up_beh.join(), down_beh.join()])
-
-    assert uploader.url is not None
-    assert downloader.url is not None
-    assert uploader.url == downloader.url
+    assert uploader.url.startswith("http")
+    assert downloader.msg.get_metadata("performative") == "0363"
+    assert downloader.msg.get_metadata("url") == uploader.url
+    assert downloader.path.name == "test.txt"
+    assert downloader.path.read_bytes() == data
 
 
 async def test_start_without_server_fails_after_the_timeout():

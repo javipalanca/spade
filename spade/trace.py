@@ -1,7 +1,8 @@
 # coding=utf-8
 import datetime
 import itertools
-from typing import List, Optional, Tuple
+from collections import deque
+from typing import Deque, List, Optional, Tuple
 
 from slixmpp import JID
 
@@ -17,15 +18,26 @@ def _agent_in_msg(agent, msg):
 class TraceStore(object):
     """Stores and allows queries about events."""
 
-    __slots__ = ("size", "store")
+    __slots__ = ("store",)
 
     def __init__(self, size: int):
-        self.size = size
-        self.store = []
+        # newest event first; the oldest ones are dropped beyond ``size``
+        self.store: Deque[Tuple[datetime.datetime, Message, Optional[str]]] = deque(
+            maxlen=size
+        )
+
+    @property
+    def size(self) -> int:
+        """Maximum number of events stored (the oldest ones are dropped)."""
+        return self.store.maxlen
+
+    @size.setter
+    def size(self, value: int) -> None:
+        self.store = deque(itertools.islice(self.store, value), maxlen=value)
 
     def reset(self) -> None:
         """Resets the trace store"""
-        self.store = []
+        self.store.clear()
 
     def append(self, event: Message, category: Optional[str] = None) -> None:
         """
@@ -37,10 +49,7 @@ class TraceStore(object):
           category (str, optional): a category to classify the event (Default value = None)
 
         """
-        date = datetime.datetime.now()
-        self.store.insert(0, (date, event, category))
-        if len(self.store) > self.size:
-            del self.store[-1]
+        self.store.appendleft((datetime.datetime.now(), event, category))
 
     def len(self) -> int:
         """
@@ -65,7 +74,7 @@ class TraceStore(object):
           list: a list of events
 
         """
-        return self.store[:limit][::-1]
+        return list(itertools.islice(self.store, limit))[::-1]
 
     def received(
         self, limit: Optional[int] = None

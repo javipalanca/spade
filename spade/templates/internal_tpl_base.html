@@ -100,7 +100,9 @@
                             <!-- Menu Footer-->
                             <li class="user-footer">
                                 <div class="pull-left">
-                                    <a href="/spade/stop" class="btn btn-default btn-flat">Stop</a>
+                                    <form method="post" action="/spade/stop">
+                                        <button type="submit" class="btn btn-default btn-flat">Stop</button>
+                                    </form>
                                 </div>
                                 {# <div class="pull-right">
                                     <a href="#" class="btn btn-default btn-flat">Logout</a>
@@ -179,7 +181,7 @@
         </div>
         <script type="application/javascript">
             var xhr = new XMLHttpRequest();
-            xhr.open("GET", "/spade/stop/now/", true);
+            xhr.open("POST", "/spade/stop/now/", true);
             xhr.send(null);
         </script>
         {% endif %}
@@ -212,9 +214,9 @@
                                         <div class="product-info">
                                             <a href="/spade/behaviour/{{behaviour}}/" class="product-title">{{ behaviour }}
                                             </a>
-                                            <a href="/spade/behaviour/{{behaviour}}/kill/">
-                                                <button type="button" class="btn btn-danger pull-right">Kill</button>
-                                            </a>
+                                            <form method="post" action="/spade/behaviour/{{behaviour}}/kill/" class="pull-right">
+                                                <button type="submit" class="btn btn-danger">Kill</button>
+                                            </form>
                                             <span class="product-description">{{ behaviour.template }}</span>
                                         </div>
                                     </li>

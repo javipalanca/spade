@@ -392,3 +392,88 @@ def test_fipa_message_through_xmpp():
     assert reply.get_metadata("conversation-id") == original.get_metadata(
         "conversation-id"
     )
+
+
+def test_set_body_as_json_with_an_already_serialized_string():
+    builder = FIPAMessageBuilder("sender@localhost", "receiver@localhost")
+    builder.set_body('{"data": "value"}', as_json=True)
+
+    assert builder.message.body == '{"data": "value"}'
+    assert builder.metadata["language"] == "json"
+    assert builder.metadata["content-type"] == "application/json"
+
+
+def test_set_unknown_language_logs_a_warning(caplog):
+    import logging
+
+    builder = FIPAMessageBuilder("sender@localhost", "receiver@localhost")
+    with caplog.at_level(logging.WARNING, logger="spade.fipa_message"):
+        builder.set_language("klingon")
+
+    assert builder.metadata["language"] == "klingon"
+    assert "'klingon' is not in the list of known languages" in caplog.text
+
+
+def test_set_custom_metadata_stores_strings():
+    msg = (
+        FIPAMessageBuilder("sender@localhost", "receiver@localhost")
+        .set_performative("inform")
+        .set_custom_metadata("priority", 3)
+        .build()
+    )
+
+    assert msg.get_metadata("priority") == "3"
+    assert FIPAMessageParser(msg).get_custom_metadata("priority") == "3"
+
+
+def test_create_request_message_without_parameters():
+    msg = FIPAMessageBuilder.create_request_message(
+        "sender@localhost", "receiver@localhost", action="ping"
+    )
+
+    content = json.loads(msg.body)
+    assert content["action"] == "ping"
+    assert content["parameters"] == {}
+
+
+@pytest.mark.parametrize(
+    "language, body, expected",
+    [
+        ("json", '{"a": 1}', {"a": 1}),
+        ("json", "not json", "not json"),
+        ("string", "[1, 2]", [1, 2]),  # it looks like JSON: it is parsed
+        ("string", "{not json", "{not json"),
+        ("string", "plain text", "plain text"),
+    ],
+)
+def test_parse_body(language, body, expected):
+    msg = Message(to="receiver@localhost", body=body, metadata={"language": language})
+
+    assert FIPAMessageParser(msg).parse_body() == expected
+
+
+def test_print_debug_info():
+    msg = FIPAMessageBuilder.create_inform_message(
+        "sender@localhost", "receiver@localhost", {"temperature": 21}
+    )
+
+    info = FIPAMessageParser(msg).print_debug_info()
+
+    assert "Performative: inform" in info
+    assert "From: sender@localhost" in info
+    assert '"temperature": 21' in info
+
+
+@pytest.mark.parametrize(
+    "body, content",
+    [("plain text", '"plain text"'), ('{"a": 1}', '"a": 1'), ("x" * 600, None)],
+)
+def test_print_debug_info_content(body, content):
+    msg = Message(to="receiver@localhost", body=body, metadata={"language": "string"})
+
+    info = FIPAMessageParser(msg).print_debug_info()
+
+    if content is None:  # a long body is not shown
+        assert "Content:" not in info
+    else:
+        assert "Content:" in info and content in info

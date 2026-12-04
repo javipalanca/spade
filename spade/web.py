@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 import logging
 import socket
@@ -37,7 +38,7 @@ async def start_server_in_loop(runner: AppRunner, hostname: str, port: int, agen
     await runner.setup()
     agent.web.server = aioweb.TCPSite(runner, hostname, port)
     await agent.web.server.start()
-    logger.info(f"Serving on http://{hostname}:{port}/")
+    logger.info("Serving on http://%s:%s/", hostname, port)
 
 
 class WebApp(object):
@@ -52,6 +53,7 @@ class WebApp(object):
         "app",
         "loaders",
         "menu_entries",
+        "_start_task",
     )
 
     def __init__(self, agent):
@@ -68,6 +70,7 @@ class WebApp(object):
         self.loaders = [internal_loader, cwd_loader]
         self._set_loaders()
         self.menu_entries = {}
+        self._start_task = None
 
     def start(
         self,
@@ -94,9 +97,16 @@ class WebApp(object):
             self._set_loaders()
         self.setup_routes()
         self.runner = aioweb.AppRunner(self.app)
-        return self.agent.submit(
+        self._start_task = self.agent.submit(
             start_server_in_loop(self.runner, self.hostname, self.port, self.agent)
         )
+        return self._start_task
+
+    async def _wait_started(self, timeout: float = 5.0) -> None:
+        """Waits for the server to finish starting, so that it can be stopped."""
+        task = self._start_task
+        if task is not None and not task.done():
+            await asyncio.wait([task], timeout=timeout)
 
     def add_template_path(self, templates_path):
         self.loaders.insert(0, jinja2.FileSystemLoader(templates_path))
@@ -117,13 +127,15 @@ class WebApp(object):
     def setup_routes(self) -> None:
         self.app.router.add_get("/spade", self.index)
         self.app.router.add_get("/spade/", self.index)
-        self.app.router.add_get("/spade/stop", self.stop_agent)
-        self.app.router.add_get("/spade/stop/now/", self.stop_now)
+        # the actions that change the agent are POST requests: a link, a crawler
+        # or a page of another site cannot run them with a GET
+        self.app.router.add_post("/spade/stop", self.stop_agent)
+        self.app.router.add_post("/spade/stop/now/", self.stop_now)
         self.app.router.add_get("/spade/messages/", self.get_messages)
         self.app.router.add_get(
             "/spade/behaviour/{behaviour_type}/{behaviour_class}/", self.get_behaviour
         )
-        self.app.router.add_get(
+        self.app.router.add_post(
             "/spade/behaviour/{behaviour_type}/{behaviour_class}/kill/",
             self.kill_behaviour,
         )
@@ -131,7 +143,7 @@ class WebApp(object):
         self.app.router.add_get(
             "/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/", self.get_agent
         )
-        self.app.router.add_get(
+        self.app.router.add_post(
             "/spade/agent/unsubscribe/{agentjid:[^/]+(?:/[^/]+)?}/",
             self.unsubscribe_agent,
         )
