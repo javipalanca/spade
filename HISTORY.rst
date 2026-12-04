@@ -63,6 +63,12 @@ History
   link or a page of another site could run them with a ``GET``). The internal templates use forms; custom templates
   linking to these URLs must be updated.
 * Requires PyJabber 0.5.0 or later.
+* Updated dependencies, to the latest versions that work in Python 3.10 to 3.14: aiohttp 3.14.5, rich 15.0.0,
+  packaging 26.4 (it was pinned to an exact version), uvloop 0.23.0 (0.21 could not be imported in Python 3.14, which
+  ran without uvloop) and winloop 0.8.4. ``click`` and ``loguru`` are declared (SPADE imports them; they were only
+  installed through PyJabber). ``pytz`` is no longer a dependency (it was not used).
+* Development tools updated: ruff 0.17, pytest 9, pytest-asyncio 1.5, Sphinx 8.1 (6.0 did not run in Python 3.13+),
+  coverage 7.16, tox 4.65 and others. ``pytest-runner`` and ``python-coveralls`` (unused) were removed.
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.
 * Fixed the plugin hooks (``_hook_plugin_before_connection`` / ``_hook_plugin_after_connection``): mixins that call
