@@ -50,6 +50,10 @@ extensions = [
 # they are documented twice: by napoleon and by autodoc)
 napoleon_use_ivar = True
 
+# the section labels are prefixed by their document ("readme:credits"): the same
+# title in two documents (e.g. "Credits" in the README and in the authors) is fine
+autosectionlabel_prefix_document = True
+
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
 
@@ -150,7 +154,7 @@ html_theme = "sphinx_rtd_theme"
 # here, relative to this directory. They are copied after the builtin
 # static files, so a file named "default.css" will overwrite the builtin
 # "default.css".
-html_static_path = ["_static"]
+html_static_path = []  # no static files of our own
 
 docs_channel = os.environ.get("DOCS_DESTINATION_DIR", "stable")
 html_context = {

@@ -76,6 +76,11 @@ History
   cli, the registration and the connection errors: 99% of coverage.
 * The API documentation understands the Google style docstrings (``sphinx.ext.napoleon``): ``Args:``,
   ``Returns:`` and ``Raises:`` are shown as fields, instead of docutils errors.
+* The documentation builds without warnings, and the API reference includes ``spade.fipa_message``.
+* Fixed ``PresenceManager.unsubscribed()``: when a contact cancels (or denies) our subscription, ``both`` becomes
+  ``from`` and ``to`` becomes ``none`` (RFC 6121). It did the opposite (as if the contact had unsubscribed from us).
+* Fixed a ``FSMBehaviour`` state that runs again and does not call ``set_next_state()``: it repeated the transition
+  of its previous run (which could loop forever), and now it is a final state, as documented.
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.
 * Fixed the plugin hooks (``_hook_plugin_before_connection`` / ``_hook_plugin_after_connection``): mixins that call

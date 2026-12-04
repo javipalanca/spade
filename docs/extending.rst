@@ -18,10 +18,11 @@ We have planned three different ways to design plugins for the SPADE platform, b
 .. warning::
     A plugin needs to comply with some requirements to be accepted as a SPADE plugin and be listed as an official
     plugin on the main page:
-        #. It must be open source (of course!) and published in PyPi.
-        #. The package must be called spade-* (e.g.: spade-bdi, spade-owl, etc.) and be imported as ``import spade_*``.
-        #. It must be tested.
-        #. It must follow the `PEP8 <https://www.python.org/dev/peps/pep-0008/>`_.
+
+    #. It must be open source (of course!) and published in PyPi.
+    #. The package must be called spade-* (e.g.: spade-bdi, spade-owl, etc.) and be imported as ``import spade_*``.
+    #. It must be tested.
+    #. It must follow the `PEP8 <https://www.python.org/dev/peps/pep-0008/>`_.
 
 You can develop *new behaviours*, *new mixins* that modify behaviours, and of course *new libraries* that your agents
 can use inside your behaviours. Let's see some examples of each of these ones:

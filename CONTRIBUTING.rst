@@ -15,7 +15,7 @@ Types of Contributions
 Implement Plugins
 ~~~~~~~~~~~~~~~~~
 
-SPADE can be extended by means of plugins. See how to develop one at :ref:`Extending SPADE with plugins`.
+SPADE can be extended by means of plugins. See how to develop one at :doc:`extending`.
 
 Report Bugs
 ~~~~~~~~~~~

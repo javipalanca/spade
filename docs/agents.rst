@@ -36,7 +36,7 @@ An example of template matching::
 
     assert template.match(message)
 
-Templates also support boolean operators to create more complex templates. Bitwise operators (&, |, ^ and ~) may be used
+Templates also support boolean operators to create more complex templates. Bitwise operators (``&``, ``|``, ``^`` and ``~``) may be used
 to combine simpler templates.
 
 * **&**: Does a boolean AND between templates.
