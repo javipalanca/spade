@@ -43,6 +43,7 @@ interface shows the current state where the FSM is and an image with the structu
     ``POST`` requests, sent by the buttons of the interface: a link, a crawler or a page of another site cannot run
     them with a ``GET`` request. Custom templates that link to them (e.g. ``/spade/behaviour/<type>/<name>/kill/``)
     must use a form with ``method="post"``.
+
 Finally, you can also check all the messages that have been sent or received from/to this behaviour in the chat box.
 
 .. note:: To see more information about a message just click on the message text and you'll see something like the next
