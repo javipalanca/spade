@@ -1,20 +1,20 @@
 
 
 <!DOCTYPE html>
-<html class="writer-html5" lang="en">
+<html class="writer-html5" lang="en" data-content_root="./">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Index &mdash; SPADE 4.1.4 documentation</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css" />
-      <link rel="stylesheet" type="text/css" href="_static/css/theme.css" />
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
-      <script src="_static/jquery.js"></script>
-      <script src="_static/_sphinx_javascript_frameworks_compat.js"></script>
-      <script data-url_root="./" id="documentation_options" src="_static/documentation_options.js"></script>
-      <script src="_static/doctools.js"></script>
-      <script src="_static/sphinx_highlight.js"></script>
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=bea0a91a"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="#" />
     <link rel="search" title="Search" href="search.html" />
@@ -226,7 +226,7 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="spade.html#spade.presence.PresenceShow.CHAT">CHAT (spade.presence.PresenceShow attribute)</a>
 </li>
-      <li><a href="spade.html#spade.cli.check_port_in_use">check_port_in_use() (in module spade.cli)</a>
+      <li><a href="spade.html#spade.container.check_port_in_use">check_port_in_use() (in module spade.container)</a>
 </li>
       <li><a href="spade.html#spade.agent.Agent.client">client (spade.agent.Agent attribute)</a>
 </li>
@@ -350,8 +350,12 @@
         <li><a href="spade.html#spade.behaviour.CyclicBehaviour.get">(spade.behaviour.CyclicBehaviour method)</a>
 </li>
       </ul></li>
-      <li><a href="spade.html#spade.web.WebApp.get_agent">get_agent() (spade.web.WebApp method)</a>
+      <li><a href="spade.html#spade.container.Container.get_agent">get_agent() (spade.container.Container method)</a>
+
+      <ul>
+        <li><a href="spade.html#spade.web.WebApp.get_agent">(spade.web.WebApp method)</a>
 </li>
+      </ul></li>
       <li><a href="spade.html#spade.web.WebApp.get_behaviour">get_behaviour() (spade.web.WebApp method)</a>
 </li>
       <li><a href="spade.html#spade.presence.PresenceManager.get_contact">get_contact() (spade.presence.PresenceManager method)</a>
@@ -410,9 +414,11 @@
 </li>
       <li><a href="spade.html#spade.presence.PresenceManager.handle_roster_update">handle_roster_update() (spade.presence.PresenceManager method)</a>
 </li>
+      <li><a href="spade.html#spade.presence.PresenceManager.handle_subscription">handle_subscription() (spade.presence.PresenceManager method)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="spade.html#spade.presence.PresenceManager.handle_subscription">handle_subscription() (spade.presence.PresenceManager method)</a>
+      <li><a href="spade.html#spade.container.Container.has_agent">has_agent() (spade.container.Container method)</a>
 </li>
       <li><a href="spade.html#spade.agent.Agent.has_behaviour">has_behaviour() (spade.agent.Agent method)</a>
 </li>
@@ -447,7 +453,11 @@
       <li><a href="spade.html#spade.behaviour.CyclicBehaviour.is_killed">is_killed() (spade.behaviour.CyclicBehaviour method)</a>
 </li>
       <li><a href="spade.html#spade.behaviour.CyclicBehaviour.is_running">is_running (spade.behaviour.CyclicBehaviour attribute)</a>
+
+      <ul>
+        <li><a href="spade.html#spade.container.Container.is_running">(spade.container.Container attribute)</a>
 </li>
+      </ul></li>
       <li><a href="spade.html#spade.web.WebApp.is_started">is_started() (spade.web.WebApp method)</a>
 </li>
       <li><a href="spade.html#spade.presence.Contact.is_subscribed">is_subscribed() (spade.presence.Contact method)</a>
@@ -494,14 +504,18 @@
 </li>
       <li><a href="spade.html#spade.presence.Contact.last_presence">last_presence (spade.presence.Contact attribute)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="spade.html#spade.trace.TraceStore.len">len() (spade.trace.TraceStore method)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="spade.html#spade.web.WebApp.loaders">loaders (spade.web.WebApp attribute)</a>
 </li>
       <li><a href="spade.html#spade.agent.Agent.loop">loop (spade.agent.Agent attribute)</a>
+
+      <ul>
+        <li><a href="spade.html#spade.container.Container.loop">(spade.container.Container attribute)</a>
 </li>
+      </ul></li>
   </ul></td>
 </tr></table>
 
@@ -591,12 +605,14 @@
         <li><a href="spade.html#spade.presence.Contact.name">(spade.presence.Contact attribute)</a>
 </li>
       </ul></li>
-      <li><a href="spade.html#spade.behaviour.State.next_state">next_state (spade.behaviour.State attribute)</a>
+      <li><a href="spade.html#spade.container.new_event_loop">new_event_loop() (in module spade.container)</a>
 </li>
-      <li><a href="spade.html#spade.presence.PresenceShow.NONE">NONE (spade.presence.PresenceShow attribute)</a>
+      <li><a href="spade.html#spade.behaviour.State.next_state">next_state (spade.behaviour.State attribute)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="spade.html#spade.presence.PresenceShow.NONE">NONE (spade.presence.PresenceShow attribute)</a>
+</li>
       <li><a href="spade.html#spade.template.NOTTemplate">NOTTemplate (class in spade.template)</a>
 </li>
       <li><a href="spade.html#spade.behaviour.NotValidState">NotValidState</a>
@@ -705,22 +721,32 @@
 </li>
       <li><a href="spade.html#spade.trace.TraceStore.received">received() (spade.trace.TraceStore method)</a>
 </li>
-      <li><a href="spade.html#spade.xmpp_client.XMPPClient.register">register() (spade.xmpp_client.XMPPClient method)</a>
+      <li><a href="spade.html#spade.container.Container.register">register() (spade.container.Container method)</a>
+
+      <ul>
+        <li><a href="spade.html#spade.xmpp_client.XMPPClient.register">(spade.xmpp_client.XMPPClient method)</a>
 </li>
+      </ul></li>
       <li><a href="spade.html#spade.xmpp_client.RegistrationException">RegistrationException</a>
 </li>
       <li><a href="spade.html#spade.agent.Agent.remove_behaviour">remove_behaviour() (spade.agent.Agent method)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="spade.html#spade.trace.TraceStore.reset">reset() (spade.trace.TraceStore method)</a>
+      <li><a href="spade.html#spade.container.Container.reset">reset() (spade.container.Container method)</a>
+
+      <ul>
+        <li><a href="spade.html#spade.trace.TraceStore.reset">(spade.trace.TraceStore method)</a>
 </li>
+      </ul></li>
       <li><a href="spade.html#spade.presence.Contact.resources">resources (spade.presence.Contact attribute)</a>
 </li>
       <li><a href="spade.html#spade.behaviour.CyclicBehaviour.run">run() (spade.behaviour.CyclicBehaviour method)</a>
 
       <ul>
         <li><a href="spade.html#spade.behaviour.FSMBehaviour.run">(spade.behaviour.FSMBehaviour method)</a>
+</li>
+        <li><a href="spade.html#spade.container.Container.run">(spade.container.Container method)</a>
 </li>
       </ul></li>
       <li><a href="spade.html#spade.container.run_container">run_container() (in module spade.container)</a>
@@ -733,8 +759,14 @@
 <h2 id="S">S</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="spade.html#spade.behaviour.CyclicBehaviour.send">send() (spade.behaviour.CyclicBehaviour method)</a>
+      <li><a href="spade.html#spade.agent.Agent.send">send() (spade.agent.Agent method)</a>
+
+      <ul>
+        <li><a href="spade.html#spade.behaviour.CyclicBehaviour.send">(spade.behaviour.CyclicBehaviour method)</a>
 </li>
+        <li><a href="spade.html#spade.container.Container.send">(spade.container.Container method)</a>
+</li>
+      </ul></li>
       <li><a href="spade.html#spade.web.WebApp.send_agent">send_agent() (spade.web.WebApp method)</a>
 </li>
       <li><a href="spade.html#spade.behaviour.CyclicBehaviour.send_file">send_file() (spade.behaviour.CyclicBehaviour method)</a>
@@ -803,7 +835,7 @@
 </li>
       <li><a href="spade.html#spade.presence.PresenceInfo.show">show (spade.presence.PresenceInfo attribute)</a>
 </li>
-      <li><a href="spade.html#spade.trace.TraceStore.size">size (spade.trace.TraceStore attribute)</a>
+      <li><a href="spade.html#spade.trace.TraceStore.size">size (spade.trace.TraceStore property)</a>
 </li>
       <li>
     spade
@@ -812,6 +844,8 @@
         <li><a href="spade.html#module-spade">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     spade.agent
 
@@ -819,8 +853,6 @@
         <li><a href="spade.html#module-spade.agent">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     spade.behaviour
 
@@ -909,6 +941,8 @@
 </li>
       <li><a href="spade.html#spade.web.WebApp.stop_agent">stop_agent() (spade.web.WebApp method)</a>
 </li>
+      <li><a href="spade.html#spade.container.Container.stop_agents">stop_agents() (spade.container.Container method)</a>
+</li>
       <li><a href="spade.html#spade.web.WebApp.stop_now">stop_now() (spade.web.WebApp method)</a>
 </li>
       <li><a href="spade.html#spade.trace.TraceStore.store">store (spade.trace.TraceStore attribute)</a>
@@ -960,6 +994,8 @@
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="spade.html#spade.presence.PresenceType.UNAVAILABLE">UNAVAILABLE (spade.presence.PresenceType attribute)</a>
+</li>
+      <li><a href="spade.html#spade.container.Container.unregister">unregister() (spade.container.Container method)</a>
 </li>
       <li><a href="spade.html#spade.presence.PresenceType.UNSUBSCRIBE">UNSUBSCRIBE (spade.presence.PresenceType attribute)</a>
 </li>

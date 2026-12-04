@@ -1,20 +1,20 @@
 
 
 <!DOCTYPE html>
-<html class="writer-html5" lang="en">
+<html class="writer-html5" lang="en" data-content_root="../../">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>spade.web &mdash; SPADE 4.1.4 documentation</title>
-      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
 
   
-      <script src="../../_static/jquery.js"></script>
-      <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
-      <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
-      <script src="../../_static/doctools.js"></script>
-      <script src="../../_static/sphinx_highlight.js"></script>
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=bea0a91a"></script>
+      <script src="../../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
@@ -117,7 +117,8 @@
            <div itemprop="articleBody">
              
   <h1>Source code for spade.web</h1><div class="highlight"><pre>
-<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">socket</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Coroutine</span><span class="p">,</span> <span class="n">Type</span>
@@ -133,18 +134,23 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.message</span><span class="w"> </span><span class="kn">import</span> <span class="n">Message</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.presence</span><span class="w"> </span><span class="kn">import</span> <span class="n">PresenceShow</span><span class="p">,</span> <span class="n">ContactNotFound</span><span class="p">,</span> <span class="n">PresenceNotFound</span>
 
-<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">&quot;spade.Web&quot;</span><span class="p">)</span>
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"spade.Web"</span><span class="p">)</span>
 
 
-<div class="viewcode-block" id="unused_port"><a class="viewcode-back" href="../../spade.html#spade.web.unused_port">[docs]</a><span class="k">def</span><span class="w"> </span><span class="nf">unused_port</span><span class="p">(</span><span class="n">hostname</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a port that is unused on the current host.&quot;&quot;&quot;</span>
+<div class="viewcode-block" id="unused_port">
+<a class="viewcode-back" href="../../spade.html#spade.web.unused_port">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">unused_port</span><span class="p">(</span><span class="n">hostname</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return a port that is unused on the current host."""</span>
     <span class="k">with</span> <span class="n">socket</span><span class="o">.</span><span class="n">socket</span><span class="p">(</span><span class="n">socket</span><span class="o">.</span><span class="n">AF_INET</span><span class="p">,</span> <span class="n">socket</span><span class="o">.</span><span class="n">SOCK_STREAM</span><span class="p">)</span> <span class="k">as</span> <span class="n">s</span><span class="p">:</span>
         <span class="n">s</span><span class="o">.</span><span class="n">bind</span><span class="p">((</span><span class="n">hostname</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">s</span><span class="o">.</span><span class="n">getsockname</span><span class="p">()[</span><span class="mi">1</span><span class="p">]</span></div>
 
 
-<div class="viewcode-block" id="start_server_in_loop"><a class="viewcode-back" href="../../spade.html#spade.web.start_server_in_loop">[docs]</a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">start_server_in_loop</span><span class="p">(</span><span class="n">runner</span><span class="p">:</span> <span class="n">AppRunner</span><span class="p">,</span> <span class="n">hostname</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">agent</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="start_server_in_loop">
+<a class="viewcode-back" href="../../spade.html#spade.web.start_server_in_loop">[docs]</a>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">start_server_in_loop</span><span class="p">(</span><span class="n">runner</span><span class="p">:</span> <span class="n">AppRunner</span><span class="p">,</span> <span class="n">hostname</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">agent</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Listens to http requests and sends them to the webapp.</span>
 
 <span class="sd">    Args:</span>
@@ -152,25 +158,29 @@
 <span class="sd">        hostname (str): host name to listen from.</span>
 <span class="sd">        port (int): port to listen from.</span>
 <span class="sd">        agent (spade.agent.Agent): agent that owns the web app.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">await</span> <span class="n">runner</span><span class="o">.</span><span class="n">setup</span><span class="p">()</span>
     <span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">server</span> <span class="o">=</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">TCPSite</span><span class="p">(</span><span class="n">runner</span><span class="p">,</span> <span class="n">hostname</span><span class="p">,</span> <span class="n">port</span><span class="p">)</span>
     <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">server</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Serving on http://</span><span class="si">{</span><span class="n">hostname</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">port</span><span class="si">}</span><span class="s2">/&quot;</span><span class="p">)</span></div>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Serving on http://</span><span class="si">%s</span><span class="s2">:</span><span class="si">%s</span><span class="s2">/"</span><span class="p">,</span> <span class="n">hostname</span><span class="p">,</span> <span class="n">port</span><span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="WebApp"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp">[docs]</a><span class="k">class</span><span class="w"> </span><span class="nc">WebApp</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Module to handle agent&#39;s web interface&quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="WebApp">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">WebApp</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Module to handle agent's web interface"""</span>
 
     <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="s2">&quot;agent&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;server&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;hostname&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;port&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;runner&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;app&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;loaders&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;menu_entries&quot;</span><span class="p">,</span>
+        <span class="s2">"agent"</span><span class="p">,</span>
+        <span class="s2">"server"</span><span class="p">,</span>
+        <span class="s2">"hostname"</span><span class="p">,</span>
+        <span class="s2">"port"</span><span class="p">,</span>
+        <span class="s2">"runner"</span><span class="p">,</span>
+        <span class="s2">"app"</span><span class="p">,</span>
+        <span class="s2">"loaders"</span><span class="p">,</span>
+        <span class="s2">"menu_entries"</span><span class="p">,</span>
+        <span class="s2">"_start_task"</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">agent</span><span class="p">):</span>
@@ -181,20 +191,23 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">runner</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">app</span> <span class="o">=</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Application</span><span class="p">()</span>
         <span class="n">internal_loader</span> <span class="o">=</span> <span class="n">jinja2</span><span class="o">.</span><span class="n">PackageLoader</span><span class="p">(</span>
-            <span class="s2">&quot;spade&quot;</span><span class="p">,</span> <span class="n">package_path</span><span class="o">=</span><span class="s2">&quot;templates&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span>
+            <span class="s2">"spade"</span><span class="p">,</span> <span class="n">package_path</span><span class="o">=</span><span class="s2">"templates"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
         <span class="p">)</span>
-        <span class="n">cwd_loader</span> <span class="o">=</span> <span class="n">jinja2</span><span class="o">.</span><span class="n">FileSystemLoader</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)</span>
+        <span class="n">cwd_loader</span> <span class="o">=</span> <span class="n">jinja2</span><span class="o">.</span><span class="n">FileSystemLoader</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">loaders</span> <span class="o">=</span> <span class="p">[</span><span class="n">internal_loader</span><span class="p">,</span> <span class="n">cwd_loader</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_set_loaders</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">menu_entries</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_start_task</span> <span class="o">=</span> <span class="kc">None</span>
 
-<div class="viewcode-block" id="WebApp.start"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.start">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span>
+<div class="viewcode-block" id="WebApp.start">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.start">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">hostname</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">port</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">templates_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Starts the web interface.</span>
 
 <span class="sd">        Args:</span>
@@ -202,8 +215,8 @@
 <span class="sd">          port (int, optional): port to listen from. (Default value = None)</span>
 <span class="sd">          templates_path (str, optional): path to look for templates. (Default value = None)</span>
 
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">hostname</span> <span class="o">=</span> <span class="n">hostname</span> <span class="k">if</span> <span class="n">hostname</span> <span class="k">else</span> <span class="s2">&quot;localhost&quot;</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hostname</span> <span class="o">=</span> <span class="n">hostname</span> <span class="k">if</span> <span class="n">hostname</span> <span class="k">else</span> <span class="s2">"localhost"</span>
         <span class="k">if</span> <span class="n">port</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">port</span> <span class="o">=</span> <span class="n">port</span>
         <span class="k">elif</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="p">:</span>
@@ -213,71 +226,95 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">_set_loaders</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">setup_routes</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">runner</span> <span class="o">=</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">AppRunner</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_start_task</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span>
             <span class="n">start_server_in_loop</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">runner</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hostname</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="p">)</span>
-        <span class="p">)</span></div>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_start_task</span></div>
 
-<div class="viewcode-block" id="WebApp.add_template_path"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.add_template_path">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">add_template_path</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">templates_path</span><span class="p">):</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_wait_started</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Waits for the server to finish starting, so that it can be stopped."""</span>
+        <span class="n">task</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_start_task</span>
+        <span class="k">if</span> <span class="n">task</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">task</span><span class="o">.</span><span class="n">done</span><span class="p">():</span>
+            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">wait</span><span class="p">([</span><span class="n">task</span><span class="p">],</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+
+<div class="viewcode-block" id="WebApp.add_template_path">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.add_template_path">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_template_path</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">templates_path</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">loaders</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">jinja2</span><span class="o">.</span><span class="n">FileSystemLoader</span><span class="p">(</span><span class="n">templates_path</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_set_loaders</span><span class="p">()</span></div>
 
-<div class="viewcode-block" id="WebApp.is_started"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.is_started">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">is_started</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+
+<div class="viewcode-block" id="WebApp.is_started">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.is_started">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_started</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">runner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_set_loaders</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">loader</span> <span class="o">=</span> <span class="n">jinja2</span><span class="o">.</span><span class="n">ChoiceLoader</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">loaders</span><span class="p">)</span>
         <span class="n">aiohttp_jinja2</span><span class="o">.</span><span class="n">setup</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">,</span>
             <span class="n">loader</span><span class="o">=</span><span class="n">loader</span><span class="p">,</span>
-            <span class="n">extensions</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;jinja2_time.TimeExtension&quot;</span><span class="p">],</span>
+            <span class="n">extensions</span><span class="o">=</span><span class="p">[</span><span class="s2">"jinja2_time.TimeExtension"</span><span class="p">],</span>
             <span class="n">context_processors</span><span class="o">=</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">agent_processor</span><span class="p">,</span> <span class="n">aiohttp_jinja2</span><span class="o">.</span><span class="n">request_processor</span><span class="p">],</span>
         <span class="p">)</span>
 
-<div class="viewcode-block" id="WebApp.setup_routes"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.setup_routes">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">setup_routes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">&quot;/spade&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">&quot;/spade/&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">&quot;/spade/stop&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop_agent</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">&quot;/spade/stop/now/&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop_now</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">&quot;/spade/messages/&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_messages</span><span class="p">)</span>
+<div class="viewcode-block" id="WebApp.setup_routes">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.setup_routes">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">setup_routes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/spade"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/spade/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+        <span class="c1"># the actions that change the agent are POST requests: a link, a crawler</span>
+        <span class="c1"># or a page of another site cannot run them with a GET</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span><span class="s2">"/spade/stop"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop_agent</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span><span class="s2">"/spade/stop/now/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop_now</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/spade/messages/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_messages</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span>
-            <span class="s2">&quot;/spade/behaviour/</span><span class="si">{behaviour_type}</span><span class="s2">/</span><span class="si">{behaviour_class}</span><span class="s2">/&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_behaviour</span>
+            <span class="s2">"/spade/behaviour/</span><span class="si">{behaviour_type}</span><span class="s2">/</span><span class="si">{behaviour_class}</span><span class="s2">/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_behaviour</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span>
-            <span class="s2">&quot;/spade/behaviour/</span><span class="si">{behaviour_type}</span><span class="s2">/</span><span class="si">{behaviour_class}</span><span class="s2">/kill/&quot;</span><span class="p">,</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span>
+            <span class="s2">"/spade/behaviour/</span><span class="si">{behaviour_type}</span><span class="s2">/</span><span class="si">{behaviour_class}</span><span class="s2">/kill/"</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">kill_behaviour</span><span class="p">,</span>
         <span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span>
-            <span class="s2">&quot;/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_agent</span>
+            <span class="s2">"/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_agent</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span>
-            <span class="s2">&quot;/spade/agent/unsubscribe/{agentjid:[^/]+(?:/[^/]+)?}/&quot;</span><span class="p">,</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span>
+            <span class="s2">"/spade/agent/unsubscribe/{agentjid:[^/]+(?:/[^/]+)?}/"</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">unsubscribe_agent</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span>
-            <span class="s2">&quot;/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/send/&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_agent</span>
+            <span class="s2">"/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/send/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_agent</span>
         <span class="p">)</span></div>
 
-<div class="viewcode-block" id="WebApp.add_menu_entry"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.add_menu_entry">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">add_menu_entry</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">icon</span><span class="o">=</span><span class="s2">&quot;fa fa-circle&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="WebApp.add_menu_entry">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.add_menu_entry">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_menu_entry</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">icon</span><span class="o">=</span><span class="s2">"fa fa-circle"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Adds a new entry to the menu.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">          name (str): name of the entry</span>
 <span class="sd">          url (str): url to be redirected to</span>
-<span class="sd">          icon (str): icon to be displayed (Default value = &quot;fa fa-circle&quot;)</span>
+<span class="sd">          icon (str): icon to be displayed (Default value = "fa fa-circle")</span>
 
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">menu_entries</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">icon</span><span class="p">)</span></div>
 
-<div class="viewcode-block" id="WebApp.add_get"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.add_get">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">add_get</span><span class="p">(</span>
+
+<div class="viewcode-block" id="WebApp.add_get">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.add_get">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_get</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">controller</span><span class="p">:</span> <span class="n">Coroutine</span><span class="p">,</span>
         <span class="n">template</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">raw</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Setup a route of type GET</span>
 
 <span class="sd">        Args:</span>
@@ -286,21 +323,24 @@
 <span class="sd">          template (str): the template to render the response or None if it is a JSON response</span>
 <span class="sd">          raw (bool): indicates if post-processing (jinja, json, etc) is needed or not</span>
 
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="n">raw</span><span class="p">:</span>
             <span class="n">fn</span> <span class="o">=</span> <span class="n">controller</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">fn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepare_controller</span><span class="p">(</span><span class="n">controller</span><span class="p">,</span> <span class="n">template</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">fn</span><span class="p">)</span></div>
 
-<div class="viewcode-block" id="WebApp.add_post"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.add_post">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">add_post</span><span class="p">(</span>
+
+<div class="viewcode-block" id="WebApp.add_post">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.add_post">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_post</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">controller</span><span class="p">:</span> <span class="n">Coroutine</span><span class="p">,</span>
         <span class="n">template</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">raw</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Setup a route of type POST</span>
 
 <span class="sd">        Args:</span>
@@ -309,15 +349,16 @@
 <span class="sd">          template (str): the template to render the response or None if it is a JSON response</span>
 <span class="sd">          raw (bool): indicates if post-processing (jinja, json, etc) is needed or not</span>
 
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="n">raw</span><span class="p">:</span>
             <span class="n">fn</span> <span class="o">=</span> <span class="n">controller</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">fn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepare_controller</span><span class="p">(</span><span class="n">controller</span><span class="p">,</span> <span class="n">template</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">fn</span><span class="p">)</span></div>
 
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_controller</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">controller</span><span class="p">:</span> <span class="n">Coroutine</span><span class="p">,</span> <span class="n">template</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Wraps the controller wether to render a jinja template or to return a json response (if template is None)</span>
 <span class="sd">        Args:</span>
 <span class="sd">            controller (coroutine): the coroutine to be wrapped</span>
@@ -325,7 +366,7 @@
 
 <span class="sd">        Returns:</span>
 <span class="sd">            coroutine: a wrapped coroutine of the controller</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="n">template</span><span class="p">:</span>
             <span class="n">fn</span> <span class="o">=</span> <span class="n">aiohttp_jinja2</span><span class="o">.</span><span class="n">template</span><span class="p">(</span><span class="n">template_name</span><span class="o">=</span><span class="n">template</span><span class="p">)(</span><span class="n">controller</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
@@ -336,28 +377,36 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_parse_json_response</span><span class="p">(</span><span class="n">func</span><span class="p">):</span>
         <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
             <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-            <span class="k">return</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">result</span><span class="p">,</span> <span class="n">content_type</span><span class="o">=</span><span class="s2">&quot;application/json&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">result</span><span class="p">,</span> <span class="n">content_type</span><span class="o">=</span><span class="s2">"application/json"</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="n">wrapper</span>
 
-<div class="viewcode-block" id="WebApp.timeago"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.timeago">[docs]</a>    <span class="nd">@staticmethod</span>
+<div class="viewcode-block" id="WebApp.timeago">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.timeago">[docs]</a>
+    <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">timeago</span><span class="p">(</span><span class="n">date</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">timeago</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">date</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">())</span></div>
 
-<div class="viewcode-block" id="WebApp.agent_processor"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.agent_processor">[docs]</a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">agent_processor</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+
+<div class="viewcode-block" id="WebApp.agent_processor">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.agent_processor">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">agent_processor</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
         <span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
             <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">timeago</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">traces</span><span class="o">.</span><span class="n">received</span><span class="p">(</span><span class="n">limit</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
         <span class="p">]</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;agent&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="p">,</span>
-            <span class="s2">&quot;messages&quot;</span><span class="p">:</span> <span class="n">messages</span><span class="p">,</span>
-            <span class="s2">&quot;menu&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">menu_entries</span><span class="p">,</span>
-            <span class="s2">&quot;active&quot;</span><span class="p">:</span> <span class="n">request</span><span class="o">.</span><span class="n">path</span><span class="p">,</span>
+            <span class="s2">"agent"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="p">,</span>
+            <span class="s2">"messages"</span><span class="p">:</span> <span class="n">messages</span><span class="p">,</span>
+            <span class="s2">"menu"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">menu_entries</span><span class="p">,</span>
+            <span class="s2">"active"</span><span class="p">:</span> <span class="n">request</span><span class="o">.</span><span class="n">path</span><span class="p">,</span>
         <span class="p">}</span></div>
+
 
     <span class="c1"># Default controllers for agent</span>
 
-<div class="viewcode-block" id="WebApp.index"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.index">[docs]</a>    <span class="nd">@aiohttp_jinja2</span><span class="o">.</span><span class="n">template</span><span class="p">(</span><span class="s2">&quot;internal_tpl_index.html&quot;</span><span class="p">)</span>
+<div class="viewcode-block" id="WebApp.index">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.index">[docs]</a>
+    <span class="nd">@aiohttp_jinja2</span><span class="o">.</span><span class="n">template</span><span class="p">(</span><span class="s2">"internal_tpl_index.html"</span><span class="p">)</span>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">index</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
         <span class="n">contacts</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">jid</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">presence</span><span class="o">.</span><span class="n">get_contacts</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -366,109 +415,138 @@
             <span class="n">first</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">resources</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="kc">None</span><span class="p">)</span>
             <span class="n">contacts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">{</span>
-                    <span class="s2">&quot;jid&quot;</span><span class="p">:</span> <span class="n">jid</span><span class="p">,</span>
-                    <span class="s2">&quot;avatar&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">build_avatar_url</span><span class="p">(</span><span class="n">jid</span><span class="p">),</span>
-                    <span class="s2">&quot;available&quot;</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">is_available</span><span class="p">(),</span>
-                    <span class="s2">&quot;show&quot;</span><span class="p">:</span> <span class="n">presence</span><span class="o">.</span><span class="n">show</span> <span class="k">if</span> <span class="n">presence</span> <span class="k">else</span> <span class="n">PresenceShow</span><span class="o">.</span><span class="n">NONE</span><span class="p">,</span>
-                    <span class="s2">&quot;resources&quot;</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">resources</span><span class="p">,</span>
-                    <span class="s2">&quot;resource0&quot;</span><span class="p">:</span> <span class="p">(</span>
+                    <span class="s2">"jid"</span><span class="p">:</span> <span class="n">jid</span><span class="p">,</span>
+                    <span class="s2">"avatar"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">build_avatar_url</span><span class="p">(</span><span class="n">jid</span><span class="p">),</span>
+                    <span class="s2">"available"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">is_available</span><span class="p">(),</span>
+                    <span class="s2">"show"</span><span class="p">:</span> <span class="n">presence</span><span class="o">.</span><span class="n">show</span> <span class="k">if</span> <span class="n">presence</span> <span class="k">else</span> <span class="n">PresenceShow</span><span class="o">.</span><span class="n">NONE</span><span class="p">,</span>
+                    <span class="s2">"resources"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">resources</span><span class="p">,</span>
+                    <span class="s2">"resource0"</span><span class="p">:</span> <span class="p">(</span>
                         <span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">show</span><span class="p">,</span> <span class="n">first</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">first</span><span class="o">.</span><span class="n">priority</span><span class="p">)</span>
                         <span class="k">if</span> <span class="n">first</span>
                         <span class="k">else</span> <span class="p">(</span><span class="n">PresenceShow</span><span class="o">.</span><span class="n">NONE</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
                     <span class="p">),</span>
                 <span class="p">}</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;contacts&quot;</span><span class="p">:</span> <span class="n">contacts</span><span class="p">}</span></div>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"contacts"</span><span class="p">:</span> <span class="n">contacts</span><span class="p">}</span></div>
 
-<div class="viewcode-block" id="WebApp.stop_agent"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.stop_agent">[docs]</a>    <span class="nd">@aiohttp_jinja2</span><span class="o">.</span><span class="n">template</span><span class="p">(</span><span class="s2">&quot;internal_tpl_index.html&quot;</span><span class="p">)</span>
+
+<div class="viewcode-block" id="WebApp.stop_agent">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.stop_agent">[docs]</a>
+    <span class="nd">@aiohttp_jinja2</span><span class="o">.</span><span class="n">template</span><span class="p">(</span><span class="s2">"internal_tpl_index.html"</span><span class="p">)</span>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stop_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;stopping&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span></div>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"stopping"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span></div>
 
-<div class="viewcode-block" id="WebApp.stop_now"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.stop_now">[docs]</a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stop_now</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Stopping agent from web interface.&quot;</span><span class="p">)</span>
+
+<div class="viewcode-block" id="WebApp.stop_now">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.stop_now">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stop_now</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Stopping agent from web interface."</span><span class="p">)</span>
         <span class="c1"># stop() waits for the web server to finish its requests (this one too):</span>
         <span class="c1"># it is run apart, after answering</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">stop</span><span class="p">())</span>
         <span class="k">return</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">json_response</span><span class="p">({})</span></div>
 
-<div class="viewcode-block" id="WebApp.get_messages"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.get_messages">[docs]</a>    <span class="nd">@aiohttp_jinja2</span><span class="o">.</span><span class="n">template</span><span class="p">(</span><span class="s2">&quot;internal_tpl_messages.html&quot;</span><span class="p">)</span>
+
+<div class="viewcode-block" id="WebApp.get_messages">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.get_messages">[docs]</a>
+    <span class="nd">@aiohttp_jinja2</span><span class="o">.</span><span class="n">template</span><span class="p">(</span><span class="s2">"internal_tpl_messages.html"</span><span class="p">)</span>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_messages</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
         <span class="n">messages</span> <span class="o">=</span> <span class="p">[(</span><span class="bp">self</span><span class="o">.</span><span class="n">timeago</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">traces</span><span class="o">.</span><span class="n">received</span><span class="p">()]</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;messages&quot;</span><span class="p">:</span> <span class="n">messages</span><span class="p">}</span></div>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"messages"</span><span class="p">:</span> <span class="n">messages</span><span class="p">}</span></div>
 
-<div class="viewcode-block" id="WebApp.get_behaviour"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.get_behaviour">[docs]</a>    <span class="nd">@aiohttp_jinja2</span><span class="o">.</span><span class="n">template</span><span class="p">(</span><span class="s2">&quot;internal_tpl_behaviour.html&quot;</span><span class="p">)</span>
+
+<div class="viewcode-block" id="WebApp.get_behaviour">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.get_behaviour">[docs]</a>
+    <span class="nd">@aiohttp_jinja2</span><span class="o">.</span><span class="n">template</span><span class="p">(</span><span class="s2">"internal_tpl_behaviour.html"</span><span class="p">)</span>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
-        <span class="n">behaviour_str</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">&#39;behaviour_type&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">&#39;behaviour_class&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="n">behaviour_str</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">'behaviour_type'</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">'behaviour_class'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
         <span class="n">behaviour</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_behaviour</span><span class="p">(</span><span class="n">behaviour_str</span><span class="p">)</span>
         <span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
             <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">timeago</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
             <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">traces</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">category</span><span class="o">=</span><span class="n">behaviour_str</span><span class="p">)</span>
         <span class="p">]</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;behaviour&quot;</span><span class="p">:</span> <span class="n">behaviour</span><span class="p">,</span> <span class="s2">&quot;bmessages&quot;</span><span class="p">:</span> <span class="n">messages</span><span class="p">}</span></div>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"behaviour"</span><span class="p">:</span> <span class="n">behaviour</span><span class="p">,</span> <span class="s2">"bmessages"</span><span class="p">:</span> <span class="n">messages</span><span class="p">}</span></div>
 
-<div class="viewcode-block" id="WebApp.kill_behaviour"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.kill_behaviour">[docs]</a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">kill_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
-        <span class="n">behaviour_str</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">&#39;behaviour_type&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">&#39;behaviour_class&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
+
+<div class="viewcode-block" id="WebApp.kill_behaviour">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.kill_behaviour">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">kill_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+        <span class="n">behaviour_str</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">'behaviour_type'</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">'behaviour_class'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
         <span class="n">behaviour</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_behaviour</span><span class="p">(</span><span class="n">behaviour_str</span><span class="p">)</span>
         <span class="n">behaviour</span><span class="o">.</span><span class="n">kill</span><span class="p">()</span>
-        <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">&quot;/spade&quot;</span><span class="p">)</span></div>
+        <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">"/spade"</span><span class="p">)</span></div>
 
-<div class="viewcode-block" id="WebApp.get_agent"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.get_agent">[docs]</a>    <span class="nd">@aiohttp_jinja2</span><span class="o">.</span><span class="n">template</span><span class="p">(</span><span class="s2">&quot;internal_tpl_agent.html&quot;</span><span class="p">)</span>
+
+<div class="viewcode-block" id="WebApp.get_agent">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.get_agent">[docs]</a>
+    <span class="nd">@aiohttp_jinja2</span><span class="o">.</span><span class="n">template</span><span class="p">(</span><span class="s2">"internal_tpl_agent.html"</span><span class="p">)</span>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
-        <span class="n">agent_jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s2">&quot;agentjid&quot;</span><span class="p">]</span>
+        <span class="n">agent_jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s2">"agentjid"</span><span class="p">]</span>
         <span class="n">agent_messages</span> <span class="o">=</span> <span class="p">[</span>
             <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">timeago</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">traces</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">to</span><span class="o">=</span><span class="n">agent_jid</span><span class="p">)</span>
         <span class="p">]</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">c</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">presence</span><span class="o">.</span><span class="n">get_contact</span><span class="p">(</span><span class="n">JID</span><span class="p">(</span><span class="n">agent_jid</span><span class="p">))</span>
             <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">get_presence</span><span class="p">()</span><span class="o">.</span><span class="n">show</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">contact</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;show&quot;</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get_presence</span><span class="p">()</span><span class="o">.</span><span class="n">show</span><span class="o">.</span><span class="n">value</span><span class="p">}</span>
+                <span class="n">contact</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"show"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get_presence</span><span class="p">()</span><span class="o">.</span><span class="n">show</span><span class="o">.</span><span class="n">value</span><span class="p">}</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">contact</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;show&quot;</span><span class="p">:</span> <span class="n">PresenceShow</span><span class="o">.</span><span class="n">NONE</span><span class="o">.</span><span class="n">value</span><span class="p">}</span>
+                <span class="n">contact</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"show"</span><span class="p">:</span> <span class="n">PresenceShow</span><span class="o">.</span><span class="n">NONE</span><span class="o">.</span><span class="n">value</span><span class="p">}</span>
         <span class="k">except</span> <span class="n">ContactNotFound</span><span class="p">:</span>
             <span class="c1"># raise 404</span>
             <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPNotFound</span><span class="p">()</span>
         <span class="k">except</span> <span class="n">PresenceNotFound</span><span class="p">:</span>
-            <span class="n">contact</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;show&quot;</span><span class="p">:</span> <span class="n">PresenceShow</span><span class="o">.</span><span class="n">NONE</span><span class="o">.</span><span class="n">value</span><span class="p">}</span>
+            <span class="n">contact</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"show"</span><span class="p">:</span> <span class="n">PresenceShow</span><span class="o">.</span><span class="n">NONE</span><span class="o">.</span><span class="n">value</span><span class="p">}</span>
 
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
             <span class="k">raise</span> <span class="n">e</span>
 
-        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;amessages&quot;</span><span class="p">:</span> <span class="n">agent_messages</span><span class="p">,</span> <span class="s2">&quot;ajid&quot;</span><span class="p">:</span> <span class="n">agent_jid</span><span class="p">,</span> <span class="s2">&quot;contact&quot;</span><span class="p">:</span> <span class="n">contact</span><span class="p">}</span></div>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"amessages"</span><span class="p">:</span> <span class="n">agent_messages</span><span class="p">,</span> <span class="s2">"ajid"</span><span class="p">:</span> <span class="n">agent_jid</span><span class="p">,</span> <span class="s2">"contact"</span><span class="p">:</span> <span class="n">contact</span><span class="p">}</span></div>
 
-<div class="viewcode-block" id="WebApp.unsubscribe_agent"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.unsubscribe_agent">[docs]</a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">unsubscribe_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+
+<div class="viewcode-block" id="WebApp.unsubscribe_agent">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.unsubscribe_agent">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">unsubscribe_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">agent_jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s2">&quot;agentjid&quot;</span><span class="p">]</span>
+            <span class="n">agent_jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s2">"agentjid"</span><span class="p">]</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">presence</span><span class="o">.</span><span class="n">unsubscribe</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">JID</span><span class="p">(</span><span class="n">agent_jid</span><span class="p">)</span><span class="o">.</span><span class="n">bare</span><span class="p">))</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
-        <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">&quot;/spade&quot;</span><span class="p">)</span></div>
+        <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">"/spade"</span><span class="p">)</span></div>
 
-<div class="viewcode-block" id="WebApp.send_agent"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.send_agent">[docs]</a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
-        <span class="n">agent_jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s2">&quot;agentjid&quot;</span><span class="p">]</span>
+
+<div class="viewcode-block" id="WebApp.send_agent">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.send_agent">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+        <span class="n">agent_jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s2">"agentjid"</span><span class="p">]</span>
         <span class="n">form</span> <span class="o">=</span> <span class="k">await</span> <span class="n">request</span><span class="o">.</span><span class="n">post</span><span class="p">()</span>
-        <span class="n">body</span> <span class="o">=</span> <span class="n">form</span><span class="p">[</span><span class="s2">&quot;message&quot;</span><span class="p">]</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Sending message to </span><span class="si">{}</span><span class="s2">: </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">agent_jid</span><span class="p">,</span> <span class="n">body</span><span class="p">))</span>
+        <span class="n">body</span> <span class="o">=</span> <span class="n">form</span><span class="p">[</span><span class="s2">"message"</span><span class="p">]</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Sending message to </span><span class="si">{}</span><span class="s2">: </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">agent_jid</span><span class="p">,</span> <span class="n">body</span><span class="p">))</span>
         <span class="n">msg</span> <span class="o">=</span> <span class="n">Message</span><span class="p">(</span><span class="n">to</span><span class="o">=</span><span class="n">agent_jid</span><span class="p">,</span> <span class="n">sender</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">jid</span><span class="p">),</span> <span class="n">body</span><span class="o">=</span><span class="n">body</span><span class="p">)</span>
         <span class="n">slixmpp_msg</span> <span class="o">=</span> <span class="n">msg</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">client</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">slixmpp_msg</span><span class="p">)</span>
         <span class="n">msg</span><span class="o">.</span><span class="n">sent</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">traces</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
-        <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">&quot;/spade/agent/</span><span class="si">{agentjid}</span><span class="s2">/&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">agentjid</span><span class="o">=</span><span class="n">agent_jid</span><span class="p">))</span></div>
+        <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">"/spade/agent/</span><span class="si">{agentjid}</span><span class="s2">/"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">agentjid</span><span class="o">=</span><span class="n">agent_jid</span><span class="p">))</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_get_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">behaviour_str</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CyclicBehaviour</span><span class="p">:</span>
         <span class="n">behaviour</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">find_behaviour</span><span class="p">(</span><span class="n">behaviour_str</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">behaviour</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPNotFound</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;Behaviour </span><span class="si">{</span><span class="n">behaviour_str</span><span class="si">}</span><span class="s2"> not found&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPNotFound</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Behaviour </span><span class="si">{</span><span class="n">behaviour_str</span><span class="si">}</span><span class="s2"> not found"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">behaviour</span>
 
-<div class="viewcode-block" id="WebApp.find_behaviour"><a class="viewcode-back" href="../../spade.html#spade.web.WebApp.find_behaviour">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">find_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">behaviour_str</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Type</span><span class="p">[</span><span class="n">CyclicBehaviour</span><span class="p">]]:</span>
+<div class="viewcode-block" id="WebApp.find_behaviour">
+<a class="viewcode-back" href="../../spade.html#spade.web.WebApp.find_behaviour">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">find_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">behaviour_str</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Type</span><span class="p">[</span><span class="n">CyclicBehaviour</span><span class="p">]]:</span>
         <span class="n">behav</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">for</span> <span class="n">behaviour</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">behaviours</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">behaviour</span><span class="p">)</span> <span class="o">==</span> <span class="n">behaviour_str</span><span class="p">:</span>
                 <span class="n">behav</span> <span class="o">=</span> <span class="n">behaviour</span>
                 <span class="k">break</span>
-        <span class="k">return</span> <span class="n">behav</span></div></div>
+        <span class="k">return</span> <span class="n">behav</span></div>
+</div>
+
 </pre></div>
 
            </div>

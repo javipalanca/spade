@@ -1,21 +1,21 @@
 
 
 <!DOCTYPE html>
-<html class="writer-html5" lang="en">
+<html class="writer-html5" lang="en" data-content_root="./">
 <head>
-  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.19: https://docutils.sourceforge.io/" />
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>The SPADE Agent Model &mdash; SPADE 4.1.4 documentation</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css" />
-      <link rel="stylesheet" type="text/css" href="_static/css/theme.css" />
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
-      <script src="_static/jquery.js"></script>
-      <script src="_static/_sphinx_javascript_frameworks_compat.js"></script>
-      <script data-url_root="./" id="documentation_options" src="_static/documentation_options.js"></script>
-      <script src="_static/doctools.js"></script>
-      <script src="_static/sphinx_highlight.js"></script>
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=bea0a91a"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -125,20 +125,20 @@
            <div itemprop="articleBody">
              
   <section id="the-spade-agent-model">
-<h1>The SPADE Agent Model<a class="headerlink" href="#the-spade-agent-model" title="Permalink to this heading"></a></h1>
+<h1>The SPADE Agent Model<a class="headerlink" href="#the-spade-agent-model" title="Link to this heading"></a></h1>
 <p>The Agent Model in SPADE is primarily composed of a connection mechanism to the platform, a message dispatcher, and a set of different behaviours that the dispatcher assigns messages to. Every agent needs an identifier called Jabber ID (JID) and a valid password to establish a connection with the XMPP server.</p>
 <p>The JID (composed of a username, an &#64;, and a server domain) will be the name that identifies an agent on the platform, e.g., <em>myagent&#64;localhost</em>.</p>
 <section id="connection-to-the-platform">
-<h2>Connection to the Platform<a class="headerlink" href="#connection-to-the-platform" title="Permalink to this heading"></a></h2>
+<h2>Connection to the Platform<a class="headerlink" href="#connection-to-the-platform" title="Link to this heading"></a></h2>
 <p>Communications in SPADE are handled internally by means of the <a class="reference external" href="http://www.xmpp.org">XMPP protocol</a>. This protocol has a mechanism to register and authenticate users against an XMPP server.</p>
 <p>After a successful registration, each agent maintains an open and persistent XMPP stream of communications with the platform. This process is automatically triggered as part of the agent registration process.</p>
 </section>
 <section id="the-message-dispatcher">
-<h2>The Message Dispatcher<a class="headerlink" href="#the-message-dispatcher" title="Permalink to this heading"></a></h2>
+<h2>The Message Dispatcher<a class="headerlink" href="#the-message-dispatcher" title="Link to this heading"></a></h2>
 <p>Each SPADE agent has an internal message dispatcher component. This message dispatcher acts like a mailman: when a message for the agent arrives, it places it in the correct “mailbox” (more about that later); and when the agent needs to send a message, the message dispatcher does the job, putting it in the communication stream. The message dispatching is done automatically by the SPADE agent library whenever a new message arrives or is to be sent.</p>
 </section>
 <section id="the-behaviours">
-<h2>The Behaviours<a class="headerlink" href="#the-behaviours" title="Permalink to this heading"></a></h2>
+<h2>The Behaviours<a class="headerlink" href="#the-behaviours" title="Link to this heading"></a></h2>
 <p>An agent can run several behaviours simultaneously. A behaviour is a task that an agent can execute using repeating patterns. SPADE provides some predefined behaviour types: Cyclic, One-Shot, Periodic, Time-Out, and Finite State Machine. These behaviour types help to implement the different tasks that an agent can perform. The kinds of behaviours supported by a SPADE agent are the following:</p>
 <ul class="simple">
 <li><p>Cyclic and Periodic behaviours are useful for performing repetitive tasks.</p></li>

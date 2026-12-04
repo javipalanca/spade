@@ -1,20 +1,20 @@
 
 
 <!DOCTYPE html>
-<html class="writer-html5" lang="en">
+<html class="writer-html5" lang="en" data-content_root="../../">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>spade.template &mdash; SPADE 4.1.4 documentation</title>
-      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
 
   
-      <script src="../../_static/jquery.js"></script>
-      <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
-      <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
-      <script src="../../_static/doctools.js"></script>
-      <script src="../../_static/sphinx_highlight.js"></script>
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=bea0a91a"></script>
+      <script src="../../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
@@ -122,114 +122,144 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.message</span><span class="w"> </span><span class="kn">import</span> <span class="n">MessageBase</span>
 
-<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">&quot;spade.Template&quot;</span><span class="p">)</span>
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"spade.Template"</span><span class="p">)</span>
 
 
 <span class="c1"># TODO: Include regex in templates</span>
 
 
-<div class="viewcode-block" id="BaseTemplate"><a class="viewcode-back" href="../../spade.html#spade.template.BaseTemplate">[docs]</a><span class="k">class</span><span class="w"> </span><span class="nc">BaseTemplate</span><span class="p">(</span><span class="n">metaclass</span><span class="o">=</span><span class="n">ABCMeta</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Template operators&quot;&quot;&quot;</span>
+<div class="viewcode-block" id="BaseTemplate">
+<a class="viewcode-back" href="../../spade.html#spade.template.BaseTemplate">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">BaseTemplate</span><span class="p">(</span><span class="n">metaclass</span><span class="o">=</span><span class="n">ABCMeta</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Template operators"""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__and__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Implementation of &amp; operator&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Implementation of &amp; operator"""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="vm">__class__</span><span class="p">,</span> <span class="n">BaseTemplate</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;Expressions must be of class Template&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"Expressions must be of class Template"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ANDTemplate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__iand__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Implementation of &amp;= operator&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Implementation of &amp;= operator"""</span>
         <span class="k">return</span> <span class="bp">self</span> <span class="o">&amp;</span> <span class="n">other</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__or__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Implementation of | operator&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Implementation of | operator"""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="vm">__class__</span><span class="p">,</span> <span class="n">BaseTemplate</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;Expressions must be of class Template&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"Expressions must be of class Template"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ORTemplate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__ior__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Implementation of |= operator&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Implementation of |= operator"""</span>
         <span class="k">return</span> <span class="bp">self</span> <span class="o">|</span> <span class="n">other</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__xor__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Implementation of ^ operator&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Implementation of ^ operator"""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="vm">__class__</span><span class="p">,</span> <span class="n">BaseTemplate</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;Expressions must be of class Template&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"Expressions must be of class Template"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">XORTemplate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__ixor__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Implementation of ^= operator&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Implementation of ^= operator"""</span>
         <span class="k">return</span> <span class="bp">self</span> <span class="o">^</span> <span class="n">other</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__invert__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Implementation of ~ operator&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Implementation of ~ operator"""</span>
         <span class="k">return</span> <span class="n">NOTTemplate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="NOTTemplate"><a class="viewcode-back" href="../../spade.html#spade.template.NOTTemplate">[docs]</a><span class="k">class</span><span class="w"> </span><span class="nc">NOTTemplate</span><span class="p">(</span><span class="n">BaseTemplate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot; &quot;&quot;&quot;</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="s2">&quot;expr&quot;</span>
+<div class="viewcode-block" id="NOTTemplate">
+<a class="viewcode-back" href="../../spade.html#spade.template.NOTTemplate">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">NOTTemplate</span><span class="p">(</span><span class="n">BaseTemplate</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" """</span>
+
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="s2">"expr"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">expr</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">expr</span> <span class="o">=</span> <span class="n">expr</span>
 
-<div class="viewcode-block" id="NOTTemplate.match"><a class="viewcode-back" href="../../spade.html#spade.template.NOTTemplate.match">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">match</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot; &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">expr</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">))</span></div></div>
+<div class="viewcode-block" id="NOTTemplate.match">
+<a class="viewcode-back" href="../../spade.html#spade.template.NOTTemplate.match">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">match</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">""" """</span>
+        <span class="k">return</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">expr</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">))</span></div>
+</div>
 
 
-<div class="viewcode-block" id="ORTemplate"><a class="viewcode-back" href="../../spade.html#spade.template.ORTemplate">[docs]</a><span class="k">class</span><span class="w"> </span><span class="nc">ORTemplate</span><span class="p">(</span><span class="n">BaseTemplate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot; &quot;&quot;&quot;</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;expr1&quot;</span><span class="p">,</span> <span class="s2">&quot;expr2&quot;</span><span class="p">)</span>
+<div class="viewcode-block" id="ORTemplate">
+<a class="viewcode-back" href="../../spade.html#spade.template.ORTemplate">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ORTemplate</span><span class="p">(</span><span class="n">BaseTemplate</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" """</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">expr1</span><span class="p">,</span> <span class="n">expr2</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">expr1</span> <span class="o">=</span> <span class="n">expr1</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">expr2</span> <span class="o">=</span> <span class="n">expr2</span>
-
-<div class="viewcode-block" id="ORTemplate.match"><a class="viewcode-back" href="../../spade.html#spade.template.ORTemplate.match">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">match</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot; &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr1</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span> <span class="o">|</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr2</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span></div></div>
-
-
-<div class="viewcode-block" id="ANDTemplate"><a class="viewcode-back" href="../../spade.html#spade.template.ANDTemplate">[docs]</a><span class="k">class</span><span class="w"> </span><span class="nc">ANDTemplate</span><span class="p">(</span><span class="n">BaseTemplate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot; &quot;&quot;&quot;</span>
-
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;expr1&quot;</span><span class="p">,</span> <span class="s2">&quot;expr2&quot;</span><span class="p">)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"expr1"</span><span class="p">,</span> <span class="s2">"expr2"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">expr1</span><span class="p">,</span> <span class="n">expr2</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">expr1</span> <span class="o">=</span> <span class="n">expr1</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">expr2</span> <span class="o">=</span> <span class="n">expr2</span>
 
-<div class="viewcode-block" id="ANDTemplate.match"><a class="viewcode-back" href="../../spade.html#spade.template.ANDTemplate.match">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">match</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot; &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr1</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span> <span class="o">&amp;</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr2</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span></div></div>
+<div class="viewcode-block" id="ORTemplate.match">
+<a class="viewcode-back" href="../../spade.html#spade.template.ORTemplate.match">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">match</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">""" """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr1</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span> <span class="o">|</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr2</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span></div>
+</div>
 
 
-<div class="viewcode-block" id="XORTemplate"><a class="viewcode-back" href="../../spade.html#spade.template.XORTemplate">[docs]</a><span class="k">class</span><span class="w"> </span><span class="nc">XORTemplate</span><span class="p">(</span><span class="n">BaseTemplate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot; &quot;&quot;&quot;</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;expr1&quot;</span><span class="p">,</span> <span class="s2">&quot;expr2&quot;</span><span class="p">)</span>
+<div class="viewcode-block" id="ANDTemplate">
+<a class="viewcode-back" href="../../spade.html#spade.template.ANDTemplate">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ANDTemplate</span><span class="p">(</span><span class="n">BaseTemplate</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" """</span>
+
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"expr1"</span><span class="p">,</span> <span class="s2">"expr2"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">expr1</span><span class="p">,</span> <span class="n">expr2</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">expr1</span> <span class="o">=</span> <span class="n">expr1</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">expr2</span> <span class="o">=</span> <span class="n">expr2</span>
 
-<div class="viewcode-block" id="XORTemplate.match"><a class="viewcode-back" href="../../spade.html#spade.template.XORTemplate.match">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">match</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot; &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr1</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span> <span class="o">^</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr2</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span></div></div>
+<div class="viewcode-block" id="ANDTemplate.match">
+<a class="viewcode-back" href="../../spade.html#spade.template.ANDTemplate.match">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">match</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">""" """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr1</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span> <span class="o">&amp;</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr2</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span></div>
+</div>
 
 
-<div class="viewcode-block" id="Template"><a class="viewcode-back" href="../../spade.html#spade.template.Template">[docs]</a><span class="k">class</span><span class="w"> </span><span class="nc">Template</span><span class="p">(</span><span class="n">BaseTemplate</span><span class="p">,</span> <span class="n">MessageBase</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Template for message matching&quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="XORTemplate">
+<a class="viewcode-back" href="../../spade.html#spade.template.XORTemplate">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">XORTemplate</span><span class="p">(</span><span class="n">BaseTemplate</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" """</span>
+
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"expr1"</span><span class="p">,</span> <span class="s2">"expr2"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">expr1</span><span class="p">,</span> <span class="n">expr2</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">expr1</span> <span class="o">=</span> <span class="n">expr1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">expr2</span> <span class="o">=</span> <span class="n">expr2</span>
+
+<div class="viewcode-block" id="XORTemplate.match">
+<a class="viewcode-back" href="../../spade.html#spade.template.XORTemplate.match">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">match</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">""" """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr1</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span> <span class="o">^</span> <span class="bp">self</span><span class="o">.</span><span class="n">expr2</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="Template">
+<a class="viewcode-back" href="../../spade.html#spade.template.Template">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Template</span><span class="p">(</span><span class="n">BaseTemplate</span><span class="p">,</span> <span class="n">MessageBase</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Template for message matching"""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="n">s</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">&#39;&lt;template to=&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">to</span><span class="si">}</span><span class="s1">&quot; from=&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">sender</span><span class="si">}</span><span class="s1">&quot; thread=&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">thread</span><span class="si">}</span><span class="s1">&quot; metadata=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_metadata</span><span class="si">}</span><span class="s1">&gt;&#39;</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'&lt;template to="</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">to</span><span class="si">}</span><span class="s1">" from="</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">sender</span><span class="si">}</span><span class="s1">" thread="</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">thread</span><span class="si">}</span><span class="s1">" metadata=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_metadata</span><span class="si">}</span><span class="s1">&gt;'</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">body</span><span class="p">:</span>
-            <span class="n">s</span> <span class="o">+=</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">body</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span>
-        <span class="n">s</span> <span class="o">+=</span> <span class="s2">&quot;&lt;/template&gt;&quot;</span>
+            <span class="n">s</span> <span class="o">+=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">body</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="n">s</span> <span class="o">+=</span> <span class="s2">"&lt;/template&gt;"</span>
         <span class="k">return</span> <span class="n">s</span></div>
+
 </pre></div>
 
            </div>

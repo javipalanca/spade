@@ -1,21 +1,21 @@
 
 
 <!DOCTYPE html>
-<html class="writer-html5" lang="en">
+<html class="writer-html5" lang="en" data-content_root="./">
 <head>
-  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.19: https://docutils.sourceforge.io/" />
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>API Documentation &mdash; SPADE 4.1.4 documentation</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css" />
-      <link rel="stylesheet" type="text/css" href="_static/css/theme.css" />
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
-      <script src="_static/jquery.js"></script>
-      <script src="_static/_sphinx_javascript_frameworks_compat.js"></script>
-      <script data-url_root="./" id="documentation_options" src="_static/documentation_options.js"></script>
-      <script src="_static/doctools.js"></script>
-      <script src="_static/sphinx_highlight.js"></script>
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=bea0a91a"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -123,7 +123,7 @@
            <div itemprop="articleBody">
              
   <section id="api-documentation">
-<h1>API Documentation<a class="headerlink" href="#api-documentation" title="Permalink to this heading"></a></h1>
+<h1>API Documentation<a class="headerlink" href="#api-documentation" title="Link to this heading"></a></h1>
 <div class="toctree-wrapper compound">
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="spade.html">spade package</a><ul>
@@ -146,6 +146,7 @@
 <li class="toctree-l4"><a class="reference internal" href="spade.html#spade.agent.Agent.password"><code class="docutils literal notranslate"><span class="pre">Agent.password</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="spade.html#spade.agent.Agent.presence"><code class="docutils literal notranslate"><span class="pre">Agent.presence</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="spade.html#spade.agent.Agent.remove_behaviour"><code class="docutils literal notranslate"><span class="pre">Agent.remove_behaviour()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="spade.html#spade.agent.Agent.send"><code class="docutils literal notranslate"><span class="pre">Agent.send()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="spade.html#spade.agent.Agent.set"><code class="docutils literal notranslate"><span class="pre">Agent.set()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="spade.html#spade.agent.Agent.set_container"><code class="docutils literal notranslate"><span class="pre">Agent.set_container()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="spade.html#spade.agent.Agent.set_loop"><code class="docutils literal notranslate"><span class="pre">Agent.set_loop()</span></code></a></li>
@@ -228,14 +229,27 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="spade.html#module-spade.cli">spade.cli module</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="spade.html#spade.cli.check_port_in_use"><code class="docutils literal notranslate"><span class="pre">check_port_in_use()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="spade.html#spade.cli.create_cli"><code class="docutils literal notranslate"><span class="pre">create_cli()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="spade.html#spade.cli.validate_bind"><code class="docutils literal notranslate"><span class="pre">validate_bind()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="spade.html#module-spade.container">spade.container module</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="spade.html#spade.container.Container"><code class="docutils literal notranslate"><span class="pre">Container</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="spade.html#spade.container.Container"><code class="docutils literal notranslate"><span class="pre">Container</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="spade.html#spade.container.Container.get_agent"><code class="docutils literal notranslate"><span class="pre">Container.get_agent()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="spade.html#spade.container.Container.has_agent"><code class="docutils literal notranslate"><span class="pre">Container.has_agent()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="spade.html#spade.container.Container.is_running"><code class="docutils literal notranslate"><span class="pre">Container.is_running</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="spade.html#spade.container.Container.loop"><code class="docutils literal notranslate"><span class="pre">Container.loop</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="spade.html#spade.container.Container.register"><code class="docutils literal notranslate"><span class="pre">Container.register()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="spade.html#spade.container.Container.reset"><code class="docutils literal notranslate"><span class="pre">Container.reset()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="spade.html#spade.container.Container.run"><code class="docutils literal notranslate"><span class="pre">Container.run()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="spade.html#spade.container.Container.send"><code class="docutils literal notranslate"><span class="pre">Container.send()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="spade.html#spade.container.Container.stop_agents"><code class="docutils literal notranslate"><span class="pre">Container.stop_agents()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="spade.html#spade.container.Container.unregister"><code class="docutils literal notranslate"><span class="pre">Container.unregister()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="spade.html#spade.container.check_port_in_use"><code class="docutils literal notranslate"><span class="pre">check_port_in_use()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="spade.html#spade.container.get_or_create_eventloop"><code class="docutils literal notranslate"><span class="pre">get_or_create_eventloop()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="spade.html#spade.container.new_event_loop"><code class="docutils literal notranslate"><span class="pre">new_event_loop()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="spade.html#spade.container.run_container"><code class="docutils literal notranslate"><span class="pre">run_container()</span></code></a></li>
 </ul>
 </li>

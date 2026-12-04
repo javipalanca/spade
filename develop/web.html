@@ -1,21 +1,21 @@
 
 
 <!DOCTYPE html>
-<html class="writer-html5" lang="en">
+<html class="writer-html5" lang="en" data-content_root="./">
 <head>
-  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.19: https://docutils.sourceforge.io/" />
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Web Graphical Interface &mdash; SPADE 4.1.4 documentation</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css" />
-      <link rel="stylesheet" type="text/css" href="_static/css/theme.css" />
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
-      <script src="_static/jquery.js"></script>
-      <script src="_static/_sphinx_javascript_frameworks_compat.js"></script>
-      <script data-url_root="./" id="documentation_options" src="_static/documentation_options.js"></script>
-      <script src="_static/doctools.js"></script>
-      <script src="_static/sphinx_highlight.js"></script>
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=bea0a91a"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -132,12 +132,12 @@
            <div itemprop="articleBody">
              
   <section id="web-graphical-interface">
-<h1>Web Graphical Interface<a class="headerlink" href="#web-graphical-interface" title="Permalink to this heading"></a></h1>
+<h1>Web Graphical Interface<a class="headerlink" href="#web-graphical-interface" title="Link to this heading"></a></h1>
 <p>Each agent in SPADE provides a graphical interface <em>by default</em> that is accessible via web under the <code class="docutils literal notranslate"><span class="pre">/spade</span></code> path.
 To activate the web interface you just have to start the web module of the agent just as follows:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">agent</span> <span class="o">=</span> <span class="n">MyAgent</span><span class="p">(</span><span class="s2">&quot;your_jid@your_xmpp_server&quot;</span><span class="p">,</span> <span class="s2">&quot;your_password&quot;</span><span class="p">)</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">agent</span> <span class="o">=</span> <span class="n">MyAgent</span><span class="p">(</span><span class="s2">"your_jid@your_xmpp_server"</span><span class="p">,</span> <span class="s2">"your_password"</span><span class="p">)</span>
 <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-<span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">hostname</span><span class="o">=</span><span class="s2">&quot;127.0.0.1&quot;</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="s2">&quot;10000&quot;</span><span class="p">)</span>
+<span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">hostname</span><span class="o">=</span><span class="s2">"127.0.0.1"</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="s2">"10000"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Then you can open a web browser and go to the url <code class="docutils literal notranslate"><span class="pre">http://127.0.0.1:10000/spade</span></code> and you’ll see the
@@ -164,30 +164,38 @@ click the behaviour’s name to see more information about it as in the next ima
 <p>In this page you can check some important information about the behaviour such as its mailbox, the template with which
 it was registered, whether it is killed or not or its exit code. Also, each type of behaviour may show any information
 related with its internal data, e.g. in the previous image you can see that the behaviour is an FSMBehaviour and the
-interface shows the current state where the FSM is and an image with the structure of the FSM.
-Finally, you can also check all the messages that have been sent or received from/to this behaviour in the chat box.</p>
+interface shows the current state where the FSM is and an image with the structure of the FSM.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The actions that change the agent (stopping it, killing a behaviour, unsubscribing from a contact) are
+<code class="docutils literal notranslate"><span class="pre">POST</span></code> requests, sent by the buttons of the interface: a link, a crawler or a page of another site cannot run
+them with a <code class="docutils literal notranslate"><span class="pre">GET</span></code> request. Custom templates that link to them (e.g. <code class="docutils literal notranslate"><span class="pre">/spade/behaviour/&lt;type&gt;/&lt;name&gt;/kill/</span></code>)
+must use a form with <code class="docutils literal notranslate"><span class="pre">method=&quot;post&quot;</span></code>.</p>
+</div>
+<p>Finally, you can also check all the messages that have been sent or received from/to this behaviour in the chat box.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>To see more information about a message just click on the message text and you’ll see something like the next
 image:</p>
-<a class="reference internal image-reference" href="_images/spade_msg.png"><img alt="SPADE message detail" class="align-center" src="_images/spade_msg.png" style="width: 50%;" /></a>
+<a class="reference internal image-reference" href="_images/spade_msg.png"><img alt="SPADE message detail" class="align-center" src="_images/spade_msg.png" style="width: 50%;" />
+</a>
 </div>
 <p>From the index page you can also click on any of your contacts to see information about them. In a contact’s page you
 can check the presence status of your contact, unsubscribe from it and check the messages exchanged with it in the chat
 box. In such chat box you can also send a message to the contact.</p>
 <img alt="SPADE contact page" src="_images/spade_friend.png" />
 <section id="creating-custom-web-interfaces">
-<h2>Creating custom web interfaces<a class="headerlink" href="#creating-custom-web-interfaces" title="Permalink to this heading"></a></h2>
+<h2>Creating custom web interfaces<a class="headerlink" href="#creating-custom-web-interfaces" title="Link to this heading"></a></h2>
 <p>SPADE web module can also be used to create your own applications served by your agents themselves. You can register new
 paths in the web module and, following the model-view-controller paradigm (MVC), register controllers that compute the
 necessary data from the agent (the model) and render a template (the view) which will be served when someone requests
 the path with which it was registered. Let’s see an example:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">hello_controller</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;number&quot;</span><span class="p">:</span> <span class="mi">42</span><span class="p">}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"number"</span><span class="p">:</span> <span class="mi">42</span><span class="p">}</span>
 
-<span class="n">a</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span><span class="s2">&quot;your_jid@your_xmpp_server&quot;</span><span class="p">,</span> <span class="s2">&quot;your_password&quot;</span><span class="p">)</span>
+<span class="n">a</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span><span class="s2">"your_jid@your_xmpp_server"</span><span class="p">,</span> <span class="s2">"your_password"</span><span class="p">)</span>
 
-<span class="n">a</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">&quot;/hello&quot;</span><span class="p">,</span> <span class="n">hello_controller</span><span class="p">,</span> <span class="s2">&quot;hello.html&quot;</span><span class="p">)</span>
+<span class="n">a</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/hello"</span><span class="p">,</span> <span class="n">hello_controller</span><span class="p">,</span> <span class="s2">"hello.html"</span><span class="p">)</span>
 
 <span class="k">await</span> <span class="n">a</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">auto_register</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">a</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">port</span><span class="o">=</span><span class="mi">10000</span><span class="p">)</span>
@@ -207,7 +215,7 @@ the path with which it was registered. Let’s see an example:</p>
 <p>Please, do not use the <code class="docutils literal notranslate"><span class="pre">/spade</span></code> path to avoid conflicts with the default agent pages (unless you want to modify them).</p>
 </div>
 <section id="controller">
-<h3>Controller<a class="headerlink" href="#controller" title="Permalink to this heading"></a></h3>
+<h3>Controller<a class="headerlink" href="#controller" title="Link to this heading"></a></h3>
 <p>The controller is the asynchronous method (or coroutine) that prepares the data to render the web page. It is an <code class="docutils literal notranslate"><span class="pre">async</span></code>
 method that always receives a single argument: <code class="docutils literal notranslate"><span class="pre">request</span></code>. A controller queries the
 model, which in our case is the agent (accessible in your coroutines using <code class="docutils literal notranslate"><span class="pre">self.agent</span></code>) and prepares a dictionary
@@ -224,8 +232,8 @@ any agent related stuff (sending messages, starting or killing behaviours, etc.)
         <span class="n">behaviours_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">b</span><span class="p">))</span>
 
     <span class="k">return</span> <span class="p">{</span>
-             <span class="s2">&quot;behaviours&quot;</span><span class="p">:</span> <span class="n">behaviours_list</span><span class="p">,</span>
-             <span class="s2">&quot;rand&quot;</span><span class="p">:</span> <span class="n">random</span><span class="o">.</span><span class="n">random</span><span class="p">()</span>
+             <span class="s2">"behaviours"</span><span class="p">:</span> <span class="n">behaviours_list</span><span class="p">,</span>
+             <span class="s2">"rand"</span><span class="p">:</span> <span class="n">random</span><span class="o">.</span><span class="n">random</span><span class="p">()</span>
             <span class="p">}</span>
 </pre></div>
 </div>
@@ -247,20 +255,20 @@ exception from the <code class="docutils literal notranslate"><span class="pre">
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">aiohttp</span><span class="w"> </span><span class="kn">import</span> <span class="n">web</span>
 
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">my_redirect_controller</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
-    <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <section id="json-responses">
-<h4>JSON Responses<a class="headerlink" href="#json-responses" title="Permalink to this heading"></a></h4>
+<h4>JSON Responses<a class="headerlink" href="#json-responses" title="Link to this heading"></a></h4>
 <p>In the case that you need to return a JSON Response instead of an HTML page, is as simple as follows: call the
 <code class="docutils literal notranslate"><span class="pre">add_get</span></code> or <code class="docutils literal notranslate"><span class="pre">add_post</span></code> method passing <code class="docutils literal notranslate"><span class="pre">None</span></code> as the template argument. Thus, the dictionary that you are
 returning in your controller coroutine will be built into a JSON Response instead of rendering a jinja2 template.</p>
 <p>Example:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">json_controller</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;my_data&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;a&#39;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s1">&#39;b&#39;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s1">&#39;c&#39;</span><span class="p">:</span> <span class="mi">2</span><span class="p">}}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"my_data"</span><span class="p">:</span> <span class="p">{</span><span class="s1">'a'</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s1">'b'</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s1">'c'</span><span class="p">:</span> <span class="mi">2</span><span class="p">}}</span>
 
-<span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">&quot;/home&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">json_controller</span><span class="p">,</span> <span class="n">template</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/home"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">json_controller</span><span class="p">,</span> <span class="n">template</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 </pre></div>
 </div>
 <div class="admonition hint">
@@ -271,20 +279,20 @@ returned result should not be processed neither by jinja2 nor json parsing.</p>
 </section>
 </section>
 <section id="path">
-<h3>Path<a class="headerlink" href="#path" title="Permalink to this heading"></a></h3>
+<h3>Path<a class="headerlink" href="#path" title="Link to this heading"></a></h3>
 <p>The path will define where your application will respond to requests. You can use any allowed character for defining
 paths. To define variable paths you can also use the
 <a class="reference external" href="https://aiohttp.readthedocs.io/en/stable/web_quickstart.html#variable-resources">aiohttp syntax</a>.
 For example, a path <code class="docutils literal notranslate"><span class="pre">/a/{agentjid}/c</span></code> would match with the url <code class="docutils literal notranslate"><span class="pre">/a/agent&#64;server/c</span></code>. Then, in your controller, you
 can recover the <code class="docutils literal notranslate"><span class="pre">agentjid</span></code> value using the request object:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">my_controller</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
-    <span class="n">jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">&#39;agentjid&#39;</span><span class="p">]</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;jid&quot;</span><span class="p">:</span> <span class="n">jid</span><span class="p">}</span>
+    <span class="n">jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">'agentjid'</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"jid"</span><span class="p">:</span> <span class="n">jid</span><span class="p">}</span>
 </pre></div>
 </div>
 </section>
 <section id="template">
-<h3>Template<a class="headerlink" href="#template" title="Permalink to this heading"></a></h3>
+<h3>Template<a class="headerlink" href="#template" title="Link to this heading"></a></h3>
 <p>The template is an HTML file with an specific format which allows you to prepare dynamic web pages that are rendered with
 the information generated by your agent. The SPADE templates are created in the <a class="reference external" href="http://jinja.pocoo.org">Jinja2</a>
 format, which allows the rendering process to have variables that come from our agent controllers and control structures.</p>
@@ -297,7 +305,7 @@ curly brackets and the percentage symbol (e.g. <code class="docutils literal not
 <div class="admonition hint">
 <p class="admonition-title">Hint</p>
 <p>To allow SPADE to find your templates you can use the <code class="docutils literal notranslate"><span class="pre">templates_path</span></code> argument when starting the web module:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">port</span><span class="o">=</span><span class="mi">10000</span><span class="p">,</span> <span class="n">templates_path</span><span class="o">=</span><span class="s2">&quot;static/templates&quot;</span><span class="p">)</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">port</span><span class="o">=</span><span class="mi">10000</span><span class="p">,</span> <span class="n">templates_path</span><span class="o">=</span><span class="s2">"static/templates"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -324,12 +332,12 @@ curly brackets and the percentage symbol (e.g. <code class="docutils literal not
 </div>
 </section>
 <section id="menu-entries">
-<h3>Menu entries<a class="headerlink" href="#menu-entries" title="Permalink to this heading"></a></h3>
+<h3>Menu entries<a class="headerlink" href="#menu-entries" title="Link to this heading"></a></h3>
 <p>You can also add new entries to the menu bar of the agent’s web interface. To do so, you can use the <code class="docutils literal notranslate"><span class="pre">add_menu_entry</span></code> method.
 This method receives the name of the entry, the path to which it will redirect and the icon that will be shown in the menu bar.
 The icon is a string from the Font Awesome collection (<a class="reference external" href="http://fontawesome.io/icons/">http://fontawesome.io/icons/</a>).</p>
 <p>For example, to add a new entry to the menu, you can do the following:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_menu_entry</span><span class="p">(</span><span class="s2">&quot;My entry&quot;</span><span class="p">,</span> <span class="s2">&quot;/my_entry&quot;</span><span class="p">,</span> <span class="s2">&quot;fa fa-user&quot;</span><span class="p">)</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_menu_entry</span><span class="p">(</span><span class="s2">"My entry"</span><span class="p">,</span> <span class="s2">"/my_entry"</span><span class="p">,</span> <span class="s2">"fa fa-user"</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
