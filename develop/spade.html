@@ -190,7 +190,7 @@ it using their templates match.</p>
 <dl class="simple">
 <dt>Args:</dt><dd><p>msg (spade.message.Message): the message to dispatch.</p>
 </dd>
-<dt>Returns:</dt><dd><p>list(asyncio.Future): a list of tasks for each message queuing in each matching behavior.</p>
+<dt>Returns:</dt><dd><p>list(asyncio.Future): a future for the queuing of the message in each matching behaviour.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -317,8 +317,17 @@ This coroutine may be overloaded.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="spade.agent.Agent.stop">
-<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">stop</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="_modules/spade/agent.html#Agent.stop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#spade.agent.Agent.stop" title="Permalink to this definition"></a></dt>
+<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">stop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">5.0</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="_modules/spade/agent.html#Agent.stop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#spade.agent.Agent.stop" title="Permalink to this definition"></a></dt>
 <dd><p>Stops this agent.</p>
+<p>Its behaviours are killed: the <code class="docutils literal notranslate"><span class="pre">run()</span></code> of a behaviour waiting for a
+message (or for its next period) is interrupted, and the behaviours end
+running their <code class="docutils literal notranslate"><span class="pre">on_end()</span></code> while the agent is still connected. The
+behaviours still running after <code class="docutils literal notranslate"><span class="pre">timeout</span></code> seconds are cancelled (their
+<code class="docutils literal notranslate"><span class="pre">on_end()</span></code> is run too).</p>
+<dl class="simple">
+<dt>Args:</dt><dd><p>timeout (float): seconds to wait for the behaviours to end (Default value = 5.0)</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -402,7 +411,10 @@ dest_path (str): Path to put the downloaded file. Must be an existing dir.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="spade.behaviour.CyclicBehaviour.enqueue">
 <em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">enqueue</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">message</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#spade.message.Message" title="spade.message.Message"><span class="pre">Message</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="_modules/spade/behaviour.html#CyclicBehaviour.enqueue"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#spade.behaviour.CyclicBehaviour.enqueue" title="Permalink to this definition"></a></dt>
-<dd><p>Enqueues a message in the behaviour’s mailbox</p>
+<dd><p>Enqueues a message in the behaviour’s mailbox.</p>
+<p>It can be overridden to be told of every new message: the override must
+call <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">super().enqueue(message)</span></code>, which puts the message in the
+mailbox at once.</p>
 <dl class="simple">
 <dt>Args:</dt><dd><p>message (spade.message.Message): the message to be enqueued</p>
 </dd>
@@ -529,11 +541,30 @@ otherwise it raises an exception.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="spade.behaviour.CyclicBehaviour.receive">
 <em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">receive</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Optional</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#spade.message.Message" title="spade.message.Message"><span class="pre">Message</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="_modules/spade/behaviour.html#CyclicBehaviour.receive"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#spade.behaviour.CyclicBehaviour.receive" title="Permalink to this definition"></a></dt>
-<dd><p>Receives a message for this behaviour.
-If timeout is not None it returns the message or “None”
-after timeout is done.</p>
+<dd><p>Receives a message for this behaviour.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">receive()</span></code> or <code class="docutils literal notranslate"><span class="pre">receive(timeout=0)</span></code>: does not wait. It returns the
+first message of the mailbox, or None if it is empty.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">receive(timeout=10)</span></code>: waits at most 10 seconds for a message, and
+returns None if none arrives.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">receive(timeout=math.inf)</span></code>: waits for a message without time limit.</p></li>
+</ul>
+<p>Killing the behaviour (<code class="docutils literal notranslate"><span class="pre">kill()</span></code>, <code class="docutils literal notranslate"><span class="pre">Agent.stop()</span></code>,
+<code class="docutils literal notranslate"><span class="pre">Agent.remove_behaviour()</span></code>) interrupts the wait: the current <code class="docutils literal notranslate"><span class="pre">run()</span></code>
+ends there with <code class="docutils literal notranslate"><span class="pre">asyncio.CancelledError</span></code> (<code class="docutils literal notranslate"><span class="pre">finally</span></code> blocks are run),
+and then <code class="docutils literal notranslate"><span class="pre">on_end()</span></code> is run. A killed behaviour does not wait (e.g. in its
+<code class="docutils literal notranslate"><span class="pre">on_end()</span></code>): <code class="docutils literal notranslate"><span class="pre">receive()</span></code> returns the first message, or None.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p><code class="docutils literal notranslate"><span class="pre">receive()</span></code> without timeout does not wait: calling it in a
+loop (e.g. in the <code class="docutils literal notranslate"><span class="pre">run()</span></code> of a CyclicBehaviour) with an empty mailbox
+keeps the CPU busy. Use a timeout to wait for the messages.</p>
+</div>
 <dl class="simple">
-<dt>Args:</dt><dd><p>timeout (float, optional): number of seconds until return</p>
+<dt>Args:</dt><dd><dl class="simple">
+<dt>timeout (float, optional): maximum number of seconds to wait</dt><dd><p>(<code class="docutils literal notranslate"><span class="pre">math.inf</span></code>: no limit; None or 0: no wait)</p>
+</dd>
+</dl>
 </dd>
 <dt>Returns:</dt><dd><p>spade.message.Message: a Message or None</p>
 </dd>
@@ -726,6 +757,14 @@ The run methods to be overloaded are in the State class.</p>
 </dl>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="spade.behaviour.Mailbox">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">spade.behaviour.</span></span><span class="sig-name descname"><span class="pre">Mailbox</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">maxsize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/spade/behaviour.html#Mailbox"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#spade.behaviour.Mailbox" title="Permalink to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Queue</span></code></p>
+<p>The mailbox of a behaviour: an asyncio.Queue that also wakes up the waits of
+<code class="docutils literal notranslate"><span class="pre">CyclicBehaviour.receive()</span></code>, which do not need a task.</p>
 </dd></dl>
 
 <dl class="py exception">

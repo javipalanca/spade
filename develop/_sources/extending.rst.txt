@@ -122,12 +122,14 @@ Finally, the easiest way to add new features to your agents is by means of *libr
 support, for example, the OWL content language, you don't need to change spade, just make a library that handles it.
 Example::
 
+    import math
+
     from spade_owl import parse as owl_parse
     from spade_owl import dump as owl_dump
 
     class MyBehaviour(spade.behaviour.CyclicBehaviour):
         async def run(self):
-            msg = await self.receive()
+            msg = await self.receive(timeout=math.inf)  # wait for the next message
 
             owl_content = owl_parse(msg.content)
             # do wat you want with the owl content

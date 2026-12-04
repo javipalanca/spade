@@ -126,7 +126,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">slixmpp</span><span class="w"> </span><span class="kn">import</span> <span class="n">JID</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">slixmpp</span><span class="w"> </span><span class="kn">import</span> <span class="n">Message</span> <span class="k">as</span> <span class="n">slixmppMessage</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.behaviour</span><span class="w"> </span><span class="kn">import</span> <span class="n">BehaviourType</span><span class="p">,</span> <span class="n">FSMBehaviour</span><span class="p">,</span> <span class="n">CyclicBehaviour</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.behaviour</span><span class="w"> </span><span class="kn">import</span> <span class="n">BehaviourType</span><span class="p">,</span> <span class="n">FSMBehaviour</span><span class="p">,</span> <span class="n">CyclicBehaviour</span><span class="p">,</span> <span class="n">running_behaviour</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.container</span><span class="w"> </span><span class="kn">import</span> <span class="n">Container</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.message</span><span class="w"> </span><span class="kn">import</span> <span class="n">Message</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.presence</span><span class="w"> </span><span class="kn">import</span> <span class="n">PresenceManager</span>
@@ -167,6 +167,7 @@
         <span class="s2">&quot;web&quot;</span><span class="p">,</span>
         <span class="s2">&quot;traces&quot;</span><span class="p">,</span>
         <span class="s2">&quot;_alive&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;_tasks&quot;</span><span class="p">,</span>
         <span class="s2">&quot;__dict__&quot;</span><span class="p">,</span>
     <span class="p">)</span>
 
@@ -205,6 +206,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">traces</span> <span class="o">=</span> <span class="n">TraceStore</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_alive</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_tasks</span><span class="p">:</span> <span class="nb">set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>  <span class="c1"># keeps a reference to the tasks of submit()</span>
 
 <div class="viewcode-block" id="Agent.set_loop"><a class="viewcode-back" href="../../spade.html#spade.agent.Agent.set_loop">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">set_loop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">loop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">loop</span> <span class="o">=</span> <span class="n">loop</span></div>
@@ -400,7 +402,11 @@
 <span class="sd">            asyncio.Task: the Task assigned to the coroutine execution</span>
 
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">coro</span><span class="p">)</span></div>
+        <span class="n">task</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">coro</span><span class="p">)</span>
+        <span class="c1"># the event loop keeps only weak references to its tasks</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_tasks</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">add_done_callback</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_tasks</span><span class="o">.</span><span class="n">discard</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">task</span></div>
 
 <div class="viewcode-block" id="Agent.add_behaviour"><a class="viewcode-back" href="../../spade.html#spade.agent.Agent.add_behaviour">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">add_behaviour</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">behaviour</span><span class="p">:</span> <span class="n">BehaviourType</span><span class="p">,</span> <span class="n">template</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Template</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
@@ -456,18 +462,29 @@
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="n">behaviour</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">behaviours</span></div>
 
-<div class="viewcode-block" id="Agent.stop"><a class="viewcode-back" href="../../spade.html#spade.agent.Agent.stop">[docs]</a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stop</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<div class="viewcode-block" id="Agent.stop"><a class="viewcode-back" href="../../spade.html#spade.agent.Agent.stop">[docs]</a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Stops this agent.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_async_stop</span><span class="p">()</span></div>
 
-    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_async_stop</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="sd">        Its behaviours are killed: the ``run()`` of a behaviour waiting for a</span>
+<span class="sd">        message (or for its next period) is interrupted, and the behaviours end</span>
+<span class="sd">        running their ``on_end()`` while the agent is still connected. The</span>
+<span class="sd">        behaviours still running after ``timeout`` seconds are cancelled (their</span>
+<span class="sd">        ``on_end()`` is run too).</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">          timeout (float): seconds to wait for the behaviours to end (Default value = 5.0)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_async_stop</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span></div>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_async_stop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Stops an agent and kills all its behaviours.&quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">presence</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">presence</span><span class="o">.</span><span class="n">set_unavailable</span><span class="p">()</span>
-        <span class="k">for</span> <span class="n">behav</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">behaviours</span><span class="p">:</span>
+        <span class="n">behaviours</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">behaviours</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">behav</span> <span class="ow">in</span> <span class="n">behaviours</span><span class="p">:</span>
             <span class="n">behav</span><span class="o">.</span><span class="n">kill</span><span class="p">()</span>
+        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wait_behaviours</span><span class="p">(</span><span class="n">behaviours</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">is_started</span><span class="p">():</span>
             <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">runner</span><span class="o">.</span><span class="n">cleanup</span><span class="p">()</span>
 
@@ -477,6 +494,33 @@
             <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Client disconnected.&quot;</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_alive</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_wait_behaviours</span><span class="p">(</span><span class="n">behaviours</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Waits for the (killed) behaviours to end, and cancels the late ones.&quot;&quot;&quot;</span>
+        <span class="c1"># A behaviour stopping its own agent, directly or from a task it created</span>
+        <span class="c1"># (e.g. asyncio.gather), is not waited for: it ends after stop() returns.</span>
+        <span class="n">current</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">current_task</span><span class="p">()</span>
+        <span class="n">caller</span> <span class="o">=</span> <span class="n">running_behaviour</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+        <span class="n">tasks</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">b</span><span class="o">.</span><span class="n">_task</span>
+            <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">behaviours</span>
+            <span class="k">if</span> <span class="n">b</span><span class="o">.</span><span class="n">_task</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">b</span><span class="o">.</span><span class="n">_task</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">current</span>
+            <span class="ow">and</span> <span class="n">b</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">caller</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">b</span><span class="o">.</span><span class="n">_task</span><span class="o">.</span><span class="n">done</span><span class="p">()</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">tasks</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">pending</span> <span class="o">=</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">pending</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;Cancelling </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">pending</span><span class="p">)</span><span class="si">}</span><span class="s2"> behaviour(s) still running </span><span class="si">{</span><span class="n">timeout</span><span class="si">}</span><span class="s2">s &quot;</span>
+                <span class="s2">&quot;after stopping the agent.&quot;</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">task</span> <span class="ow">in</span> <span class="n">pending</span><span class="p">:</span>
+                <span class="n">task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">pending</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Agent.is_alive"><a class="viewcode-back" href="../../spade.html#spade.agent.Agent.is_alive">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">is_alive</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
@@ -542,14 +586,21 @@
 <span class="sd">          msg (spade.message.Message): the message to dispatch.</span>
 
 <span class="sd">        Returns:</span>
-<span class="sd">            list(asyncio.Future): a list of tasks for each message queuing in each matching behavior.</span>
+<span class="sd">            list(asyncio.Future): a future for the queuing of the message in each matching behaviour.</span>
 
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Got message: </span><span class="si">{</span><span class="n">msg</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
         <span class="n">tasks</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">matched</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="k">for</span> <span class="n">behaviour</span> <span class="ow">in</span> <span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">behaviours</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">msg</span><span class="p">)):</span>
-            <span class="n">tasks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="n">behaviour</span><span class="o">.</span><span class="n">enqueue</span><span class="p">(</span><span class="n">msg</span><span class="p">)))</span>
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">behaviour</span><span class="o">.</span><span class="n">enqueue</span><span class="p">,</span> <span class="s2">&quot;__func__&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="n">CyclicBehaviour</span><span class="o">.</span><span class="n">enqueue</span><span class="p">:</span>
+                <span class="c1"># straight to the mailbox: no task per message and behaviour</span>
+                <span class="n">behaviour</span><span class="o">.</span><span class="n">queue</span><span class="o">.</span><span class="n">put_nowait</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+                <span class="n">queued</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span><span class="o">.</span><span class="n">create_future</span><span class="p">()</span>
+                <span class="n">queued</span><span class="o">.</span><span class="n">set_result</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+                <span class="n">tasks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">queued</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>  <span class="c1"># enqueue() overridden (e.g. to wake up the behaviour)</span>
+                <span class="n">tasks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="n">behaviour</span><span class="o">.</span><span class="n">enqueue</span><span class="p">(</span><span class="n">msg</span><span class="p">)))</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Message enqueued to behaviour: </span><span class="si">{</span><span class="n">behaviour</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">traces</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="n">category</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">behaviour</span><span class="p">))</span>
             <span class="n">matched</span> <span class="o">=</span> <span class="kc">True</span>
