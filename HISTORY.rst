@@ -74,6 +74,8 @@ History
 * The coverage also measures the code run in subprocesses (``spade.run()``, the cli): the ``pragma: no cover`` of
   the container and of the connection were removed. New tests for presence, FIPA messages, the web interface, the
   cli, the registration and the connection errors: 99% of coverage.
+* The API documentation understands the Google style docstrings (``sphinx.ext.napoleon``): ``Args:``,
+  ``Returns:`` and ``Raises:`` are shown as fields, instead of docutils errors.
 * ``spade run`` uses ``localhost`` as XMPP domain by default (``--host``), and the new ``--bind`` option sets the
   listening addresses. ``--host 0.0.0.0`` is translated into ``--host localhost --bind 0.0.0.0``.
 * Fixed the plugin hooks (``_hook_plugin_before_connection`` / ``_hook_plugin_after_connection``): mixins that call
