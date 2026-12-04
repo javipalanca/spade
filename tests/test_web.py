@@ -334,12 +334,11 @@ async def test_add_get(aiohttp_client):
 
 async def test_add_get_raw(aiohttp_client):
     agent = Agent("jid@server", "password")
-    agent.web.add_get(
-        "/test",
-        lambda request: web.Response(text="Hello Raw Get"),
-        template=None,
-        raw=True,
-    )
+
+    async def raw_controller(request):  # a controller is a coroutine function
+        return web.Response(text="Hello Raw Get")
+
+    agent.web.add_get("/test", raw_controller, template=None, raw=True)
 
     agent.web.setup_routes()
     client = await aiohttp_client(agent.web.app)
