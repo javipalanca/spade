@@ -33,6 +33,12 @@ class DisconnectedException(Exception):
     pass
 
 
+class ConnectionFailure(DisconnectedException):
+    """The agent could not connect to the XMPP server in time."""
+
+    pass
+
+
 class Agent(object):
     __slots__ = (
         "jid",
@@ -101,19 +107,30 @@ class Agent(object):
         """
         self.container = container
 
-    async def start(self, auto_register: bool = True) -> None:
+    async def start(
+        self, auto_register: bool = True, timeout: Optional[float] = 10.0
+    ) -> None:
         """
         Starts this agent.
 
         Args:
             auto_register (bool): register the agent in the server (Default value = True)
+            timeout (float, optional): seconds to wait for the connection to the
+              XMPP server, retrying, before raising ``ConnectionFailure``
+              (None: no limit) (Default value = 10.0)
 
         Returns:
             None
-        """
-        return await self._async_start(auto_register=auto_register)
 
-    async def _async_start(self, auto_register: bool = True) -> None:
+        Raises:
+            ConnectionFailure: if the agent could not connect to the server in time
+            AuthenticationFailure: if the server rejected the credentials
+        """
+        return await self._async_start(auto_register=auto_register, timeout=timeout)
+
+    async def _async_start(
+        self, auto_register: bool = True, timeout: Optional[float] = 10.0
+    ) -> None:
         """
         Starts the agent from a coroutine. This fires some actions:
 
@@ -124,8 +141,15 @@ class Agent(object):
 
         Args:
           auto_register (bool, optional): register the agent in the server (Default value = True)
+          timeout (float, optional): seconds to wait for the connection (None: no limit)
 
         """
+        if self.is_alive():
+            logger.warning(f"Agent {self.jid} is already started.")
+            return
+        # a stopped agent leaves the container: it joins it again
+        self.container.register(self)
+
         await self._hook_plugin_before_connection()
 
         self.client = XMPPClient(
@@ -134,7 +158,7 @@ class Agent(object):
         # Presence service
         self.presence = PresenceManager(agent=self, approve_all=False)
 
-        await self._async_connect()
+        await self._async_connect(timeout=timeout)
 
         await self._hook_plugin_after_connection()
 
@@ -175,55 +199,59 @@ class Agent(object):
     async def _default_hook_plugin_after_connection(self) -> None:
         """Kept for backwards compatibility: override the hook instead."""
 
-    async def _async_connect(self) -> None:  # pragma: no cover
+    async def _async_connect(
+        self, timeout: Optional[float] = 10.0
+    ) -> None:  # pragma: no cover
         """connect and authenticate to the XMPP server. Async mode."""
 
         self.client.connected_event = asyncio.Event()
         self.client.disconnected_event = asyncio.Event()
         self.client.failed_auth_event = asyncio.Event()
 
-        connected_task = asyncio.create_task(
-            self.client.connected_event.wait(), name="connected"
-        )
-        disconnected_task = asyncio.create_task(
-            self.client.disconnected_event.wait(), name="disconnected"
-        )
-        failed_auth_task = asyncio.create_task(
-            self.client.failed_auth_event.wait(), name="failed_auth"
-        )
+        outcome = asyncio.get_running_loop().create_future()
+        connection_errors = []
+
+        def finish(event: asyncio.Event, result: str):
+            event.set()
+            if not outcome.done():
+                outcome.set_result(result)
 
         self.client.add_event_handler(
-            "session_start", lambda _: self.client.connected_event.set()
+            "session_start",
+            lambda _: finish(self.client.connected_event, "connected"),
         )
         self.client.add_event_handler(
-            "disconnected", lambda _: self.client.disconnected_event.set()
+            "disconnected",
+            lambda _: finish(self.client.disconnected_event, "disconnected"),
         )
         self.client.add_event_handler(
-            "failed_all_auth", lambda _: self.client.failed_auth_event.set()
+            "failed_all_auth",
+            lambda _: finish(self.client.failed_auth_event, "failed_auth"),
         )
+        # slixmpp keeps retrying after a failed attempt: remember why it failed
+        self.client.add_event_handler("connection_failed", connection_errors.append)
         self.client.add_event_handler("message", self._message_received)
 
         self.client.connect(host=self.jid.host, port=self.xmpp_port)
 
-        done, pending = await asyncio.wait(
-            [connected_task, disconnected_task, failed_auth_task],
-            return_when=asyncio.FIRST_COMPLETED,
-        )
+        try:
+            result = await asyncio.wait_for(asyncio.shield(outcome), timeout)
+        except asyncio.TimeoutError:
+            self.client.cancel_connection_attempt()
+            self.client.abort()
+            reason = f" ({connection_errors[-1]})" if connection_errors else ""
+            raise ConnectionFailure(
+                f"Could not connect to the XMPP server at {self.jid.host}:"
+                f"{self.xmpp_port} in {timeout} seconds{reason}. Is the server "
+                "running? (e.g. 'spade run')"
+            ) from None
 
-        for task in pending:
-            task.cancel()
-
-        for task in done:
-            await task
-
-            if task.get_name() == "failed_auth":
-                raise AuthenticationFailure(
-                    "Could not authenticate the agent. Check user and password or use auto_register=True"
-                )
-            elif task.get_name() == "disconnected":
-                raise DisconnectedException(
-                    "Error during the connection with the server"
-                )
+        if result == "failed_auth":
+            raise AuthenticationFailure(
+                "Could not authenticate the agent. Check user and password or use auto_register=True"
+            )
+        elif result == "disconnected":
+            raise DisconnectedException("Error during the connection with the server")
 
         logger.info(f"Agent {str(self.jid)} connected and authenticated.")
 
@@ -374,7 +402,20 @@ class Agent(object):
             await self.client.disconnect()
             logger.info("Client disconnected.")
 
+        # slixmpp leaves its sending loop running after disconnecting (it is only
+        # cancelled when the client is garbage collected): one task per agent
+        sending_loop = getattr(self.client, "_run_out_filters", None)
+        if sending_loop is not None and not sending_loop.done():
+            sending_loop.cancel()
+            await asyncio.wait([sending_loop])
+
         self._alive.clear()
+        # the messages sent to it from this process go through XMPP from now on
+        if (
+            self.container.has_agent(str(self.jid))
+            and self.container.get_agent(str(self.jid)) is self
+        ):
+            self.container.unregister(self.jid)
 
     @staticmethod
     async def _wait_behaviours(behaviours: list, timeout: float) -> None:

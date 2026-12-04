@@ -137,3 +137,87 @@ async def test_cancel_tasks():
     await agent.stop()
 
     assert not behav.has_finished
+
+
+async def test_receiver_gets_a_copy_of_the_message():
+    sender = MockedAgentFactory(jid="copy_sender@localhost")
+    receiver = MockedAgentFactory(jid="copy_receiver@localhost")
+    received = []
+
+    class Receive(OneShotBehaviour):
+        async def run(self):
+            received.append(await self.receive(timeout=5))
+
+    class Send(OneShotBehaviour):
+        async def run(self):
+            await self.send(self.msg)
+
+    receive = Receive()
+    receiver.add_behaviour(receive)
+    await receiver.start(auto_register=False)
+    await sender.start(auto_register=False)
+
+    send = Send()
+    send.msg = Message(
+        to="copy_receiver@localhost", body="hi", thread="t", metadata={"k": "v"}
+    )
+    sender.add_behaviour(send)
+    await receive.join()
+
+    msg = received[0]
+    assert msg is not send.msg
+    assert msg == send.msg and msg.thread == "t"
+    assert send.msg.sent and not msg.sent
+    msg.set_metadata("k", "changed")  # the receiver does not change the sender's
+    assert send.msg.get_metadata("k") == "v"
+    # the receiver lists it among its received messages (it was marked as sent)
+    assert [m for _, m, _ in receiver.traces.received()] == [msg]
+
+    await sender.stop()
+    await receiver.stop()
+
+
+def test_copy_keeps_the_attributes_of_subclasses():
+    class MyMessage(Message):
+        pass
+
+    msg = MyMessage(to="a@b", body="x")
+    msg.extra = 42
+    copy = msg._copy()
+    assert type(copy) is MyMessage and copy.extra == 42 and copy is not msg
+
+
+def test_run_raises_the_exception_of_main_after_stopping(tmp_path):
+    """spade.run() used to log one line and end with exit code 0."""
+    import subprocess
+    import sys
+    import textwrap
+
+    script = tmp_path / "main.py"
+    script.write_text(
+        textwrap.dedent(
+            """
+            import spade
+            from spade.agent import Agent
+
+            class Stopping(Agent):
+                async def stop(self, timeout=5.0):
+                    print("agent stopped")
+                    await super().stop(timeout)
+
+            async def main():
+                Stopping("run_error@localhost", "x")
+                raise ValueError("boom in main")
+
+            spade.run(main())
+            print("not reached")
+            """
+        )
+    )
+    result = subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 1
+    assert "agent stopped" in result.stdout and "not reached" not in result.stdout
+    assert "ValueError: boom in main" in result.stderr
+    assert result.stderr.count("Traceback") == 1

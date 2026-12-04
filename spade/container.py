@@ -99,7 +99,7 @@ class Container(object):
         Returns:
             bool: wether the agent is or is not registered.
         """
-        return jid in self.__agents
+        return str(jid) in self.__agents
 
     def get_agent(self, jid: str):
         """
@@ -113,7 +113,7 @@ class Container(object):
         Raises:
             KeyError: if the agent is not found
         """
-        return self.__agents[jid]
+        return self.__agents[str(jid)]
 
     def stop_agents(self):
         self.loop.run_until_complete(
@@ -131,7 +131,8 @@ class Container(object):
         """
         to = str(msg.to)
         if to in self.__agents:
-            self.__agents[to].dispatch(msg)
+            # the receiver gets its own copy, as it does through XMPP
+            self.__agents[to].dispatch(msg._copy())
         else:
             await behaviour._xmpp_send(msg=msg)
 
@@ -142,8 +143,15 @@ class Container(object):
 def run_container(
     main_func: Coroutine, embedded_xmpp_server: bool = False
 ) -> None:  # pragma: no cover
+    """
+    Runs the main coroutine of a SPADE program, and then stops its agents.
+
+    An exception raised by ``main_func`` is raised again once the agents are
+    stopped and the event loop is closed (a ``KeyboardInterrupt`` just stops SPADE).
+    """
     container = Container()
     server = None
+    error = None
 
     try:
         if embedded_xmpp_server:
@@ -159,7 +167,9 @@ def run_container(
     except KeyboardInterrupt:
         logger.warning("Keyboard interrupt received. Stopping SPADE...")
     except Exception as e:  # pragma: no cover
-        logger.error("Exception in the event loop: {}".format(e))
+        # it is raised again after stopping the agents and closing the loop
+        logger.error(f"Exception in the event loop: {e!r}. Stopping SPADE...")
+        error = e
 
     container.stop_agents()
 
@@ -185,3 +195,6 @@ def run_container(
     # Close the event loop
     container.loop.close()
     logger.debug("Loop closed")
+
+    if error is not None:
+        raise error
