@@ -1,10 +1,11 @@
 import asyncio
 import datetime
+import functools
 import logging
 import socket
+from collections.abc import Mapping
 from typing import Optional, Coroutine, Type
 
-import aiohttp_jinja2
 import jinja2
 import timeago
 from aiohttp import web as aioweb
@@ -16,6 +17,30 @@ from .message import Message
 from .presence import PresenceShow, ContactNotFound, PresenceNotFound
 
 logger = logging.getLogger("spade.Web")
+
+# the WebApp of an aiohttp application, to render the templates of its controllers
+WEBAPP_KEY = aioweb.AppKey("spade_webapp")
+
+
+def with_template(template_name: str):
+    """
+    Decorates a controller of the web interface: the dict it returns is rendered
+    with the template ``template_name`` (an aiohttp response is returned as is).
+    """
+
+    def decorator(controller):
+        @functools.wraps(controller)
+        async def wrapper(*args):
+            request = args[-1]  # controller(request) or method(self, request)
+            context = await controller(*args)
+            if isinstance(context, aioweb.StreamResponse):
+                return context
+            webapp = request.config_dict[WEBAPP_KEY]
+            return await webapp.render(template_name, request, context)
+
+        return wrapper
+
+    return decorator
 
 
 def unused_port(hostname: str) -> None:
@@ -52,6 +77,7 @@ class WebApp(object):
         "runner",
         "app",
         "loaders",
+        "env",
         "menu_entries",
         "_start_task",
     )
@@ -63,12 +89,18 @@ class WebApp(object):
         self.port = None
         self.runner = None
         self.app = aioweb.Application()
+        self.app[WEBAPP_KEY] = self
         internal_loader = jinja2.PackageLoader(
             "spade", package_path="templates", encoding="utf-8"
         )
         cwd_loader = jinja2.FileSystemLoader(".")
         self.loaders = [internal_loader, cwd_loader]
-        self._set_loaders()
+        self.env = jinja2.Environment(
+            loader=jinja2.ChoiceLoader(self.loaders),
+            extensions=["jinja2_time.TimeExtension"],
+            autoescape=True,
+        )
+        self.env.globals["app"] = self.app
         self.menu_entries = {}
         self._start_task = None
 
@@ -116,13 +148,29 @@ class WebApp(object):
         return self.runner is not None
 
     def _set_loaders(self) -> None:
-        loader = jinja2.ChoiceLoader(self.loaders)
-        aiohttp_jinja2.setup(
-            self.app,
-            loader=loader,
-            extensions=["jinja2_time.TimeExtension"],
-            context_processors=[self.agent_processor, aiohttp_jinja2.request_processor],
-        )
+        self.env.loader = jinja2.ChoiceLoader(self.loaders)
+
+    async def render(
+        self, template_name: str, request: aioweb.Request, context: Mapping
+    ) -> aioweb.Response:
+        """
+        Renders a template with the context of a controller, which is added to the
+        context of every page (the agent, its menu and its last messages, the request).
+        """
+        try:
+            page = self.env.get_template(template_name)
+        except jinja2.TemplateNotFound as e:
+            text = f"Template '{template_name}' not found"
+            raise aioweb.HTTPInternalServerError(reason=text, text=text) from e
+        if not isinstance(context, Mapping):
+            text = f"The controller must return a dict, not {type(context).__name__}"
+            raise aioweb.HTTPInternalServerError(reason=text, text=text)
+        full_context = {
+            **(await self.agent_processor(request)),
+            "request": request,
+            **context,
+        }
+        return aioweb.Response(text=page.render(full_context), content_type="text/html")
 
     def setup_routes(self) -> None:
         self.app.router.add_get("/spade", self.index)
@@ -220,7 +268,7 @@ class WebApp(object):
             coroutine: a wrapped coroutine of the controller
         """
         if template:
-            fn = aiohttp_jinja2.template(template_name=template)(controller)
+            fn = with_template(template)(controller)
         else:
             fn = self._parse_json_response(controller)
         return fn
@@ -250,7 +298,7 @@ class WebApp(object):
 
     # Default controllers for agent
 
-    @aiohttp_jinja2.template("internal_tpl_index.html")
+    @with_template("internal_tpl_index.html")
     async def index(self, request):
         contacts = []
         for jid, c in self.agent.presence.get_contacts().items():
@@ -273,7 +321,7 @@ class WebApp(object):
             )
         return {"contacts": contacts}
 
-    @aiohttp_jinja2.template("internal_tpl_index.html")
+    @with_template("internal_tpl_index.html")
     async def stop_agent(self, request):
         return {"stopping": True}
 
@@ -284,12 +332,12 @@ class WebApp(object):
         self.agent.submit(self.agent.stop())
         return aioweb.json_response({})
 
-    @aiohttp_jinja2.template("internal_tpl_messages.html")
+    @with_template("internal_tpl_messages.html")
     async def get_messages(self, request):
         messages = [(self.timeago(m[0]), m[1]) for m in self.agent.traces.received()]
         return {"messages": messages}
 
-    @aiohttp_jinja2.template("internal_tpl_behaviour.html")
+    @with_template("internal_tpl_behaviour.html")
     async def get_behaviour(self, request):
         behaviour_str = f"{request.match_info['behaviour_type']}/{request.match_info['behaviour_class']}"
         behaviour = self._get_behaviour(behaviour_str)
@@ -305,7 +353,7 @@ class WebApp(object):
         behaviour.kill()
         raise aioweb.HTTPFound("/spade")
 
-    @aiohttp_jinja2.template("internal_tpl_agent.html")
+    @with_template("internal_tpl_agent.html")
     async def get_agent(self, request):
         agent_jid = request.match_info["agentjid"]
         agent_messages = [
