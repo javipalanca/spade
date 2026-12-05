@@ -2,7 +2,6 @@
 import datetime
 import itertools
 from collections import deque
-from typing import Deque, List, Optional, Tuple
 
 from slixmpp import JID
 
@@ -22,7 +21,7 @@ class TraceStore(object):
 
     def __init__(self, size: int):
         # newest event first; the oldest ones are dropped beyond ``size``
-        self.store: Deque[Tuple[datetime.datetime, Message, Optional[str]]] = deque(
+        self.store: deque[tuple[datetime.datetime, Message, str | None]] = deque(
             maxlen=size
         )
 
@@ -39,7 +38,7 @@ class TraceStore(object):
         """Resets the trace store"""
         self.store.clear()
 
-    def append(self, event: Message, category: Optional[str] = None) -> None:
+    def append(self, event: Message, category: str | None = None) -> None:
         """
         Adds a new event to the trace store.
         The event may hava a category
@@ -62,8 +61,8 @@ class TraceStore(object):
         return len(self.store)
 
     def all(
-        self, limit: Optional[int] = None
-    ) -> List[Tuple[datetime.datetime, Message, Optional[str]]]:
+        self, limit: int | None = None
+    ) -> list[tuple[datetime.datetime, Message, str | None]]:
         """
         Returns all the events, until a limit if defined
 
@@ -77,8 +76,8 @@ class TraceStore(object):
         return list(itertools.islice(self.store, limit))[::-1]
 
     def received(
-        self, limit: Optional[int] = None
-    ) -> List[Tuple[datetime.datetime, Message, Optional[str]]]:
+        self, limit: int | None = None
+    ) -> list[tuple[datetime.datetime, Message, str | None]]:
         """
         Returns all the events that have been received (excluding sent events), until a limit if defined
 
@@ -97,10 +96,10 @@ class TraceStore(object):
 
     def filter(
         self,
-        limit: Optional[int] = None,
-        to: Optional[str] = None,
-        category: Optional[str] = None,
-    ) -> List[Tuple[datetime.datetime, Message, Optional[str]]]:
+        limit: int | None = None,
+        to: str | None = None,
+        category: str | None = None,
+    ) -> list[tuple[datetime.datetime, Message, str | None]]:
         """
         Returns the events that match the filters
 

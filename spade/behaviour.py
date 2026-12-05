@@ -11,7 +11,7 @@ from abc import ABCMeta, abstractmethod
 from asyncio import CancelledError
 from datetime import timedelta, datetime
 from threading import Event
-from typing import IO, Any, Optional, Dict, TypeVar, Union
+from typing import IO, Any, TypeVar
 from urllib.parse import urlparse
 
 import aiohttp
@@ -122,7 +122,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         self.is_running = False
 
         self.queue = None
-        self._task: Optional[asyncio.Task] = None
+        self._task: asyncio.Task | None = None
         self._waiters: set = set()  # waits in progress, ended by kill()
         self._empty_polls = 0
         self._empty_polls_since = 0.0
@@ -212,7 +212,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         """Whether the running coroutine belongs to the last start() of the behaviour."""
         return self._task is None or self._task is asyncio.current_task()
 
-    async def _start(self, previous: Optional[asyncio.Task] = None) -> None:
+    async def _start(self, previous: asyncio.Task | None = None) -> None:
         """
         Start coroutine. runs on_start coroutine and then
         runs the _step coroutine where the body of the behaviour
@@ -246,7 +246,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         self._is_done.set()
         self._ended.clear()
 
-    def kill(self, exit_code: Optional[Any] = None) -> None:
+    def kill(self, exit_code: Any | None = None) -> None:
         """
         Stops the behaviour
 
@@ -273,7 +273,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
             else:  # kill() from another thread
                 loop.call_soon_threadsafe(_resolve, waiter, _KILLED)
 
-    async def _wait(self, timeout: Optional[float], for_message: bool = False) -> bool:
+    async def _wait(self, timeout: float | None, for_message: bool = False) -> bool:
         """
         Waits ``timeout`` seconds (None: no limit) or, if ``for_message``, until a
         message arrives to the mailbox. It does not create any task.
@@ -363,7 +363,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         """
         return not self._is_done.is_set()
 
-    async def join(self, timeout: Optional[float] = None) -> None:
+    async def join(self, timeout: float | None = None) -> None:
         """
         Wait for the behaviour to complete
 
@@ -379,7 +379,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
 
         return await self._async_join(timeout=timeout)
 
-    async def _async_join(self, timeout: Optional[float]) -> None:
+    async def _async_join(self, timeout: float | None) -> None:
         """
         Coroutine to wait until a behaviour is finished
 
@@ -496,7 +496,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         slixmpp_msg = msg.prepare(self.agent.client)
         slixmpp_msg.send()
 
-    async def receive(self, timeout: Optional[float] = None) -> Optional[Message]:
+    async def receive(self, timeout: float | None = None) -> Message | None:
         """
         Receives a message for this behaviour.
 
@@ -563,8 +563,8 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         self._empty_polls = 0
 
     async def upload_file(
-        self, filename: str, input_file: Union[IO[bytes], None]
-    ) -> Union[str, None]:
+        self, filename: str, input_file: IO[bytes] | None
+    ) -> str | None:
         """
         Discovers the XEP 0363 service, and tries to send the file.
 
@@ -608,8 +608,8 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         await self.send(msg)
 
     async def upload_and_send_file(
-        self, to: str, filename: str, input_file: Union[IO[bytes], None]
-    ) -> Union[str, None]:
+        self, to: str, filename: str, input_file: IO[bytes] | None
+    ) -> str | None:
         """
         Discovers the XEP 0363 service, and tries to send the file.
         In a success case, the url of the file will be automatically send
@@ -628,7 +628,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
             await self.send_file(to, url)
         return url
 
-    async def download_file(self, url: str, dest_path: Optional[str]):
+    async def download_file(self, url: str, dest_path: str | None):
         """
         Downloads a file from a 0363 slot (url) into the ``dest_path``
         (or execution dir if not provided)
@@ -710,7 +710,7 @@ class PeriodicBehaviour(CyclicBehaviour, metaclass=ABCMeta):
 
     __slots__ = ("_period", "_next_activation", "_deadline")
 
-    def __init__(self, period: float, start_at: Optional[datetime] = None):
+    def __init__(self, period: float, start_at: datetime | None = None):
         """
         Creates a periodic behaviour.
 
@@ -729,7 +729,7 @@ class PeriodicBehaviour(CyclicBehaviour, metaclass=ABCMeta):
             self._next_activation = now()
         # when to run next, in time.monotonic() seconds: changes of the wall
         # clock (DST, NTP) do not move the activations
-        self._deadline: Optional[float] = None
+        self._deadline: float | None = None
 
     @property
     def period(self) -> timedelta:
@@ -791,7 +791,7 @@ class TimeoutBehaviour(OneShotBehaviour, metaclass=ABCMeta):
 
         self._timeout = start_at
         self._timeout_triggered = False
-        self._deadline: Optional[float] = None  # in time.monotonic() seconds
+        self._deadline: float | None = None  # in time.monotonic() seconds
 
     async def _run(self) -> None:
         if self._deadline is None:
@@ -842,9 +842,9 @@ class FSMBehaviour(CyclicBehaviour):
 
     def __init__(self):
         super().__init__()
-        self._states: Dict[str, State] = {}
+        self._states: dict[str, State] = {}
         self._transitions = collections.defaultdict(list)
-        self.current_state: Optional[str] = None
+        self.current_state: str | None = None
 
         if type(self).setup is FSMBehaviour.setup:
             self.setup = self._default_setup
@@ -873,7 +873,7 @@ class FSMBehaviour(CyclicBehaviour):
     def get_state(self, name) -> State:
         return self._states[name]
 
-    def get_states(self) -> Dict[str, State]:
+    def get_states(self) -> dict[str, State]:
         return self._states
 
     def add_transition(self, source: str, dest: str) -> None:

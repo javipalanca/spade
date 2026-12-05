@@ -2,7 +2,8 @@ import asyncio
 import logging
 from asyncio import Task
 from hashlib import md5
-from typing import Coroutine, Optional, Type, Any, List, TypeVar
+from typing import Any, TypeVar
+from collections.abc import Coroutine
 
 from slixmpp import JID
 from slixmpp import Message as slixmppMessage
@@ -80,8 +81,8 @@ class Agent(object):
         self.behaviours: list = []
         self._values: dict = {}
 
-        self.client: Optional[XMPPClient] = None
-        self.presence: Optional[PresenceManager] = None
+        self.client: XMPPClient | None = None
+        self.presence: PresenceManager | None = None
         self.loop = None
 
         self.container = Container()
@@ -112,7 +113,7 @@ class Agent(object):
         self.container = container
 
     async def start(
-        self, auto_register: bool = True, timeout: Optional[float] = 10.0
+        self, auto_register: bool = True, timeout: float | None = 10.0
     ) -> None:
         """
         Starts this agent.
@@ -133,7 +134,7 @@ class Agent(object):
         return await self._async_start(auto_register=auto_register, timeout=timeout)
 
     async def _async_start(
-        self, auto_register: bool = True, timeout: Optional[float] = 10.0
+        self, auto_register: bool = True, timeout: float | None = 10.0
     ) -> None:
         """
         Starts the agent from a coroutine. This fires some actions:
@@ -204,7 +205,7 @@ class Agent(object):
     async def _default_hook_plugin_after_connection(self) -> None:
         """Kept for backwards compatibility: override the hook instead."""
 
-    async def _async_connect(self, timeout: Optional[float] = 10.0) -> None:
+    async def _async_connect(self, timeout: float | None = 10.0) -> None:
         """connect and authenticate to the XMPP server. Async mode."""
 
         self.client.connected_event = asyncio.Event()
@@ -321,7 +322,7 @@ class Agent(object):
         return task
 
     def add_behaviour(
-        self, behaviour: BehaviourType, template: Optional[Template] = None
+        self, behaviour: BehaviourType, template: Template | None = None
     ) -> None:
         """
         Adds and starts a behaviour to the agent.
@@ -342,7 +343,7 @@ class Agent(object):
         if self.is_alive():
             behaviour.start()
 
-    def remove_behaviour(self, behaviour: Type[CyclicBehaviour]) -> None:
+    def remove_behaviour(self, behaviour: type[CyclicBehaviour]) -> None:
         """
         Removes a behaviour from the agent.
         The behaviour is first killed.
@@ -361,7 +362,7 @@ class Agent(object):
         if behaviour in self.behaviours:
             self.behaviours.remove(behaviour)
 
-    def has_behaviour(self, behaviour: Type[CyclicBehaviour]) -> bool:
+    def has_behaviour(self, behaviour: type[CyclicBehaviour]) -> bool:
         """
         Checks if a behaviour is added to an agent.
 
@@ -531,7 +532,7 @@ class Agent(object):
         else:
             return None
 
-    def _message_received(self, msg: slixmppMessage) -> List[Task]:
+    def _message_received(self, msg: slixmppMessage) -> list[Task]:
         """
         Callback run when an XMPP Message is reveived.
         This callback delivers the message to every behaviour
@@ -549,7 +550,7 @@ class Agent(object):
         msg = Message.from_node(msg)
         return self.dispatch(msg)
 
-    def dispatch(self, msg: Message) -> List[Task]:
+    def dispatch(self, msg: Message) -> list[Task]:
         """
         Dispatch the message to every behaviour that is waiting for
         it using their templates match.

@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 import asyncio
 import logging
-from typing import Union, List
 
 from . import agent
 from . import behaviour
@@ -20,7 +19,7 @@ __all__ = ["agent", "behaviour", "fipa_message", "message", "template"]
 logger = logging.getLogger("SPADE")
 
 
-async def wait_until_finished(agents: Union[List[AgentType], AgentType]) -> None:
+async def wait_until_finished(agents: list[AgentType] | AgentType) -> None:
     if not isinstance(agents, list):
         agents = [agents]
     try:
@@ -29,7 +28,7 @@ async def wait_until_finished(agents: Union[List[AgentType], AgentType]) -> None
         await asyncio.gather(*[a.stop() for a in agents if a.is_alive()])
 
 
-async def start_agents(agents: List[AgentType]) -> None:
+async def start_agents(agents: list[AgentType]) -> None:
     if not isinstance(agents, list):
         agents = [agents]
     await asyncio.gather(*[ag.start() for ag in agents])

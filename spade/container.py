@@ -5,7 +5,7 @@ import socket
 import sys
 import threading
 from contextlib import suppress
-from typing import Coroutine, Awaitable, Optional
+from collections.abc import Coroutine, Awaitable
 
 import loguru
 from pyjabber.server import Server
@@ -42,7 +42,7 @@ def new_event_loop() -> asyncio.AbstractEventLoop:
 
 
 def get_or_create_eventloop(
-    previous: Optional[asyncio.AbstractEventLoop] = None,
+    previous: asyncio.AbstractEventLoop | None = None,
 ) -> asyncio.AbstractEventLoop:
     """
     Returns the running event loop or, if there is none, ``previous`` (if it is
@@ -81,7 +81,7 @@ class Container(object):
                     cls._instance = instance
         return cls._instance
 
-    def _setup(self, previous_loop: Optional[asyncio.AbstractEventLoop] = None):
+    def _setup(self, previous_loop: asyncio.AbstractEventLoop | None = None):
         self.__agents = {}
         self.loop = get_or_create_eventloop(previous_loop)
         self.is_running = True
@@ -164,7 +164,7 @@ def check_port_in_use(port: int, host: str = "0.0.0.0") -> bool:
             return False
 
 
-def _embedded_server_parameters(options: Optional[dict]) -> Parameters:
+def _embedded_server_parameters(options: dict | None) -> Parameters:
     """The parameters of the embedded XMPP server, whose ports must be free."""
     parameters = Parameters(
         **{"host": "localhost", "database_in_memory": True, **(options or {})}
@@ -184,7 +184,7 @@ def _embedded_server_parameters(options: Optional[dict]) -> Parameters:
 def run_container(
     main_func: Coroutine,
     embedded_xmpp_server: bool = False,
-    xmpp_server_options: Optional[dict] = None,
+    xmpp_server_options: dict | None = None,
 ) -> None:
     """
     Runs the main coroutine of a SPADE program, and then stops its agents.

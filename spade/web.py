@@ -4,7 +4,7 @@ import functools
 import logging
 import socket
 from collections.abc import Mapping
-from typing import Optional, Coroutine, Type
+from collections.abc import Coroutine
 
 import jinja2
 import timeago
@@ -106,9 +106,9 @@ class WebApp(object):
 
     def start(
         self,
-        hostname: Optional[str] = None,
-        port: Optional[int] = None,
-        templates_path: Optional[str] = None,
+        hostname: str | None = None,
+        port: int | None = None,
+        templates_path: str | None = None,
     ):
         """
         Starts the web interface.
@@ -216,7 +216,7 @@ class WebApp(object):
         path: str,
         controller: Coroutine,
         template: str,
-        raw: Optional[bool] = False,
+        raw: bool | None = False,
     ) -> None:
         """
         Setup a route of type GET
@@ -239,7 +239,7 @@ class WebApp(object):
         path: str,
         controller: Coroutine,
         template: str,
-        raw: Optional[bool] = False,
+        raw: bool | None = False,
     ) -> None:
         """
         Setup a route of type POST
@@ -403,7 +403,7 @@ class WebApp(object):
             raise aioweb.HTTPNotFound(text=f"Behaviour {behaviour_str} not found")
         return behaviour
 
-    def find_behaviour(self, behaviour_str: str) -> Optional[Type[CyclicBehaviour]]:
+    def find_behaviour(self, behaviour_str: str) -> type[CyclicBehaviour] | None:
         behav = None
         for behaviour in self.agent.behaviours:
             if str(behaviour) == behaviour_str:

@@ -1,6 +1,5 @@
 import asyncio
 from enum import Enum
-from typing import Dict, Optional, Union
 
 from slixmpp import JID
 from slixmpp.stanza import Presence
@@ -40,7 +39,7 @@ class PresenceInfo:
         self,
         presence_type: PresenceType,
         show: PresenceShow,
-        status: Optional[str] = "",
+        status: str | None = "",
         priority: int = 0,
     ):
         self.type = presence_type
@@ -89,9 +88,9 @@ class Contact:
         self.subscription = subscription
         self.ask = ask
         self.groups = groups
-        self.resources: Dict[str, PresenceInfo] = {}
-        self.current_presence: Optional[PresenceInfo] = None
-        self.last_presence: Optional[PresenceInfo] = None
+        self.resources: dict[str, PresenceInfo] = {}
+        self.current_presence: PresenceInfo | None = None
+        self.last_presence: PresenceInfo | None = None
 
     def update_presence(self, resource: str, presence_info: PresenceInfo):
         # Update the current presence automatically based on priority
@@ -108,7 +107,7 @@ class Contact:
             self.last_presence = self.current_presence
             self.current_presence = new_presence
 
-    def get_presence(self, resource: Optional[str] = None) -> PresenceInfo:
+    def get_presence(self, resource: str | None = None) -> PresenceInfo:
         if resource:
             if resource in self.resources:
                 return self.resources[resource]
@@ -158,9 +157,9 @@ class PresenceManager:
     )
 
     def __init__(self, agent, approve_all: bool = False):
-        self.contacts: Dict[str, Contact] = {}
+        self.contacts: dict[str, Contact] = {}
         self.agent = agent
-        self.current_presence: Optional[PresenceInfo] = None
+        self.current_presence: PresenceInfo | None = None
         self.approve_all = approve_all
 
         callbacks = (
@@ -215,7 +214,7 @@ class PresenceManager:
             self.current_presence.show if self.current_presence else PresenceShow.NONE
         )
 
-    def get_status(self) -> Optional[str]:
+    def get_status(self) -> str | None:
         return self.current_presence.status if self.current_presence else None
 
     def get_priority(self) -> int:
@@ -321,7 +320,7 @@ class PresenceManager:
                 self.contacts[bare_jid].groups = groups
 
     def get_contact_presence(
-        self, jid: Union[str, JID], resource: Optional[str] = None
+        self, jid: str | JID, resource: str | None = None
     ) -> PresenceInfo:
         if isinstance(jid, JID):
             jid = jid.bare
@@ -332,7 +331,7 @@ class PresenceManager:
         else:
             raise ContactNotFound(f"Contact with JID '{jid}' not found.")
 
-    def get_contact(self, jid: Union[str, JID]) -> Contact:
+    def get_contact(self, jid: str | JID) -> Contact:
         if isinstance(jid, JID):
             jid = jid.bare
         else:
@@ -342,14 +341,14 @@ class PresenceManager:
         else:
             raise ContactNotFound(f"Contact with JID '{jid}' not found.")
 
-    def get_contacts(self) -> Dict[str, Contact]:
+    def get_contacts(self) -> dict[str, Contact]:
         return {jid: c for jid, c in self.contacts.items() if c.is_subscribed()}
 
     def set_presence(
         self,
         presence_type: PresenceType = PresenceType.AVAILABLE,
         show: PresenceShow = PresenceShow.CHAT,
-        status: Optional[str] = "",
+        status: str | None = "",
         priority: int = 0,
     ):
         # This method could be used to set the presence for the local user
@@ -461,7 +460,7 @@ class PresenceManager:
         self,
         peer_jid: str,
         presence_info: PresenceInfo,
-        last_presence: Optional[PresenceInfo],
+        last_presence: PresenceInfo | None,
     ):
         pass
 
@@ -469,6 +468,6 @@ class PresenceManager:
         self,
         peer_jid: str,
         presence_info: PresenceInfo,
-        last_presence: Optional[PresenceInfo],
+        last_presence: PresenceInfo | None,
     ):
         pass

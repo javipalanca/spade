@@ -1,5 +1,4 @@
 import logging
-from typing import Optional, Dict, Union, Type
 
 from slixmpp import ClientXMPP
 from slixmpp.plugins.xep_0004.stanza.form import Form
@@ -18,11 +17,11 @@ class MessageBase(object):
 
     def __init__(
         self,
-        to: Union[str, JID, None] = None,
-        sender: Union[str, JID, None] = None,
-        body: Optional[str] = None,
-        thread: Optional[str] = None,
-        metadata: Optional[Dict[str, str]] = None,
+        to: str | JID | None = None,
+        sender: str | JID | None = None,
+        body: str | None = None,
+        thread: str | None = None,
+        metadata: dict[str, str] | None = None,
     ):
         self.sent = False
         self.to = to  # type: ignore
@@ -33,7 +32,7 @@ class MessageBase(object):
         self.metadata = metadata  # type: ignore
 
     @property
-    def metadata(self) -> Dict[str, str]:
+    def metadata(self) -> dict[str, str]:
         """
         Gets the metadata of the message.
 
@@ -44,7 +43,7 @@ class MessageBase(object):
         return self._metadata
 
     @metadata.setter
-    def metadata(self, metadata: Optional[Dict[str, str]]) -> None:
+    def metadata(self, metadata: dict[str, str] | None) -> None:
         """
         Sets the metadata of the message (a copy of the given dict is stored).
 
@@ -72,7 +71,7 @@ class MessageBase(object):
         return self._to
 
     @to.setter
-    def to(self, jid: Union[str, JID, None]) -> None:
+    def to(self, jid: str | JID | None) -> None:
         """
         Set jid of the receiver.
 
@@ -101,7 +100,7 @@ class MessageBase(object):
         return self._sender
 
     @sender.setter
-    def sender(self, jid: Union[str, JID, None]) -> None:
+    def sender(self, jid: str | JID | None) -> None:
         """
         Set jid of the sender
 
@@ -128,7 +127,7 @@ class MessageBase(object):
         return self._body
 
     @body.setter
-    def body(self, body: Union[str, None]) -> None:
+    def body(self, body: str | None) -> None:
         """
         Set body of the message
         Args:
@@ -141,7 +140,7 @@ class MessageBase(object):
         self._body = body
 
     @property
-    def thread(self) -> Union[str, None]:
+    def thread(self) -> str | None:
         """
         Get Thread of the message
 
@@ -151,7 +150,7 @@ class MessageBase(object):
         return self._thread
 
     @thread.setter
-    def thread(self, value: Union[str, None]) -> None:
+    def thread(self, value: str | None) -> None:
         """
         Set thread id of the message
 
@@ -164,7 +163,7 @@ class MessageBase(object):
         self._thread = value
 
     @classmethod
-    def from_node(cls, node: SlixmppMessage) -> Type["MessageBase"]:
+    def from_node(cls, node: SlixmppMessage) -> type["MessageBase"]:
         """
         Creates a new spade.message.Message from a slixmpp.stanza.Message
 
@@ -222,7 +221,7 @@ class MessageBase(object):
             raise TypeError("'key' and 'value' of metadata MUST be strings")
         self._metadata[key] = value
 
-    def get_metadata(self, key: str) -> Union[str, None]:
+    def get_metadata(self, key: str) -> str | None:
         """
         Get the value of a metadata. Returns None if metadata does not exist.
 

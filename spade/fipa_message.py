@@ -12,7 +12,7 @@ FIPA-ACL messages that comply with the Foundation for Intelligent Physical Agent
 import json
 import uuid
 from datetime import datetime, timedelta
-from typing import Any, ClassVar, Union, Optional
+from typing import Any, ClassVar
 import logging
 
 from spade.message import Message
@@ -186,7 +186,7 @@ class FIPAMessageBuilder:
         return self
 
     def set_body(
-        self, content: Union[dict, str, Any], as_json: bool = True
+        self, content: dict | str | Any, as_json: bool = True
     ) -> "FIPAMessageBuilder":
         """
         Set the message body content.
@@ -406,7 +406,7 @@ class FIPAMessageBuilder:
 
     @classmethod
     def create_request_message(
-        cls, sender: str, receiver: str, action: str, parameters: Optional[dict] = None
+        cls, sender: str, receiver: str, action: str, parameters: dict | None = None
     ) -> Message:
         """
         Convenience method to create 'request' messages.
