@@ -1,7 +1,7 @@
 # Variables
 BUILD_DIR = dist
 # the Python versions of test-all
-PYTHON_VERSIONS = 3.10 3.11 3.12 3.13 3.14
+PYTHON_VERSIONS = 3.11 3.12 3.13 3.14
 
 .PHONY: clean clean-test clean-pyc clean-build docs help dist
 .DEFAULT_GOAL := help

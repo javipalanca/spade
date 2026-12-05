@@ -393,7 +393,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
             return
         try:
             await asyncio.wait_for(self._ended.wait(), timeout)
-        except asyncio.TimeoutError:  # not the builtin TimeoutError in Python 3.10
+        except TimeoutError:
             raise TimeoutError from None
 
     async def _default_on_start(self) -> None:

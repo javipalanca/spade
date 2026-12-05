@@ -239,7 +239,7 @@ class Agent(object):
 
         try:
             result = await asyncio.wait_for(asyncio.shield(outcome), timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self.client.cancel_connection_attempt()
             self.client.abort()
             reason = f" ({connection_errors[-1]})" if connection_errors else ""
