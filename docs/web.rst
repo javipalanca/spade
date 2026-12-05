@@ -23,6 +23,8 @@ In the previous image you can see the index page of an agent, where you can chec
 a list of its behaviours, and a list of its contacts. In the top menu bar you can also check its
 incoming messages and the profile menu of the agent where you can stop the agent.
 
+The web server is stopped with the agent, or on its own with ``await agent.web.stop()``.
+
 .. caution:: Note that if you run several agents with the web interface each agent **should** have a different port in
     order to avoid errors because some port is busy. The hostname can also be customized if you need to expose only to
     ``localhost`` or to a public ip (or even ``0.0.0.0``).

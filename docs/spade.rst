@@ -1,6 +1,14 @@
 spade package
 =============
 
+Subpackages
+-----------
+
+.. toctree::
+   :maxdepth: 4
+
+   spade.web
+
 Submodules
 ----------
 
@@ -72,14 +80,6 @@ spade.trace module
 ------------------
 
 .. automodule:: spade.trace
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-spade.web module
-----------------
-
-.. automodule:: spade.web
    :members:
    :undoc-members:
    :show-inheritance:

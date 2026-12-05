@@ -78,6 +78,15 @@ History
   ``Agent.remove_behaviour()`` takes a behaviour, not its class; ``Message.from_node()`` returns a message;
   ``PresenceManager.get_presence()`` may return ``None``). ``make typecheck`` runs mypy, which the CI runs too, and
   ruff requires the type hints in the functions of ``spade`` (``ANN`` rules).
+* ``spade.web`` is a package: ``WebApp`` (``agent.web``, the web server and the routes added with ``add_get()`` /
+  ``add_post()``), ``AgentDashboard`` (``agent.web.dashboard``, the pages of the agent under ``/spade``) and
+  ``TemplateRenderer`` (``agent.web.renderer``, the Jinja2 templates). ``from spade.web import WebApp`` and the public
+  API of ``agent.web`` (``start()``, ``add_get()``, ``add_post()``, ``add_menu_entry()``, ``add_template_path()``,
+  ``env``...) work as before. The controllers of the internal pages (``index()``, ``get_behaviour()``...),
+  ``agent_processor()`` (now ``page_context()``) and ``timeago()`` moved to ``agent.web.dashboard``;
+  ``agent.web.menu_entries`` to ``agent.web.dashboard.menu_entries``; ``agent.web.loaders`` to
+  ``agent.web.renderer.loaders``. ``start_server_in_loop()`` was removed.
+* ``await agent.web.stop()`` stops the web server of an agent without stopping the agent.
 * An ``FSMBehaviour`` without an initial state is killed with a ``NotValidState`` exit code ("The FSM has no initial
   state"): it failed with ``KeyError: None``.
 * The contacts read from the roster have a ``JID`` in ``Contact.jid`` (it was a ``str``), as the other contacts.

@@ -404,11 +404,7 @@ class Agent(object):
         for behav in behaviours:
             behav.kill()
         await self._wait_behaviours(behaviours, timeout)
-        runner = self.web.runner
-        if runner is not None:  # the web server was started
-            # stopped right after web.start(): the server must not start later
-            await self.web._wait_started()
-            await runner.cleanup()
+        await self.web.stop()
 
         if self.is_alive():
             # Disconnect from XMPP server

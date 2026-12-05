@@ -59,7 +59,7 @@ Documentation = "https://spadeagents.eu/docs/spade/"
 spade = "spade.cli:cli"
 
 [tool.setuptools]
-packages = ["spade"]
+packages = ["spade", "spade.web"]
 include-package-data = true
 
 [tool.setuptools.dynamic]
