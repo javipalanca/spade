@@ -94,6 +94,9 @@ History
   (it was ``CyclicBehaviour``, now an empty subclass of it). ``Agent.add_behaviour()`` and the other methods that take
   a behaviour are typed with ``Behaviour``. The other behaviours still derive from ``CyclicBehaviour``, so
   ``isinstance(b, CyclicBehaviour)`` is still true for all of them.
+* Documentation: new page "FIPA-ACL messages" (``FIPAMessageBuilder`` and ``FIPAMessageParser``): the FIPA-ACL
+  fields in SPADE, the default values, the performatives, conversations with templates and an example of the FIPA
+  Request protocol.
 * Requires PyJabber 0.5.0 or later.
 * Updated dependencies, to the latest versions that work in Python 3.11 to 3.14: aiohttp 3.14.5, rich 15.0.0,
   packaging 26.4 (it was pinned to an exact version), uvloop 0.23.0 (0.21 could not be imported in Python 3.14, which
