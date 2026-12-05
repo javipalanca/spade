@@ -1577,10 +1577,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#420-unreleased" class="md-nav__link">
+  <a href="#420-2026-12-05" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4.2.0 (unreleased)
+        4.2.0 (2026-12-05)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#414-2026-05-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1.4 (2026-05-26)
       
     </span>
   </a>
@@ -2015,10 +2026,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#420-unreleased" class="md-nav__link">
+  <a href="#420-2026-12-05" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4.2.0 (unreleased)
+        4.2.0 (2026-12-05)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#414-2026-05-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1.4 (2026-05-26)
       
     </span>
   </a>
@@ -2436,7 +2458,7 @@
 
 
 <h1 id="history">History<a class="headerlink" href="#history" title="Permanent link">&para;</a></h1>
-<h2 id="420-unreleased">4.2.0 (unreleased)<a class="headerlink" href="#420-unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="420-2026-12-05">4.2.0 (2026-12-05)<a class="headerlink" href="#420-2026-12-05" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Requires Python 3.11+, official slixmpp again (uninstall slixmpp-multiplatform first) and PyJabber 0.5.0.</li>
 <li>New abstract base class <code>Behaviour</code> for every behaviour; type hints in the whole package (<code>py.typed</code>, mypy in CI).</li>
@@ -2448,6 +2470,13 @@
 <li><code>spade run</code>: <code>--host</code> is only the XMPP domain, new <code>--bind</code>; <code>xmpp_server_options</code> for the embedded server.</li>
 <li>Many fixes (presence, FSM, file transfer, threads, local delivery) and tooling moved to uv (tox removed).</li>
 <li>New documentation with MkDocs Material, with an upgrading guide (Read the Docs and Sphinx removed).</li>
+</ul>
+<h2 id="414-2026-05-26">4.1.4 (2026-05-26)<a class="headerlink" href="#414-2026-05-26" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Hotfix in overridable methods for Agent and Behaviour classes.</li>
+<li>Unify overridable methods approach for <code>__slots__</code> compatibility.</li>
+<li>Fix Python compatibility range [3.10 - 3.14].</li>
+<li>Added missing dependency (packaging).</li>
 </ul>
 <h2 id="413-2026-04-28">4.1.3 (2026-04-28)<a class="headerlink" href="#413-2026-04-28" title="Permanent link">&para;</a></h2>
 <ul>
