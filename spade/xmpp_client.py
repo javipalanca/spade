@@ -1,8 +1,11 @@
+import asyncio
 import logging
 import ssl
+from typing import Any
+
 from packaging import version
 
-from slixmpp import ClientXMPP, __version__
+from slixmpp import JID, ClientXMPP, __version__
 from slixmpp.exceptions import IqError, IqTimeout
 
 
@@ -11,7 +14,18 @@ class RegistrationException(Exception):
 
 
 class XMPPClient(ClientXMPP):
-    def __init__(self, jid, password, verify_security, auto_register):
+    # set by the agent when it connects
+    connected_event: asyncio.Event
+    disconnected_event: asyncio.Event
+    failed_auth_event: asyncio.Event
+
+    def __init__(
+        self,
+        jid: JID | str,
+        password: str,
+        verify_security: bool,
+        auto_register: bool,
+    ) -> None:
         ClientXMPP.__init__(self, jid, password)
 
         self.logger = logging.getLogger("spade.Agent")
@@ -35,16 +49,16 @@ class XMPPClient(ClientXMPP):
 
         # Ping / Keepalive connection
         self.register_plugin("xep_0199")
-        self["xep_0199"].enable_keepalive(interval=55)
+        self.plugin["xep_0199"].enable_keepalive(interval=55)
 
         # HTTP File Upload
         self.register_plugin("xep_0363")
 
-    def session_start(self, event):
+    def session_start(self, event: Any) -> None:
         self.send_presence()
         self.get_roster()
 
-    async def register(self, event):
+    async def register(self, event: Any) -> None:
         resp = self.Iq()
         resp["type"] = "set"
         resp["register"]["username"] = self.boundjid.user

@@ -65,14 +65,46 @@ History
 * Documentation: new page "FIPA-ACL messages" (``FIPAMessageBuilder`` and ``FIPAMessageParser``): the FIPA-ACL
   fields in SPADE, the default values, the performatives, conversations with templates and an example of the FIPA
   Request protocol.
+* Web interface: the templates are rendered by SPADE (``agent.web.env`` is the Jinja2 environment):
+  ``aiohttp_jinja2`` is no longer a dependency. Templates and controllers work as before; the ``url()`` and
+  ``static()`` helpers of ``aiohttp_jinja2`` are not available in the templates.
+* Requires Python 3.11 or later (Python 3.10 reached its end of life in October 2026).
+* SPADE depends on ``slixmpp`` again, instead of the ``slixmpp-multiplatform`` fork: slixmpp 1.17 in Python 3.11 and
+  3.12, and slixmpp 1.18 in Python 3.13 and later. Their Rust extension is optional, so they install without a Rust
+  compiler in Windows and macOS (where slixmpp has no wheels), with the pure Python version. The deprecation warnings
+  of ``asyncio.iscoroutinefunction`` in Python 3.14 are gone. Both packages install the ``slixmpp`` module: if
+  ``slixmpp-multiplatform`` is installed, uninstall it before upgrading SPADE (uninstalling it afterwards removes the
+  files of ``slixmpp``, which can be restored with ``pip install --force-reinstall slixmpp`` or
+  ``uv sync --reinstall-package slixmpp``). A ``uv sync`` from the old to the new version does it right.
+* Type hints: every function and method of SPADE is annotated, and the package has a ``py.typed`` marker, so type
+  checkers (mypy, pyright) use them in the projects that use SPADE. Some wrong hints were fixed (e.g.
+  ``Agent.remove_behaviour()`` takes a behaviour, not its class; ``Message.from_node()`` returns a message;
+  ``PresenceManager.get_presence()`` may return ``None``). ``make typecheck`` runs mypy, which the CI runs too, and
+  ruff requires the type hints in the functions of ``spade`` (``ANN`` rules).
+* ``spade.web`` is a package: ``WebApp`` (``agent.web``, the web server and the routes added with ``add_get()`` /
+  ``add_post()``), ``AgentDashboard`` (``agent.web.dashboard``, the pages of the agent under ``/spade``) and
+  ``TemplateRenderer`` (``agent.web.renderer``, the Jinja2 templates). ``from spade.web import WebApp`` and the public
+  API of ``agent.web`` (``start()``, ``add_get()``, ``add_post()``, ``add_menu_entry()``, ``add_template_path()``,
+  ``env``...) work as before. The controllers of the internal pages (``index()``, ``get_behaviour()``...),
+  ``agent_processor()`` (now ``page_context()``) and ``timeago()`` moved to ``agent.web.dashboard``;
+  ``agent.web.menu_entries`` to ``agent.web.dashboard.menu_entries``; ``agent.web.loaders`` to
+  ``agent.web.renderer.loaders``. ``start_server_in_loop()`` was removed.
+* ``await agent.web.stop()`` stops the web server of an agent without stopping the agent.
+* An ``FSMBehaviour`` without an initial state is killed with a ``NotValidState`` exit code ("The FSM has no initial
+  state"): it failed with ``KeyError: None``.
+* The contacts read from the roster have a ``JID`` in ``Contact.jid`` (it was a ``str``), as the other contacts.
+* ``spade.behaviour.Behaviour`` is the abstract base class of every behaviour, with what all of them have in common
+  (it was ``CyclicBehaviour``, now an empty subclass of it). ``Agent.add_behaviour()`` and the other methods that take
+  a behaviour are typed with ``Behaviour``. The other behaviours still derive from ``CyclicBehaviour``, so
+  ``isinstance(b, CyclicBehaviour)`` is still true for all of them.
 * Requires PyJabber 0.5.0 or later.
-* Updated dependencies, to the latest versions that work in Python 3.10 to 3.14: aiohttp 3.14.5, rich 15.0.0,
+* Updated dependencies, to the latest versions that work in Python 3.11 to 3.14: aiohttp 3.14.5, rich 15.0.0,
   packaging 26.4 (it was pinned to an exact version), uvloop 0.23.0 (0.21 could not be imported in Python 3.14, which
   ran without uvloop) and winloop 0.8.4. ``click`` and ``loguru`` are declared (SPADE imports them; they were only
   installed through PyJabber). ``pytz`` is no longer a dependency (it was not used).
 * Development tools updated: ruff 0.17, pytest 9, pytest-asyncio 1.5, Sphinx 8.1 (6.0 did not run in Python 3.13+),
   coverage 7.16 and others. ``pytest-runner`` and ``python-coveralls`` (unused) were removed.
-* ``tox`` was removed: ``make test-all`` runs the tests on Python 3.10 to 3.14 with ``uv run --isolated --python``,
+* ``tox`` was removed: ``make test-all`` runs the tests on Python 3.11 to 3.14 with ``uv run --isolated --python``,
   and the Makefile uses uv (``make lint``, ``make test``, ``make coverage``, ``make docs``, ``make xmpp-server``...).
 * Releases are built with ``uv build`` and uploaded with ``uv publish`` (``make release``, token in
   ``UV_PUBLISH_TOKEN``): ``twine``, ``build``, ``wheel`` and ``setuptools`` are no longer development dependencies.

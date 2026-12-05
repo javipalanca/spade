@@ -4,7 +4,6 @@ from unittest.mock import Mock
 import pytest
 import requests
 from aiohttp import web
-from aiohttp_jinja2 import get_env
 from jinja2 import ChoiceLoader, FileSystemLoader, PackageLoader
 from parsel import Selector
 from slixmpp import JID, Presence
@@ -35,10 +34,21 @@ async def test_web():
     await agent.stop()
 
 
+async def test_is_started():
+    agent = MockedAgentFactory()
+    await agent.start(auto_register=False)
+    assert not agent.web.is_started()
+
+    agent.web.start(port=10001)
+    assert agent.web.is_started()
+
+    await agent.stop()
+
+
 async def test_default_template_path():
     agent = Agent("jid@server", "password")
 
-    env = get_env(agent.web.app)
+    env = agent.web.env
     loader = env.loader
 
     package_loader = loader.loaders[0]
@@ -61,7 +71,7 @@ async def test_add_template_path_init():
 
     agent.web.start(templates_path="/tmp/spade")
 
-    env = get_env(agent.web.app)
+    env = agent.web.env
     loader = env.loader
 
     assert isinstance(loader, ChoiceLoader)
@@ -84,7 +94,7 @@ async def test_add_template_path():
     agent.web.start()
     agent.web.add_template_path(templates_path="/tmp/spade")
 
-    env = get_env(agent.web.app)
+    env = agent.web.env
     loader = env.loader
 
     assert isinstance(loader, ChoiceLoader)
@@ -334,12 +344,11 @@ async def test_add_get(aiohttp_client):
 
 async def test_add_get_raw(aiohttp_client):
     agent = Agent("jid@server", "password")
-    agent.web.add_get(
-        "/test",
-        lambda request: web.Response(text="Hello Raw Get"),
-        template=None,
-        raw=True,
-    )
+
+    async def raw_controller(request):  # a controller is a coroutine function
+        return web.Response(text="Hello Raw Get")
+
+    agent.web.add_get("/test", raw_controller, template=None, raw=True)
 
     agent.web.setup_routes()
     client = await aiohttp_client(agent.web.app)
@@ -675,4 +684,156 @@ async def test_unsubscribe_agent_error_is_logged(aiohttp_client, jid):
     log.check_present(("spade.Web", "ERROR", "boom"))
 
     agent.client.send_presence = Mock()
+    await agent.stop()
+
+
+async def _client_with_controller(aiohttp_client, controller, template, tmp_path):
+    agent = MockedAgentFactory()
+    agent.web.add_template_path(str(tmp_path))
+    agent.web.add_get("/test", controller, template)
+    await agent.start(auto_register=False)
+    agent.web.setup_routes()
+    return agent, await aiohttp_client(agent.web.app)
+
+
+async def test_a_template_gets_the_context_of_every_page(aiohttp_client, tmp_path):
+    (tmp_path / "page.html").write_text(
+        "{{ agent.jid }}|{{ active }}|{{ request.method }}|{{ menu|length }}|{{ value }}"
+    )
+
+    async def controller(request):
+        return {"value": "mine"}
+
+    agent, client = await _client_with_controller(
+        aiohttp_client, controller, "page.html", tmp_path
+    )
+    response = await client.get("/test")
+
+    assert response.status == 200
+    assert response.content_type == "text/html"
+    assert await response.text() == f"{agent.jid}|/test|GET|0|mine"
+    await agent.stop()
+
+
+async def test_the_values_are_escaped_in_the_templates(aiohttp_client, tmp_path):
+    (tmp_path / "page.html").write_text("<p>{{ body }}</p>")
+
+    async def controller(request):
+        return {"body": "<script>alert(1)</script>"}
+
+    agent, client = await _client_with_controller(
+        aiohttp_client, controller, "page.html", tmp_path
+    )
+    response = await client.get("/test")
+
+    assert await response.text() == "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>"
+    await agent.stop()
+
+
+async def test_a_controller_with_template_may_return_a_response(
+    aiohttp_client, tmp_path
+):
+    async def controller(request):
+        return web.Response(text="not rendered")
+
+    agent, client = await _client_with_controller(
+        aiohttp_client, controller, "missing.html", tmp_path
+    )
+    response = await client.get("/test")
+
+    assert await response.text() == "not rendered"
+    await agent.stop()
+
+
+@pytest.mark.parametrize(
+    "template, result, error",
+    [
+        ("missing.html", {}, "Template 'missing.html' not found"),
+        ("page.html", ["not", "a", "dict"], "must return a dict, not list"),
+    ],
+)
+async def test_template_errors(aiohttp_client, tmp_path, template, result, error):
+    (tmp_path / "page.html").write_text("page")
+
+    async def controller(request):
+        return result
+
+    agent, client = await _client_with_controller(
+        aiohttp_client, controller, template, tmp_path
+    )
+    response = await client.get("/test")
+
+    assert response.status == 500
+    assert error in await response.text()
+    await agent.stop()
+
+
+def test_template_renderer_on_its_own(tmp_path):
+    from jinja2 import TemplateNotFound
+
+    from spade.web import TemplateRenderer
+
+    renderer = TemplateRenderer(globals={"site": "SPADE"})
+    (tmp_path / "hello.html").write_text("{{ site }}: {{ name }}")
+    with pytest.raises(TemplateNotFound):
+        renderer.render("hello.html", {})
+
+    renderer.add_path(str(tmp_path))
+    # the values are escaped
+    assert renderer.render("hello.html", {"name": "<b>"}) == "SPADE: &lt;b&gt;"
+    # the templates of SPADE are still found
+    assert renderer.get_template("internal_tpl_index.html") is not None
+
+
+def test_template_renderer_paths_added_later_are_looked_up_first(tmp_path):
+    from spade.web import TemplateRenderer
+
+    first, second = tmp_path / "first", tmp_path / "second"
+    for directory in (first, second):
+        directory.mkdir()
+        (directory / "page.html").write_text(directory.name)
+
+    renderer = TemplateRenderer()
+    renderer.add_path(str(first))
+    renderer.add_path(str(second))
+
+    assert renderer.render("page.html", {}) == "second"
+
+
+async def test_the_web_server_can_be_stopped_on_its_own():
+    from spade.web import unused_port
+
+    agent = MockedAgentFactory()
+    await agent.start(auto_register=False)
+    await agent.web.stop()  # not started: nothing to do
+
+    port = unused_port("localhost")
+    await agent.web.start(port=port)
+    _, writer = await asyncio.open_connection("localhost", port)
+    writer.close()
+    await writer.wait_closed()
+
+    await agent.web.stop()
+
+    with pytest.raises(OSError):
+        _, writer = await asyncio.open_connection("localhost", port)
+        writer.close()
+    assert agent.is_alive()  # only the web server was stopped
+    await agent.stop()  # and stopping it again is harmless
+
+
+async def test_the_pages_of_the_agent_are_in_its_dashboard(aiohttp_client):
+    from spade.web import AgentDashboard
+
+    agent = MockedAgentFactory()
+    await agent.start(auto_register=False)
+    assert isinstance(agent.web.dashboard, AgentDashboard)
+    agent.web.add_menu_entry("Example", "/example", "fa fa-star")
+    assert agent.web.dashboard.menu_entries == {"Example": ("/example", "fa fa-star")}
+
+    app = web.Application()
+    agent.web.dashboard.register(app.router)
+    paths = {resource.canonical for resource in app.router.resources()}
+    assert "/spade/messages/" in paths
+    assert "/spade/behaviour/{behaviour_type}/{behaviour_class}/kill/" in paths
     await agent.stop()

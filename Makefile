@@ -1,7 +1,7 @@
 # Variables
 BUILD_DIR = dist
 # the Python versions of test-all
-PYTHON_VERSIONS = 3.10 3.11 3.12 3.13 3.14
+PYTHON_VERSIONS = 3.11 3.12 3.13 3.14
 
 .PHONY: clean clean-test clean-pyc clean-build docs help dist
 .DEFAULT_GOAL := help
@@ -59,6 +59,9 @@ xmpp-server: ## run the XMPP server that the tests need (in another terminal)
 lint: ## check style with ruff
 	uv run ruff check spade tests
 	uv run ruff format --check spade tests
+
+typecheck: ## check the type hints with mypy
+	uv run mypy
 
 format: ## format code with ruff
 	uv run ruff format spade tests

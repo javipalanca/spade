@@ -223,8 +223,9 @@ Example::
 
 
 As you can see, we have defined a custom behaviour called MyBehav that inherits from the spade.behaviour.CyclicBehaviour
-class, the default class for all behaviours. This class represents a cyclic behaviour with no specific period, that is,
-a loop-like behaviour.
+class. This class represents a cyclic behaviour with no specific period, that is, a loop-like behaviour. Every kind of
+behaviour (cyclic, one shot, periodic...) derives from ``spade.behaviour.Behaviour``, which is the type that
+``Agent.add_behaviour()`` takes (see :doc:`behaviours`).
 
 You can see that there is a coroutine called ``on_start()`` in the behaviour. This method is similar to the ``setup()``
 method of the agent class but it is run in the async loop. It is executed just before the main iteration of the
