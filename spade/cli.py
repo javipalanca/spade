@@ -12,7 +12,9 @@ from loguru import logger
 from spade.container import check_port_in_use
 
 
-def validate_bind(ctx, param, addresses):
+def validate_bind(
+    ctx: click.Context, param: click.Parameter, addresses: tuple[str, ...]
+) -> list[str]:
     """The listening addresses: IPv4 or host names (pyjabber listens on IPv4)."""
     for address in addresses:
         try:
@@ -26,11 +28,11 @@ def validate_bind(ctx, param, addresses):
     return list(addresses)
 
 
-def create_cli():
+def create_cli() -> click.Group:
     """Factory function to create the CLI"""
 
     @click.group()
-    def cli():
+    def cli() -> None:
         """SPADE command line tool"""
         pass
 
@@ -67,7 +69,17 @@ def create_cli():
     @click.option(
         "--memory", is_flag=True, default=False, help="Use an in-memory database"
     )
-    def run(host, bind, client_port, server_port, debug, timeout, db, purge, memory):
+    def run(
+        host: str,
+        bind: list[str],
+        client_port: int,
+        server_port: int,
+        debug: bool,
+        timeout: int,
+        db: str,
+        purge: bool,
+        memory: bool,
+    ) -> None:
         """Launch an XMPP server"""
         if host == "0.0.0.0":
             # Up to SPADE 4.1.4 the host was also the listening address. Now it is
@@ -116,7 +128,7 @@ def create_cli():
         loop = container.loop
         loop.run_until_complete(server.start())
 
-    def print_spade_info():
+    def print_spade_info() -> None:
         """Prints SPADE information"""
 
         console = Console()
@@ -145,7 +157,7 @@ def create_cli():
         )
 
     @cli.command()
-    def version():
+    def version() -> None:
         """Displays the SPADE version"""
         click.echo(spade.__version__)
 

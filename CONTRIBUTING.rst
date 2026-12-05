@@ -86,10 +86,11 @@ Ready to contribute? Here's how to set up `spade` for local development.
 
    Now you can make your changes locally.
 
-5. When you're done making changes, check that your changes pass the linter and the tests. The tests need an XMPP
-   server: run ``make xmpp-server`` (``uv run spade run --memory``) in another terminal. Then::
+5. When you're done making changes, check that your changes pass the linter, the type checker and the tests. The
+   tests need an XMPP server: run ``make xmpp-server`` (``uv run spade run --memory``) in another terminal. Then::
 
     $ make lint
+    $ make typecheck
     $ make test
     $ make test-all
 
@@ -98,6 +99,7 @@ Ready to contribute? Here's how to set up `spade` for local development.
 
     $ uv run ruff check spade tests
     $ uv run ruff format --check spade tests
+    $ uv run mypy
     $ uv run pytest
 
 6. Commit your changes and push your branch to GitHub::
@@ -117,7 +119,7 @@ Before you submit a pull request, check that it meets these guidelines:
 2. If the pull request adds functionality, the docs should be updated. Put
    your new functionality into a function with a docstring, and add the
    feature to the list in README.rst.
-3. The pull request should work for Python 3.10, 3.11, 3.12, 3.13 and 3.14. Check
+3. The pull request should work for Python 3.11, 3.12, 3.13 and 3.14. Check
    https://github.com/javipalanca/spade/actions
    and make sure that the tests pass for all supported Python versions.
 

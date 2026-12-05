@@ -5,14 +5,18 @@ import socket
 import sys
 import threading
 from contextlib import suppress
-from typing import Coroutine, Awaitable, Optional
+from collections.abc import Coroutine, Awaitable
+from typing import TYPE_CHECKING, Any, Protocol
 
 import loguru
 from pyjabber.server import Server
 from pyjabber.server_parameters import Parameters
+from slixmpp import JID
 
-from .behaviour import BehaviourType
 from .message import Message
+
+if TYPE_CHECKING:
+    from .agent import Agent
 
 logger = logging.getLogger("SPADE")
 
@@ -42,7 +46,7 @@ def new_event_loop() -> asyncio.AbstractEventLoop:
 
 
 def get_or_create_eventloop(
-    previous: Optional[asyncio.AbstractEventLoop] = None,
+    previous: asyncio.AbstractEventLoop | None = None,
 ) -> asyncio.AbstractEventLoop:
     """
     Returns the running event loop or, if there is none, ``previous`` (if it is
@@ -60,6 +64,12 @@ def get_or_create_eventloop(
     return loop
 
 
+class _XMPPSender(Protocol):
+    """Who sends a message through XMPP: an agent or a behaviour."""
+
+    async def _xmpp_send(self, msg: Message) -> None: ...
+
+
 class Container(object):
     """
     The container class allows agents to exchange messages
@@ -69,10 +79,10 @@ class Container(object):
     """
 
     __slots__ = ("__agents", "loop", "is_running")
-    _instance = None
+    _instance: "Container | None" = None
     _instance_lock = threading.Lock()
 
-    def __new__(cls):
+    def __new__(cls) -> "Container":
         if cls._instance is None:
             with cls._instance_lock:
                 if cls._instance is None:
@@ -81,8 +91,8 @@ class Container(object):
                     cls._instance = instance
         return cls._instance
 
-    def _setup(self, previous_loop: Optional[asyncio.AbstractEventLoop] = None):
-        self.__agents = {}
+    def _setup(self, previous_loop: asyncio.AbstractEventLoop | None = None) -> None:
+        self.__agents: dict[str, Agent] = {}
         self.loop = get_or_create_eventloop(previous_loop)
         self.is_running = True
 
@@ -90,7 +100,7 @@ class Container(object):
         """Empty the container by unregistering all the agents."""
         self._setup(previous_loop=self.loop)
 
-    def register(self, agent) -> None:
+    def register(self, agent: "Agent") -> None:
         """
         Register a new agent.
 
@@ -101,11 +111,11 @@ class Container(object):
         agent.set_container(self)
         agent.set_loop(self.loop)
 
-    def unregister(self, jid: str) -> None:
+    def unregister(self, jid: str | JID) -> None:
         if str(jid) in self.__agents:
             del self.__agents[str(jid)]
 
-    def has_agent(self, jid: str) -> bool:
+    def has_agent(self, jid: str | JID) -> bool:
         """
         Check if an agent is registered in the container.
         Args:
@@ -116,7 +126,7 @@ class Container(object):
         """
         return str(jid) in self.__agents
 
-    def get_agent(self, jid: str):
+    def get_agent(self, jid: str | JID) -> "Agent":
         """
         Returns a registered agent
         Args:
@@ -130,19 +140,19 @@ class Container(object):
         """
         return self.__agents[str(jid)]
 
-    def stop_agents(self):
+    def stop_agents(self) -> None:
         self.loop.run_until_complete(
             asyncio.gather(*[a.stop() for a in self.__agents.values()])
         )
 
-    async def send(self, msg: Message, behaviour: BehaviourType) -> None:
+    async def send(self, msg: Message, behaviour: _XMPPSender) -> None:
         """
         This method sends the message using the container mechanism
         when the receiver is also registered in the container. Otherwise,
         it uses the XMPP send method from the original behaviour.
         Args:
             msg (spade.message.Message): the message to be sent
-            behaviour: the behaviour that is sending the message
+            behaviour: the behaviour (or agent) that is sending the message
         """
         to = str(msg.to)
         if to in self.__agents:
@@ -151,7 +161,7 @@ class Container(object):
         else:
             await behaviour._xmpp_send(msg=msg)
 
-    def run(self, coro: Awaitable) -> None:
+    def run(self, coro: Awaitable[Any]) -> None:
         self.loop.run_until_complete(coro)
 
 
@@ -164,7 +174,7 @@ def check_port_in_use(port: int, host: str = "0.0.0.0") -> bool:
             return False
 
 
-def _embedded_server_parameters(options: Optional[dict]) -> Parameters:
+def _embedded_server_parameters(options: dict[str, Any] | None) -> Parameters:
     """The parameters of the embedded XMPP server, whose ports must be free."""
     parameters = Parameters(
         **{"host": "localhost", "database_in_memory": True, **(options or {})}
@@ -182,9 +192,9 @@ def _embedded_server_parameters(options: Optional[dict]) -> Parameters:
 
 
 def run_container(
-    main_func: Coroutine,
+    main_func: Coroutine[Any, Any, Any],
     embedded_xmpp_server: bool = False,
-    xmpp_server_options: Optional[dict] = None,
+    xmpp_server_options: dict[str, Any] | None = None,
 ) -> None:
     """
     Runs the main coroutine of a SPADE program, and then stops its agents.
@@ -212,8 +222,8 @@ def run_container(
             main_func.close()  # it is not run
             raise
     container = Container()
-    server = None
-    error = None
+    server: asyncio.Task[Any] | None = None
+    error: Exception | None = None
 
     try:
         if embedded_xmpp_server:

@@ -1,5 +1,5 @@
 import logging
-from typing import Optional, Dict, Union, Type
+from typing import Self
 
 from slixmpp import ClientXMPP
 from slixmpp.plugins.xep_0004.stanza.form import Form
@@ -18,22 +18,22 @@ class MessageBase(object):
 
     def __init__(
         self,
-        to: Union[str, JID, None] = None,
-        sender: Union[str, JID, None] = None,
-        body: Optional[str] = None,
-        thread: Optional[str] = None,
-        metadata: Optional[Dict[str, str]] = None,
-    ):
+        to: str | JID | None = None,
+        sender: str | JID | None = None,
+        body: str | None = None,
+        thread: str | None = None,
+        metadata: dict[str, str] | None = None,
+    ) -> None:
         self.sent = False
-        self.to = to  # type: ignore
-        self.sender = sender  # type: ignore
+        self.to = to
+        self.sender = sender
         self.body = body
         self.thread = thread
 
-        self.metadata = metadata  # type: ignore
+        self.metadata = metadata
 
     @property
-    def metadata(self) -> Dict[str, str]:
+    def metadata(self) -> dict[str, str]:
         """
         Gets the metadata of the message.
 
@@ -44,7 +44,7 @@ class MessageBase(object):
         return self._metadata
 
     @metadata.setter
-    def metadata(self, metadata: Optional[Dict[str, str]]) -> None:
+    def metadata(self, metadata: dict[str, str] | None) -> None:
         """
         Sets the metadata of the message (a copy of the given dict is stored).
 
@@ -72,7 +72,7 @@ class MessageBase(object):
         return self._to
 
     @to.setter
-    def to(self, jid: Union[str, JID, None]) -> None:
+    def to(self, jid: str | JID | None) -> None:
         """
         Set jid of the receiver.
 
@@ -101,7 +101,7 @@ class MessageBase(object):
         return self._sender
 
     @sender.setter
-    def sender(self, jid: Union[str, JID, None]) -> None:
+    def sender(self, jid: str | JID | None) -> None:
         """
         Set jid of the sender
 
@@ -128,7 +128,7 @@ class MessageBase(object):
         return self._body
 
     @body.setter
-    def body(self, body: Union[str, None]) -> None:
+    def body(self, body: str | None) -> None:
         """
         Set body of the message
         Args:
@@ -141,7 +141,7 @@ class MessageBase(object):
         self._body = body
 
     @property
-    def thread(self) -> Union[str, None]:
+    def thread(self) -> str | None:
         """
         Get Thread of the message
 
@@ -151,7 +151,7 @@ class MessageBase(object):
         return self._thread
 
     @thread.setter
-    def thread(self, value: Union[str, None]) -> None:
+    def thread(self, value: str | None) -> None:
         """
         Set thread id of the message
 
@@ -164,7 +164,7 @@ class MessageBase(object):
         self._thread = value
 
     @classmethod
-    def from_node(cls, node: SlixmppMessage) -> Type["MessageBase"]:
+    def from_node(cls, node: SlixmppMessage) -> Self:
         """
         Creates a new spade.message.Message from a slixmpp.stanza.Message
 
@@ -222,7 +222,7 @@ class MessageBase(object):
             raise TypeError("'key' and 'value' of metadata MUST be strings")
         self._metadata[key] = value
 
-    def get_metadata(self, key: str) -> Union[str, None]:
+    def get_metadata(self, key: str) -> str | None:
         """
         Get the value of a metadata. Returns None if metadata does not exist.
 
@@ -236,13 +236,13 @@ class MessageBase(object):
         return self._metadata[key] if key in self._metadata else None
 
     @staticmethod
-    def empty_jid(jid: JID):
+    def empty_jid(jid: JID) -> bool:
         return not jid.bare and not jid.domain and not jid.resource
 
-    def empty_to(self):
+    def empty_to(self) -> bool:
         return self.empty_jid(self.to)
 
-    def empty_sender(self):
+    def empty_sender(self) -> bool:
         return self.empty_jid(self.sender)
 
     def match(self, message: "MessageBase") -> bool:
@@ -281,7 +281,7 @@ class MessageBase(object):
         """ """
         return id(self)
 
-    def __eq__(self, other: object):
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, Message):
             return False
         return self.match(other) and other.match(self)
