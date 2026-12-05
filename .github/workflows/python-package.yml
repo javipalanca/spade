@@ -41,6 +41,8 @@ jobs:
         run: |
           uv run ruff check spade tests
           uv run ruff format --check spade tests
+      - name: Type check
+        run: uv run mypy
 
   windows-tests:
     name: test (Windows)

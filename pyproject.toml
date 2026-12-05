@@ -70,8 +70,10 @@ dependencies = {file = ["requirements.txt"]}
 spade = ["templates/*", "py.typed"]
 
 [tool.ruff]
-lint.select = ["E", "F"]
-lint.ignore = ["E501"]
+# ANN: every function of spade must have type hints (Any is allowed)
+lint.select = ["E", "F", "ANN"]
+lint.ignore = ["E501", "ANN401"]
+lint.per-file-ignores = { "!spade/**" = ["ANN"] }  # only the package
 line-length = 88
 target-version = "py311"
 

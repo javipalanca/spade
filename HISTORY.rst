@@ -76,7 +76,8 @@ History
 * Type hints: every function and method of SPADE is annotated, and the package has a ``py.typed`` marker, so type
   checkers (mypy, pyright) use them in the projects that use SPADE. Some wrong hints were fixed (e.g.
   ``Agent.remove_behaviour()`` takes a behaviour, not its class; ``Message.from_node()`` returns a message;
-  ``PresenceManager.get_presence()`` may return ``None``). ``make typecheck`` runs mypy.
+  ``PresenceManager.get_presence()`` may return ``None``). ``make typecheck`` runs mypy, which the CI runs too, and
+  ruff requires the type hints in the functions of ``spade`` (``ANN`` rules).
 * An ``FSMBehaviour`` without an initial state is killed with a ``NotValidState`` exit code ("The FSM has no initial
   state"): it failed with ``KeyError: None``.
 * The contacts read from the roster have a ``JID`` in ``Contact.jid`` (it was a ``str``), as the other contacts.
