@@ -1,6 +1,6 @@
 # History
 
-## 4.2.0 (unreleased)
+## 4.2.0 (2026-12-05)
 
 - Requires Python 3.11+, official slixmpp again (uninstall slixmpp-multiplatform first) and PyJabber 0.5.0.
 - New abstract base class `Behaviour` for every behaviour; type hints in the whole package (`py.typed`, mypy in CI).
@@ -12,6 +12,13 @@
 - `spade run`: `--host` is only the XMPP domain, new `--bind`; `xmpp_server_options` for the embedded server.
 - Many fixes (presence, FSM, file transfer, threads, local delivery) and tooling moved to uv (tox removed).
 - New documentation with MkDocs Material, with an upgrading guide (Read the Docs and Sphinx removed).
+
+## 4.1.4 (2026-05-26)
+
+- Hotfix in overridable methods for Agent and Behaviour classes.
+- Unify overridable methods approach for `__slots__` compatibility.
+- Fix Python compatibility range [3.10 - 3.14].
+- Added missing dependency (packaging).
 
 ## 4.1.3 (2026-04-28)
 
