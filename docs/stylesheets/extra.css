@@ -92,3 +92,14 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Code in tables: never split a name across lines (Material breaks words in narrow columns).
+   The first column (names of fields, options, methods...) is kept on one line. */
+.md-typeset table:not([class]) code {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.md-typeset table:not([class]) td:first-child code {
+  white-space: nowrap;
+}
