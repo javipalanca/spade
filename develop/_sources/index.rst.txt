@@ -12,6 +12,7 @@ Contents:
    installation
    usage
    agents
+   fipa
    behaviours
    presence
    web

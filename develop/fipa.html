@@ -1,0 +1,690 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FIPA-ACL messages &mdash; SPADE 4.1.4 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=bea0a91a"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Advanced Behaviours" href="behaviours.html" />
+    <link rel="prev" title="Agent communications" href="agents.html" />
+   
+  
+  <style>
+    .spade-dev-banner {
+      background: #f59e0b;
+      color: #111827;
+      text-align: center;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-bottom: 1px solid #d97706;
+      width: 100%;
+    }
+    .spade-dev-banner a {
+      color: #111827;
+      text-decoration: underline;
+    }
+  </style>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      var banner = document.createElement("div");
+      banner.className = "spade-dev-banner";
+      banner.innerHTML =
+        "You are viewing DEVELOPMENT docs. " +
+        "For stable docs, go to <a href=\"https://spadeagents.eu/docs/spade/\">latest stable</a>.";
+      
+      var page = document.querySelector(".wy-nav-content");
+      if (page) {
+        page.parentNode.insertBefore(banner, page);
+      } else {
+        document.body.prepend(banner);
+      }
+    });
+  </script>
+  
+
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            SPADE
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="readme.html">SPADE</a></li>
+<li class="toctree-l1"><a class="reference internal" href="foreword.html">Foreword</a></li>
+<li class="toctree-l1"><a class="reference internal" href="model.html">The SPADE Agent Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Quick Start</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agents.html">Agent communications</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">FIPA-ACL messages</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#fipa-acl-messages-in-spade">FIPA-ACL messages in SPADE</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#creating-messages">Creating messages</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#default-values">Default values</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#the-methods-of-the-builder">The methods of the builder</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#performatives">Performatives</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#reading-messages">Reading messages</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#conversations">Conversations</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#receiving-the-messages-of-a-conversation">Receiving the messages of a conversation</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#example-the-fipa-request-protocol">Example: the FIPA Request protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#shortcuts">Shortcuts</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="behaviours.html">Advanced Behaviours</a></li>
+<li class="toctree-l1"><a class="reference internal" href="presence.html">Presence Notification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="web.html">Web Graphical Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="extending.html">Extending SPADE with plugins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Documentation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="contributing.html">Contributing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="conduct.html">Code of Conduct</a></li>
+<li class="toctree-l1"><a class="reference internal" href="authors.html">Credits</a></li>
+<li class="toctree-l1"><a class="reference internal" href="history.html">History</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">SPADE</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">FIPA-ACL messages</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/fipa.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="fipa-acl-messages">
+<h1>FIPA-ACL messages<a class="headerlink" href="#fipa-acl-messages" title="Link to this heading"></a></h1>
+<p><a class="reference external" href="http://www.fipa.org/specs/fipa00061/SC00061G.html">FIPA-ACL</a> (Agent Communication Language) is the standard of the
+Foundation for Intelligent Physical Agents for the messages that agents exchange. Besides its content, a FIPA-ACL
+message says what the sender intends with it (its <em>performative</em>: inform, request, agree, refuse…) and how to
+interpret the content (its <em>language</em> and <em>ontology</em>), and it identifies the conversation it belongs to.</p>
+<p>SPADE messages can carry all this information in their metadata, and the module <code class="docutils literal notranslate"><span class="pre">spade.fipa_message</span></code> helps to
+build and read them:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">FIPAMessageBuilder</span></code> creates FIPA-ACL messages, with a fluent interface and some default values.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">FIPAMessageParser</span></code> reads the FIPA-ACL fields of a received message, decodes its content and validates it.</p></li>
+</ul>
+<p>The messages they create and read are ordinary <code class="docutils literal notranslate"><span class="pre">spade.message.Message</span></code> objects: they are sent with
+<code class="docutils literal notranslate"><span class="pre">behaviour.send()</span></code> (or <code class="docutils literal notranslate"><span class="pre">agent.send()</span></code>), received with <code class="docutils literal notranslate"><span class="pre">behaviour.receive()</span></code>, and they can be matched with
+templates like any other message.</p>
+<section id="fipa-acl-messages-in-spade">
+<h2>FIPA-ACL messages in SPADE<a class="headerlink" href="#fipa-acl-messages-in-spade" title="Link to this heading"></a></h2>
+<p>Each parameter of a FIPA-ACL message is stored in a field of the <code class="docutils literal notranslate"><span class="pre">Message</span></code> or in one of its metadata, whose names
+and values are strings (they travel through XMPP in a XEP-0004 data form):</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 20.0%" />
+<col style="width: 25.0%" />
+<col style="width: 55.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>FIPA-ACL parameter</p></th>
+<th class="head"><p>In the <code class="docutils literal notranslate"><span class="pre">Message</span></code></p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>sender</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">msg.sender</span></code></p></td>
+<td><p>The JID of the sender.</p></td>
+</tr>
+<tr class="row-odd"><td><p>receiver</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">msg.to</span></code></p></td>
+<td><p>The JID of the receiver (a SPADE message has one receiver).</p></td>
+</tr>
+<tr class="row-even"><td><p>content</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">msg.body</span></code></p></td>
+<td><p>The content of the message (a JSON document, by default).</p></td>
+</tr>
+<tr class="row-odd"><td><p>performative</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">performative</span></code> metadata</p></td>
+<td><p>The type of communicative act (see <a class="reference internal" href="#performatives">Performatives</a>).</p></td>
+</tr>
+<tr class="row-even"><td><p>language</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">language</span></code> metadata</p></td>
+<td><p>The language of the content (<code class="docutils literal notranslate"><span class="pre">json</span></code>, <code class="docutils literal notranslate"><span class="pre">string</span></code>, <code class="docutils literal notranslate"><span class="pre">fipa-sl</span></code>, <code class="docutils literal notranslate"><span class="pre">xml</span></code>…).</p></td>
+</tr>
+<tr class="row-odd"><td><p>encoding</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">encoding</span></code> metadata</p></td>
+<td><p>The encoding of the content (<code class="docutils literal notranslate"><span class="pre">utf-8</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p>ontology</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ontology</span></code> metadata</p></td>
+<td><p>The vocabulary of the content: the meaning of its terms.</p></td>
+</tr>
+<tr class="row-odd"><td><p>protocol</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">protocol</span></code> metadata</p></td>
+<td><p>The interaction protocol of the conversation (<code class="docutils literal notranslate"><span class="pre">fipa-request</span></code>, <code class="docutils literal notranslate"><span class="pre">fipa-contract-net</span></code>…).</p></td>
+</tr>
+<tr class="row-even"><td><p>conversation-id</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">conversation-id</span></code> metadata</p></td>
+<td><p>The identifier of the conversation the message belongs to.</p></td>
+</tr>
+<tr class="row-odd"><td><p>reply-with</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">reply-with</span></code> metadata</p></td>
+<td><p>The identifier of this message, which the replies to it carry in their <code class="docutils literal notranslate"><span class="pre">in-reply-to</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>in-reply-to</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">in-reply-to</span></code> metadata</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">reply-with</span></code> of the message this one answers.</p></td>
+</tr>
+<tr class="row-odd"><td><p>reply-by</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">reply-by</span></code> metadata</p></td>
+<td><p>The deadline to answer the message (a date and time in ISO 8601 format).</p></td>
+</tr>
+</tbody>
+</table>
+<p>The builder also adds two metadata that are not part of FIPA-ACL: <code class="docutils literal notranslate"><span class="pre">content-type</span></code> (<code class="docutils literal notranslate"><span class="pre">application/json</span></code> or
+<code class="docutils literal notranslate"><span class="pre">text/plain</span></code>) and <code class="docutils literal notranslate"><span class="pre">creation-timestamp</span></code> (when the message was built, in ISO 8601 format).</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>As every metadata is a string, a message with FIPA-ACL metadata can also be created without the builder
+(<code class="docutils literal notranslate"><span class="pre">msg.set_metadata(&quot;performative&quot;,</span> <span class="pre">&quot;inform&quot;)</span></code>), and read without the parser
+(<code class="docutils literal notranslate"><span class="pre">msg.get_metadata(&quot;performative&quot;)</span></code>). The builder and the parser just make it easier and less error prone.</p>
+</div>
+</section>
+<section id="creating-messages">
+<h2>Creating messages<a class="headerlink" href="#creating-messages" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">FIPAMessageBuilder(sender,</span> <span class="pre">receiver)</span></code> starts a message, its <code class="docutils literal notranslate"><span class="pre">set_*</span></code> methods set its fields (each one returns the
+builder, so they can be chained) and <code class="docutils literal notranslate"><span class="pre">build()</span></code> returns the <code class="docutils literal notranslate"><span class="pre">Message</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">spade.fipa_message</span><span class="w"> </span><span class="kn">import</span> <span class="n">FIPAMessageBuilder</span>
+
+<span class="n">msg</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">FIPAMessageBuilder</span><span class="p">(</span><span class="n">sender</span><span class="o">=</span><span class="s2">"agent1@localhost"</span><span class="p">,</span> <span class="n">receiver</span><span class="o">=</span><span class="s2">"agent2@localhost"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">set_performative</span><span class="p">(</span><span class="s2">"inform"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">set_body</span><span class="p">({</span><span class="s2">"temperature"</span><span class="p">:</span> <span class="mi">24</span><span class="p">,</span> <span class="s2">"city"</span><span class="p">:</span> <span class="s2">"Valencia"</span><span class="p">})</span>
+    <span class="o">.</span><span class="n">set_ontology</span><span class="p">(</span><span class="s2">"weather"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">set_protocol</span><span class="p">(</span><span class="s2">"fipa-request"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">build</span><span class="p">()</span>
+<span class="p">)</span>
+
+<span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The performative is required: <code class="docutils literal notranslate"><span class="pre">build()</span></code> raises <code class="docutils literal notranslate"><span class="pre">PerformativeNotSetError</span></code> if it was not set.</p>
+<section id="default-values">
+<h3>Default values<a class="headerlink" href="#default-values" title="Link to this heading"></a></h3>
+<p>A new builder already has these metadata, which the <code class="docutils literal notranslate"><span class="pre">set_*</span></code> methods can change:</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 70.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Metadata</p></th>
+<th class="head"><p>Default value</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">conversation-id</span></code></p></td>
+<td><p>A new identifier, e.g. <code class="docutils literal notranslate"><span class="pre">conv-1a2b3c4d</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reply-with</span></code></p></td>
+<td><p>A new identifier of the message, e.g. <code class="docutils literal notranslate"><span class="pre">msg-5e6f7a8b</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">language</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">json</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">encoding</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">utf-8</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ontology</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fipa-agent-communication</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">creation-timestamp</span></code></p></td>
+<td><p>The date and time when the builder was created.</p></td>
+</tr>
+</tbody>
+</table>
+<p>The protocol, <code class="docutils literal notranslate"><span class="pre">in-reply-to</span></code> and <code class="docutils literal notranslate"><span class="pre">reply-by</span></code> are not set unless their methods are called.</p>
+</section>
+<section id="the-methods-of-the-builder">
+<h3>The methods of the builder<a class="headerlink" href="#the-methods-of-the-builder" title="Link to this heading"></a></h3>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 60.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Method</p></th>
+<th class="head"><p>What it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_performative(performative)</span></code></p></td>
+<td><p>Sets the performative. It raises <code class="docutils literal notranslate"><span class="pre">InvalidPerformativeError</span></code> (a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>) if it is not one of the
+<a class="reference internal" href="#performatives">Performatives</a> of FIPA-ACL.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">set_body(content,</span> <span class="pre">as_json=True)</span></code></p></td>
+<td><p>Sets the content. With <code class="docutils literal notranslate"><span class="pre">as_json=True</span></code> a dict, list, number… is encoded as JSON (a string is taken as
+JSON already encoded), and the language is <code class="docutils literal notranslate"><span class="pre">json</span></code>. With <code class="docutils literal notranslate"><span class="pre">as_json=False</span></code> the content is converted to a
+string, and the language is <code class="docutils literal notranslate"><span class="pre">string</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_language(language)</span></code></p></td>
+<td><p>Sets the language of the content. A warning is logged if it is not one of <code class="docutils literal notranslate"><span class="pre">fipa-sl</span></code>, <code class="docutils literal notranslate"><span class="pre">fipa-sl0</span></code>,
+<code class="docutils literal notranslate"><span class="pre">fipa-sl1</span></code>, <code class="docutils literal notranslate"><span class="pre">fipa-sl2</span></code>, <code class="docutils literal notranslate"><span class="pre">json</span></code>, <code class="docutils literal notranslate"><span class="pre">xml</span></code> or <code class="docutils literal notranslate"><span class="pre">string</span></code> (it is set anyway).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">set_ontology(ontology)</span></code></p></td>
+<td><p>Sets the ontology.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_protocol(protocol)</span></code></p></td>
+<td><p>Sets the interaction protocol. A warning is logged if it is not one of <code class="docutils literal notranslate"><span class="pre">fipa-request</span></code>, <code class="docutils literal notranslate"><span class="pre">fipa-query</span></code>,
+<code class="docutils literal notranslate"><span class="pre">fipa-subscribe</span></code>, <code class="docutils literal notranslate"><span class="pre">fipa-propose</span></code>, <code class="docutils literal notranslate"><span class="pre">fipa-contract-net</span></code>, <code class="docutils literal notranslate"><span class="pre">fipa-brokering</span></code> or <code class="docutils literal notranslate"><span class="pre">fipa-recruiting</span></code> (it is
+set anyway).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">set_conversation_id(conversation_id)</span></code></p></td>
+<td><p>Sets the identifier of the conversation, instead of the generated one.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_in_reply_to(reply_with)</span></code></p></td>
+<td><p>Sets the <code class="docutils literal notranslate"><span class="pre">in-reply-to</span></code>: the <code class="docutils literal notranslate"><span class="pre">reply-with</span></code> of the message that this one answers.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">set_reply_by(minutes=5)</span></code></p></td>
+<td><p>Sets the deadline to answer: <code class="docutils literal notranslate"><span class="pre">minutes</span></code> from now (in the local time of the sender).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_custom_metadata(key,</span> <span class="pre">value)</span></code></p></td>
+<td><p>Adds any other metadata (the value is converted to a string).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">build()</span></code></p></td>
+<td><p>Returns the <code class="docutils literal notranslate"><span class="pre">Message</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="performatives">
+<h3>Performatives<a class="headerlink" href="#performatives" title="Link to this heading"></a></h3>
+<p>The performative is the intention of the sender: what the receiver is expected to understand (and maybe do) with the
+message. These are the performatives of FIPA-ACL (<a class="reference external" href="http://www.fipa.org/specs/fipa00037/">FIPA SC00037J</a>), the
+valid values of <code class="docutils literal notranslate"><span class="pre">set_performative()</span></code> (<code class="docutils literal notranslate"><span class="pre">FIPAMessageBuilder.PERFORMATIVES</span></code> has them with their descriptions):</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 25.0%" />
+<col style="width: 75.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Performative</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">inform</span></code></p></td>
+<td><p>The sender informs that something is true.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">inform-if</span></code></p></td>
+<td><p>The sender informs whether a proposition is true.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">inform-ref</span></code></p></td>
+<td><p>The sender informs the value of a reference (e.g. of a query).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">confirm</span></code></p></td>
+<td><p>The sender confirms that something is true (the receiver was not sure of it).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">disconfirm</span></code></p></td>
+<td><p>The sender informs that something is false (the receiver believed it was true).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">query-if</span></code></p></td>
+<td><p>The sender asks whether a proposition is true.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">query-ref</span></code></p></td>
+<td><p>The sender asks for the value of a reference.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">subscribe</span></code></p></td>
+<td><p>The sender asks to be informed of the changes of a reference.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">request</span></code></p></td>
+<td><p>The sender asks the receiver to perform an action.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">request-when</span></code></p></td>
+<td><p>The sender asks the receiver to perform an action when a condition holds.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">request-whenever</span></code></p></td>
+<td><p>The sender asks the receiver to perform an action whenever a condition holds.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">agree</span></code></p></td>
+<td><p>The sender agrees to perform the requested action.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">refuse</span></code></p></td>
+<td><p>The sender refuses to perform the requested action (and maybe says why).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">failure</span></code></p></td>
+<td><p>The sender tried to perform the action, but it failed.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">not-understood</span></code></p></td>
+<td><p>The sender did not understand the message it received.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cancel</span></code></p></td>
+<td><p>The sender cancels a request it made before.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cfp</span></code></p></td>
+<td><p>Call for proposals: the sender asks for proposals to perform an action.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">propose</span></code></p></td>
+<td><p>The sender makes a proposal (e.g. as an answer to a <code class="docutils literal notranslate"><span class="pre">cfp</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">accept-proposal</span></code></p></td>
+<td><p>The sender accepts a proposal.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reject-proposal</span></code></p></td>
+<td><p>The sender rejects a proposal.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">propagate</span></code></p></td>
+<td><p>The sender asks the receiver to send the message to other agents.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">proxy</span></code></p></td>
+<td><p>The sender asks the receiver to act as a proxy: to send the message to the agents that match a description.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="reading-messages">
+<h2>Reading messages<a class="headerlink" href="#reading-messages" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">FIPAMessageParser(msg)</span></code> reads the FIPA-ACL fields of a received message:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">spade.fipa_message</span><span class="w"> </span><span class="kn">import</span> <span class="n">FIPAMessageParser</span>
+
+<span class="n">msg</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">msg</span><span class="p">:</span>
+    <span class="n">parser</span> <span class="o">=</span> <span class="n">FIPAMessageParser</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">parser</span><span class="o">.</span><span class="n">get_performative</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"inform"</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_body</span><span class="p">()</span>  <span class="c1"># {"temperature": 24, "city": "Valencia"}</span>
+</pre></div>
+</div>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 60.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Method</p></th>
+<th class="head"><p>What it returns</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_performative()</span></code></p></td>
+<td><p>The performative (<code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code> if the message has none).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_conversation_id()</span></code></p></td>
+<td><p>The identifier of the conversation (<code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code> if it has none).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_ontology()</span></code>, <code class="docutils literal notranslate"><span class="pre">get_language()</span></code>, <code class="docutils literal notranslate"><span class="pre">get_protocol()</span></code></p></td>
+<td><p>The ontology, language and protocol (<code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code> if not set).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_reply_with()</span></code></p></td>
+<td><p>The identifier of the message (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> if it has none).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_custom_metadata(key,</span> <span class="pre">default=None)</span></code></p></td>
+<td><p>Any other metadata (<code class="docutils literal notranslate"><span class="pre">default</span></code> if it is not set).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">parse_body()</span></code></p></td>
+<td><p>The content: decoded from JSON if the language is <code class="docutils literal notranslate"><span class="pre">json</span></code> (or, with another language, if the body starts
+with <code class="docutils literal notranslate"><span class="pre">{</span></code> or <code class="docutils literal notranslate"><span class="pre">[</span></code> and it is valid JSON). Otherwise, or if the JSON is not valid, the body as it is (a string).
+It never raises an exception.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validate_fipa_message()</span></code></p></td>
+<td><p>A tuple <code class="docutils literal notranslate"><span class="pre">(is_valid,</span> <span class="pre">error)</span></code>: the message is valid if it has a valid performative and a conversation-id, and
+a body that is valid JSON if its language is <code class="docutils literal notranslate"><span class="pre">json</span></code>. <code class="docutils literal notranslate"><span class="pre">error</span></code> explains why it is not valid (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> if it is).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">is_valid_fipa_message()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> if <code class="docutils literal notranslate"><span class="pre">validate_fipa_message()</span></code> finds no error.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">print_debug_info()</span></code></p></td>
+<td><p>A text with the fields and the content of the message (if it is shorter than 500 characters), which is also
+logged (<code class="docutils literal notranslate"><span class="pre">INFO</span></code> level). Useful while developing.</p></td>
+</tr>
+</tbody>
+</table>
+<p>A message that is not valid can be answered with the <code class="docutils literal notranslate"><span class="pre">not-understood</span></code> performative:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">parser</span> <span class="o">=</span> <span class="n">FIPAMessageParser</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+<span class="n">valid</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">validate_fipa_message</span><span class="p">()</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="n">valid</span><span class="p">:</span>
+    <span class="n">reply</span> <span class="o">=</span> <span class="n">FIPAMessageBuilder</span><span class="o">.</span><span class="n">create_response_message</span><span class="p">(</span>
+        <span class="n">original_msg</span><span class="o">=</span><span class="n">msg</span><span class="p">,</span> <span class="n">content</span><span class="o">=</span><span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="n">error</span><span class="p">},</span> <span class="n">performative</span><span class="o">=</span><span class="s2">"not-understood"</span>
+    <span class="p">)</span>
+    <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">reply</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="conversations">
+<h2>Conversations<a class="headerlink" href="#conversations" title="Link to this heading"></a></h2>
+<p>The messages of a conversation share the same <code class="docutils literal notranslate"><span class="pre">conversation-id</span></code>, and each answer refers to the message it answers:
+its <code class="docutils literal notranslate"><span class="pre">in-reply-to</span></code> is the <code class="docutils literal notranslate"><span class="pre">reply-with</span></code> of that message. <code class="docutils literal notranslate"><span class="pre">create_response_message()</span></code> creates an answer that keeps
+all of this:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">reply</span> <span class="o">=</span> <span class="n">FIPAMessageBuilder</span><span class="o">.</span><span class="n">create_response_message</span><span class="p">(</span>
+    <span class="n">original_msg</span><span class="o">=</span><span class="n">msg</span><span class="p">,</span>  <span class="c1"># the received message</span>
+    <span class="n">content</span><span class="o">=</span><span class="p">{</span><span class="s2">"temperature"</span><span class="p">:</span> <span class="mi">24</span><span class="p">},</span>
+    <span class="n">performative</span><span class="o">=</span><span class="s2">"inform"</span><span class="p">,</span>  <span class="c1"># "confirm" by default</span>
+<span class="p">)</span>
+<span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">reply</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The answer goes from the receiver of <code class="docutils literal notranslate"><span class="pre">msg</span></code> to its sender, with the same <code class="docutils literal notranslate"><span class="pre">conversation-id</span></code>, ontology and protocol
+(<code class="docutils literal notranslate"><span class="pre">fipa-request</span></code> if <code class="docutils literal notranslate"><span class="pre">msg</span></code> has no protocol), and with the <code class="docutils literal notranslate"><span class="pre">reply-with</span></code> of <code class="docutils literal notranslate"><span class="pre">msg</span></code> as its <code class="docutils literal notranslate"><span class="pre">in-reply-to</span></code>. Its
+content is encoded as JSON.</p>
+<section id="receiving-the-messages-of-a-conversation">
+<h3>Receiving the messages of a conversation<a class="headerlink" href="#receiving-the-messages-of-a-conversation" title="Link to this heading"></a></h3>
+<p>Templates match the metadata of the messages, so a behaviour can receive only some performatives, only the messages
+of a protocol, or only the messages of one conversation:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">spade.template</span><span class="w"> </span><span class="kn">import</span> <span class="n">Template</span>
+
+<span class="c1"># the requests of the fipa-request protocol</span>
+<span class="n">template</span> <span class="o">=</span> <span class="n">Template</span><span class="p">(</span><span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">"performative"</span><span class="p">:</span> <span class="s2">"request"</span><span class="p">,</span> <span class="s2">"protocol"</span><span class="p">:</span> <span class="s2">"fipa-request"</span><span class="p">})</span>
+<span class="bp">self</span><span class="o">.</span><span class="n">add_behaviour</span><span class="p">(</span><span class="n">AnswerRequests</span><span class="p">(),</span> <span class="n">template</span><span class="p">)</span>
+
+<span class="c1"># the answers to a request (any performative)</span>
+<span class="n">conversation</span> <span class="o">=</span> <span class="n">Template</span><span class="p">(</span><span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">"conversation-id"</span><span class="p">:</span> <span class="n">request</span><span class="o">.</span><span class="n">get_metadata</span><span class="p">(</span><span class="s2">"conversation-id"</span><span class="p">)})</span>
+<span class="bp">self</span><span class="o">.</span><span class="n">add_behaviour</span><span class="p">(</span><span class="n">WaitForTheAnswer</span><span class="p">(),</span> <span class="n">conversation</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Templates can also be combined with <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">|</span></code> and <code class="docutils literal notranslate"><span class="pre">~</span></code> (see <a class="reference internal" href="agents.html#using-templates"><span class="std std-ref">Using templates</span></a>): e.g. the
+answers that are not <code class="docutils literal notranslate"><span class="pre">agree</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">template</span> <span class="o">=</span> <span class="n">conversation</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">Template</span><span class="p">(</span><span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">"performative"</span><span class="p">:</span> <span class="s2">"agree"</span><span class="p">})</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="example-the-fipa-request-protocol">
+<h2>Example: the FIPA Request protocol<a class="headerlink" href="#example-the-fipa-request-protocol" title="Link to this heading"></a></h2>
+<p>In the <a class="reference external" href="http://www.fipa.org/specs/fipa00026/SC00026H.html">FIPA Request Interaction Protocol</a> an initiator asks a
+participant to perform an action. The participant answers with <code class="docutils literal notranslate"><span class="pre">refuse</span></code> (it will not do it) or <code class="docutils literal notranslate"><span class="pre">agree</span></code> (it will),
+and then, after performing the action, with <code class="docutils literal notranslate"><span class="pre">inform</span></code> (the result) or <code class="docutils literal notranslate"><span class="pre">failure</span></code>.</p>
+<p>In this example the <code class="docutils literal notranslate"><span class="pre">ClientAgent</span></code> (the initiator) asks the <code class="docutils literal notranslate"><span class="pre">WeatherAgent</span></code> (the participant) for the temperature of
+two cities. Each request is a conversation, waited for by its own behaviour, whose template matches the
+<code class="docutils literal notranslate"><span class="pre">conversation-id</span></code> of the request. The example runs the SPADE XMPP server itself (<code class="docutils literal notranslate"><span class="pre">embedded_xmpp_server=True</span></code>), so
+it needs no other server. It is in the <code class="docutils literal notranslate"><span class="pre">examples/fipa_request.py</span></code> file of the SPADE repository
+(<code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">examples/fipa_request.py</span></code>):</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">spade</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">spade.agent</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">spade.behaviour</span><span class="w"> </span><span class="kn">import</span> <span class="n">CyclicBehaviour</span><span class="p">,</span> <span class="n">OneShotBehaviour</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">spade.fipa_message</span><span class="w"> </span><span class="kn">import</span> <span class="n">FIPAMessageBuilder</span><span class="p">,</span> <span class="n">FIPAMessageParser</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">spade.template</span><span class="w"> </span><span class="kn">import</span> <span class="n">Template</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">WeatherAgent</span><span class="p">(</span><span class="n">Agent</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Participant: it answers the requests for the temperature of a city."""</span>
+
+    <span class="n">TEMPERATURES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"valencia"</span><span class="p">:</span> <span class="mi">24</span><span class="p">,</span> <span class="s2">"madrid"</span><span class="p">:</span> <span class="mi">18</span><span class="p">}</span>
+
+    <span class="k">class</span><span class="w"> </span><span class="nc">AnswerRequests</span><span class="p">(</span><span class="n">CyclicBehaviour</span><span class="p">):</span>
+        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">reply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">performative</span><span class="p">,</span> <span class="n">content</span><span class="p">):</span>
+            <span class="n">reply</span> <span class="o">=</span> <span class="n">FIPAMessageBuilder</span><span class="o">.</span><span class="n">create_response_message</span><span class="p">(</span>
+                <span class="n">original_msg</span><span class="o">=</span><span class="n">request</span><span class="p">,</span> <span class="n">content</span><span class="o">=</span><span class="n">content</span><span class="p">,</span> <span class="n">performative</span><span class="o">=</span><span class="n">performative</span>
+            <span class="p">)</span>
+            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">reply</span><span class="p">)</span>
+
+        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+            <span class="n">request</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">math</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+            <span class="n">content</span> <span class="o">=</span> <span class="n">FIPAMessageParser</span><span class="p">(</span><span class="n">request</span><span class="p">)</span><span class="o">.</span><span class="n">parse_body</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">content</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"get-temperature"</span><span class="p">:</span>
+                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">reply</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="s2">"refuse"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"unknown action"</span><span class="p">})</span>
+                <span class="k">return</span>
+
+            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">reply</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="s2">"agree"</span><span class="p">,</span> <span class="p">{})</span>  <span class="c1"># the request is accepted</span>
+            <span class="n">city</span> <span class="o">=</span> <span class="n">content</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">][</span><span class="s2">"city"</span><span class="p">]</span>
+            <span class="n">temperature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">TEMPERATURES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">city</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+            <span class="k">if</span> <span class="n">temperature</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">reply</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="s2">"failure"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"no data of </span><span class="si">{</span><span class="n">city</span><span class="si">}</span><span class="s2">"</span><span class="p">})</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">reply</span><span class="p">(</span>
+                    <span class="n">request</span><span class="p">,</span> <span class="s2">"inform"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"city"</span><span class="p">:</span> <span class="n">city</span><span class="p">,</span> <span class="s2">"temperature"</span><span class="p">:</span> <span class="n">temperature</span><span class="p">}</span>
+                <span class="p">)</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">setup</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="c1"># only the requests of the fipa-request protocol</span>
+        <span class="n">template</span> <span class="o">=</span> <span class="n">Template</span><span class="p">(</span>
+            <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">"performative"</span><span class="p">:</span> <span class="s2">"request"</span><span class="p">,</span> <span class="s2">"protocol"</span><span class="p">:</span> <span class="s2">"fipa-request"</span><span class="p">}</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">AnswerRequests</span><span class="p">(),</span> <span class="n">template</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ClientAgent</span><span class="p">(</span><span class="n">Agent</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Initiator: it asks for the temperature of some cities."""</span>
+
+    <span class="k">class</span><span class="w"> </span><span class="nc">AskTemperature</span><span class="p">(</span><span class="n">OneShotBehaviour</span><span class="p">):</span>
+        <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">request</span> <span class="o">=</span> <span class="n">request</span>
+
+        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">request</span><span class="p">)</span>
+            <span class="n">city</span> <span class="o">=</span> <span class="n">FIPAMessageParser</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">request</span><span class="p">)</span><span class="o">.</span><span class="n">parse_body</span><span class="p">()[</span><span class="s2">"parameters"</span><span class="p">][</span><span class="s2">"city"</span><span class="p">]</span>
+
+            <span class="n">reply</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">reply</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">reply</span><span class="o">.</span><span class="n">get_metadata</span><span class="p">(</span><span class="s2">"performative"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"agree"</span><span class="p">:</span>
+                <span class="n">reply</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>  <span class="c1"># the result comes next</span>
+            <span class="k">if</span> <span class="n">reply</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">city</span><span class="si">}</span><span class="s2">: no answer"</span><span class="p">)</span>
+                <span class="k">return</span>
+
+            <span class="n">parser</span> <span class="o">=</span> <span class="n">FIPAMessageParser</span><span class="p">(</span><span class="n">reply</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">city</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">parser</span><span class="o">.</span><span class="n">get_performative</span><span class="p">()</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">parser</span><span class="o">.</span><span class="n">parse_body</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">setup</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">city</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Valencia"</span><span class="p">,</span> <span class="s2">"Paris"</span><span class="p">):</span>
+            <span class="n">request</span> <span class="o">=</span> <span class="n">FIPAMessageBuilder</span><span class="o">.</span><span class="n">create_request_message</span><span class="p">(</span>
+                <span class="n">sender</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">jid</span><span class="p">),</span>
+                <span class="n">receiver</span><span class="o">=</span><span class="s2">"weather@localhost"</span><span class="p">,</span>
+                <span class="n">action</span><span class="o">=</span><span class="s2">"get-temperature"</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">{</span><span class="s2">"city"</span><span class="p">:</span> <span class="n">city</span><span class="p">},</span>
+            <span class="p">)</span>
+            <span class="c1"># the behaviour receives the replies of its conversation only</span>
+            <span class="n">conversation</span> <span class="o">=</span> <span class="n">Template</span><span class="p">(</span>
+                <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">"conversation-id"</span><span class="p">:</span> <span class="n">request</span><span class="o">.</span><span class="n">get_metadata</span><span class="p">(</span><span class="s2">"conversation-id"</span><span class="p">)}</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">add_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">AskTemperature</span><span class="p">(</span><span class="n">request</span><span class="p">),</span> <span class="n">conversation</span><span class="p">)</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+    <span class="n">weather</span> <span class="o">=</span> <span class="n">WeatherAgent</span><span class="p">(</span><span class="s2">"weather@localhost"</span><span class="p">,</span> <span class="s2">"secret"</span><span class="p">)</span>
+    <span class="k">await</span> <span class="n">weather</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+    <span class="n">client</span> <span class="o">=</span> <span class="n">ClientAgent</span><span class="p">(</span><span class="s2">"client@localhost"</span><span class="p">,</span> <span class="s2">"secret"</span><span class="p">)</span>
+    <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+
+    <span class="k">for</span> <span class="n">behaviour</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">client</span><span class="o">.</span><span class="n">behaviours</span><span class="p">):</span>
+        <span class="k">await</span> <span class="n">behaviour</span><span class="o">.</span><span class="n">join</span><span class="p">()</span>
+    <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+    <span class="k">await</span> <span class="n">weather</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">spade</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">(),</span> <span class="n">embedded_xmpp_server</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Its output:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Valencia</span><span class="p">:</span> <span class="n">inform</span> <span class="p">{</span><span class="s1">'city'</span><span class="p">:</span> <span class="s1">'Valencia'</span><span class="p">,</span> <span class="s1">'temperature'</span><span class="p">:</span> <span class="mi">24</span><span class="p">}</span>
+<span class="n">Paris</span><span class="p">:</span> <span class="n">failure</span> <span class="p">{</span><span class="s1">'reason'</span><span class="p">:</span> <span class="s1">'no data of Paris'</span><span class="p">}</span>
+</pre></div>
+</div>
+</section>
+<section id="shortcuts">
+<h2>Shortcuts<a class="headerlink" href="#shortcuts" title="Link to this heading"></a></h2>
+<p>The builder has two methods that create common messages in one call:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">FIPAMessageBuilder.create_request_message(sender,</span> <span class="pre">receiver,</span> <span class="pre">action,</span> <span class="pre">parameters=None)</span></code></dt><dd><p>A <code class="docutils literal notranslate"><span class="pre">request</span></code> to perform <code class="docutils literal notranslate"><span class="pre">action</span></code>. Its content is <code class="docutils literal notranslate"><span class="pre">{&quot;action&quot;:</span> <span class="pre">action,</span> <span class="pre">&quot;parameters&quot;:</span> <span class="pre">parameters,</span>
+<span class="pre">&quot;timestamp&quot;:</span> <span class="pre">...}</span></code>, its protocol <code class="docutils literal notranslate"><span class="pre">fipa-request</span></code>, its ontology <code class="docutils literal notranslate"><span class="pre">action-request</span></code>, and it must be answered in
+10 minutes (<code class="docutils literal notranslate"><span class="pre">reply-by</span></code>).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">FIPAMessageBuilder.create_inform_message(sender,</span> <span class="pre">receiver,</span> <span class="pre">content,</span> <span class="pre">ontology=&quot;general&quot;)</span></code></dt><dd><p>An <code class="docutils literal notranslate"><span class="pre">inform</span></code> with <code class="docutils literal notranslate"><span class="pre">content</span></code> (encoded as JSON), with the given ontology and the protocol <code class="docutils literal notranslate"><span class="pre">fipa-subscribe</span></code>.</p>
+</dd>
+</dl>
+<p>And <code class="docutils literal notranslate"><span class="pre">create_response_message(original_msg,</span> <span class="pre">content,</span> <span class="pre">performative=&quot;confirm&quot;)</span></code> creates the answer to a message (see
+<a class="reference internal" href="#conversations">Conversations</a>).</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="agents.html" class="btn btn-neutral float-left" title="Agent communications" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="behaviours.html" class="btn btn-neutral float-right" title="Advanced Behaviours" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Javi Palanca.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
