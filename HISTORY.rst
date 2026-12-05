@@ -62,9 +62,6 @@ History
 * Web interface: stopping the agent, killing a behaviour and unsubscribing from a contact are ``POST`` requests (a
   link or a page of another site could run them with a ``GET``). The internal templates use forms; custom templates
   linking to these URLs must be updated.
-* Documentation: new page "FIPA-ACL messages" (``FIPAMessageBuilder`` and ``FIPAMessageParser``): the FIPA-ACL
-  fields in SPADE, the default values, the performatives, conversations with templates and an example of the FIPA
-  Request protocol.
 * Web interface: the templates are rendered by SPADE (``agent.web.env`` is the Jinja2 environment):
   ``aiohttp_jinja2`` is no longer a dependency. Templates and controllers work as before; the ``url()`` and
   ``static()`` helpers of ``aiohttp_jinja2`` are not available in the templates.
@@ -97,6 +94,9 @@ History
   (it was ``CyclicBehaviour``, now an empty subclass of it). ``Agent.add_behaviour()`` and the other methods that take
   a behaviour are typed with ``Behaviour``. The other behaviours still derive from ``CyclicBehaviour``, so
   ``isinstance(b, CyclicBehaviour)`` is still true for all of them.
+* Documentation: new page "FIPA-ACL messages" (``FIPAMessageBuilder`` and ``FIPAMessageParser``): the FIPA-ACL
+  fields in SPADE, the default values, the performatives, conversations with templates and an example of the FIPA
+  Request protocol.
 * Requires PyJabber 0.5.0 or later.
 * Updated dependencies, to the latest versions that work in Python 3.11 to 3.14: aiohttp 3.14.5, rich 15.0.0,
   packaging 26.4 (it was pinned to an exact version), uvloop 0.23.0 (0.21 could not be imported in Python 3.14, which
