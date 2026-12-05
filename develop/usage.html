@@ -359,8 +359,9 @@ and are only for demonstration purposes.</p>
 </pre></div>
 </div>
 <p>As you can see, we have defined a custom behaviour called MyBehav that inherits from the spade.behaviour.CyclicBehaviour
-class, the default class for all behaviours. This class represents a cyclic behaviour with no specific period, that is,
-a loop-like behaviour.</p>
+class. This class represents a cyclic behaviour with no specific period, that is, a loop-like behaviour. Every kind of
+behaviour (cyclic, one shot, periodic…) derives from <code class="docutils literal notranslate"><span class="pre">spade.behaviour.Behaviour</span></code>, which is the type that
+<code class="docutils literal notranslate"><span class="pre">Agent.add_behaviour()</span></code> takes (see <a class="reference internal" href="behaviours.html"><span class="doc">Advanced Behaviours</span></a>).</p>
 <p>You can see that there is a coroutine called <code class="docutils literal notranslate"><span class="pre">on_start()</span></code> in the behaviour. This method is similar to the <code class="docutils literal notranslate"><span class="pre">setup()</span></code>
 method of the agent class but it is run in the async loop. It is executed just before the main iteration of the
 behaviour begins and it is used for initialization code. In this case, we print a line and initialize the variable for

@@ -128,6 +128,20 @@
   <section id="advanced-behaviours">
 <h1>Advanced Behaviours<a class="headerlink" href="#advanced-behaviours" title="Link to this heading"></a></h1>
 <p>There are more complex types of behaviours that you can use in SPADE. Let’s see some of them.</p>
+<p>All of them derive from the abstract class <code class="docutils literal notranslate"><span class="pre">spade.behaviour.Behaviour</span></code>, which has what every behaviour has in common
+(<code class="docutils literal notranslate"><span class="pre">run()</span></code>, <code class="docutils literal notranslate"><span class="pre">on_start()</span></code>, <code class="docutils literal notranslate"><span class="pre">on_end()</span></code>, <code class="docutils literal notranslate"><span class="pre">send()</span></code>, <code class="docutils literal notranslate"><span class="pre">receive()</span></code>, <code class="docutils literal notranslate"><span class="pre">kill()</span></code>, <code class="docutils literal notranslate"><span class="pre">join()</span></code>…). <code class="docutils literal notranslate"><span class="pre">Agent.add_behaviour()</span></code>
+takes any of them:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Behaviour
+└── CyclicBehaviour          runs run() until it is killed
+    ├── OneShotBehaviour     runs run() once
+    │   ├── TimeoutBehaviour runs run() once, at a given time
+    │   └── State            a state of an FSMBehaviour
+    ├── PeriodicBehaviour    runs run() every period seconds
+    └── FSMBehaviour         a finite-state machine of states
+</pre></div>
+</div>
+<p>To create a behaviour, inherit from the class of the kind you need and override <code class="docutils literal notranslate"><span class="pre">run()</span></code>. (All of them are also
+<code class="docutils literal notranslate"><span class="pre">CyclicBehaviour</span></code> subclasses, as in previous versions of SPADE.)</p>
 <section id="periodic-behaviour">
 <h2>Periodic Behaviour<a class="headerlink" href="#periodic-behaviour" title="Link to this heading"></a></h2>
 <p>This behaviour runs its <code class="docutils literal notranslate"><span class="pre">run()</span></code> body at a scheduled <code class="docutils literal notranslate"><span class="pre">period</span></code>. This period is set in seconds.

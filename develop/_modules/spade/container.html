@@ -124,14 +124,18 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">suppress</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Coroutine</span><span class="p">,</span> <span class="n">Awaitable</span><span class="p">,</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Coroutine</span><span class="p">,</span> <span class="n">Awaitable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Protocol</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">loguru</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pyjabber.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">Server</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pyjabber.server_parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parameters</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">slixmpp</span><span class="w"> </span><span class="kn">import</span> <span class="n">JID</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.behaviour</span><span class="w"> </span><span class="kn">import</span> <span class="n">BehaviourType</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.message</span><span class="w"> </span><span class="kn">import</span> <span class="n">Message</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.agent</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"SPADE"</span><span class="p">)</span>
 
@@ -166,7 +170,7 @@
 <div class="viewcode-block" id="get_or_create_eventloop">
 <a class="viewcode-back" href="../../spade.html#spade.container.get_or_create_eventloop">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_or_create_eventloop</span><span class="p">(</span>
-    <span class="n">previous</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">asyncio</span><span class="o">.</span><span class="n">AbstractEventLoop</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">previous</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">AbstractEventLoop</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">AbstractEventLoop</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Returns the running event loop or, if there is none, ``previous`` (if it is</span>
@@ -185,6 +189,12 @@
 
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_XMPPSender</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Who sends a message through XMPP: an agent or a behaviour."""</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_xmpp_send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">:</span> <span class="n">Message</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+
+
 <div class="viewcode-block" id="Container">
 <a class="viewcode-back" href="../../spade.html#spade.container.Container">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Container</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
@@ -196,10 +206,10 @@
 <span class="sd">    """</span>
 
     <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"__agents"</span><span class="p">,</span> <span class="s2">"loop"</span><span class="p">,</span> <span class="s2">"is_running"</span><span class="p">)</span>
-    <span class="n">_instance</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">_instance</span><span class="p">:</span> <span class="s2">"Container | None"</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">_instance_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Container"</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_instance</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">with</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_instance_lock</span><span class="p">:</span>
                 <span class="k">if</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_instance</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -208,8 +218,8 @@
                     <span class="bp">cls</span><span class="o">.</span><span class="n">_instance</span> <span class="o">=</span> <span class="n">instance</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_instance</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_setup</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">previous_loop</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">asyncio</span><span class="o">.</span><span class="n">AbstractEventLoop</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_setup</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">previous_loop</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">AbstractEventLoop</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Agent</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">loop</span> <span class="o">=</span> <span class="n">get_or_create_eventloop</span><span class="p">(</span><span class="n">previous_loop</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">is_running</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -222,7 +232,7 @@
 
 <div class="viewcode-block" id="Container.register">
 <a class="viewcode-back" href="../../spade.html#spade.container.Container.register">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">register</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">agent</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">register</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">agent</span><span class="p">:</span> <span class="s2">"Agent"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Register a new agent.</span>
 
@@ -236,14 +246,14 @@
 
 <div class="viewcode-block" id="Container.unregister">
 <a class="viewcode-back" href="../../spade.html#spade.container.Container.unregister">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">unregister</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">jid</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">unregister</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">jid</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">JID</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">jid</span><span class="p">)</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span><span class="p">:</span>
             <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">jid</span><span class="p">)]</span></div>
 
 
 <div class="viewcode-block" id="Container.has_agent">
 <a class="viewcode-back" href="../../spade.html#spade.container.Container.has_agent">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">has_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">jid</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">has_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">jid</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">JID</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Check if an agent is registered in the container.</span>
 <span class="sd">        Args:</span>
@@ -257,7 +267,7 @@
 
 <div class="viewcode-block" id="Container.get_agent">
 <a class="viewcode-back" href="../../spade.html#spade.container.Container.get_agent">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">jid</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">jid</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">JID</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Agent"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Returns a registered agent</span>
 <span class="sd">        Args:</span>
@@ -274,7 +284,7 @@
 
 <div class="viewcode-block" id="Container.stop_agents">
 <a class="viewcode-back" href="../../spade.html#spade.container.Container.stop_agents">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">stop_agents</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">stop_agents</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">loop</span><span class="o">.</span><span class="n">run_until_complete</span><span class="p">(</span>
             <span class="n">asyncio</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="o">*</span><span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span><span class="o">.</span><span class="n">values</span><span class="p">()])</span>
         <span class="p">)</span></div>
@@ -282,14 +292,14 @@
 
 <div class="viewcode-block" id="Container.send">
 <a class="viewcode-back" href="../../spade.html#spade.container.Container.send">[docs]</a>
-    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">:</span> <span class="n">Message</span><span class="p">,</span> <span class="n">behaviour</span><span class="p">:</span> <span class="n">BehaviourType</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">:</span> <span class="n">Message</span><span class="p">,</span> <span class="n">behaviour</span><span class="p">:</span> <span class="n">_XMPPSender</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        This method sends the message using the container mechanism</span>
 <span class="sd">        when the receiver is also registered in the container. Otherwise,</span>
 <span class="sd">        it uses the XMPP send method from the original behaviour.</span>
 <span class="sd">        Args:</span>
 <span class="sd">            msg (spade.message.Message): the message to be sent</span>
-<span class="sd">            behaviour: the behaviour that is sending the message</span>
+<span class="sd">            behaviour: the behaviour (or agent) that is sending the message</span>
 <span class="sd">        """</span>
         <span class="n">to</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">to</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">to</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__agents</span><span class="p">:</span>
@@ -301,7 +311,7 @@
 
 <div class="viewcode-block" id="Container.run">
 <a class="viewcode-back" href="../../spade.html#spade.container.Container.run">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">coro</span><span class="p">:</span> <span class="n">Awaitable</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">coro</span><span class="p">:</span> <span class="n">Awaitable</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">loop</span><span class="o">.</span><span class="n">run_until_complete</span><span class="p">(</span><span class="n">coro</span><span class="p">)</span></div>
 </div>
 
@@ -319,7 +329,7 @@
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_embedded_server_parameters</span><span class="p">(</span><span class="n">options</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Parameters</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_embedded_server_parameters</span><span class="p">(</span><span class="n">options</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Parameters</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The parameters of the embedded XMPP server, whose ports must be free."""</span>
     <span class="n">parameters</span> <span class="o">=</span> <span class="n">Parameters</span><span class="p">(</span>
         <span class="o">**</span><span class="p">{</span><span class="s2">"host"</span><span class="p">:</span> <span class="s2">"localhost"</span><span class="p">,</span> <span class="s2">"database_in_memory"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="o">**</span><span class="p">(</span><span class="n">options</span> <span class="ow">or</span> <span class="p">{})}</span>
@@ -339,9 +349,9 @@
 <div class="viewcode-block" id="run_container">
 <a class="viewcode-back" href="../../spade.html#spade.container.run_container">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">run_container</span><span class="p">(</span>
-    <span class="n">main_func</span><span class="p">:</span> <span class="n">Coroutine</span><span class="p">,</span>
+    <span class="n">main_func</span><span class="p">:</span> <span class="n">Coroutine</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
     <span class="n">embedded_xmpp_server</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">xmpp_server_options</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">xmpp_server_options</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Runs the main coroutine of a SPADE program, and then stops its agents.</span>
@@ -369,8 +379,8 @@
             <span class="n">main_func</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>  <span class="c1"># it is not run</span>
             <span class="k">raise</span>
     <span class="n">container</span> <span class="o">=</span> <span class="n">Container</span><span class="p">()</span>
-    <span class="n">server</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">server</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Task</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">error</span><span class="p">:</span> <span class="ne">Exception</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">try</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">embedded_xmpp_server</span><span class="p">:</span>

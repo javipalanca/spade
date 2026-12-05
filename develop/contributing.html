@@ -20,7 +20,7 @@
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
     <link rel="next" title="Code of Conduct" href="conduct.html" />
-    <link rel="prev" title="spade package" href="spade.html" />
+    <link rel="prev" title="spade.web package" href="spade.web.html" />
    
   
   <style>
@@ -211,9 +211,10 @@ $<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </sp
 </div>
 <p>Now you can make your changes locally.</p>
 </li>
-<li><p>When you’re done making changes, check that your changes pass the linter and the tests. The tests need an XMPP
-server: run <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">xmpp-server</span></code> (<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">spade</span> <span class="pre">run</span> <span class="pre">--memory</span></code>) in another terminal. Then:</p>
+<li><p>When you’re done making changes, check that your changes pass the linter, the type checker and the tests. The
+tests need an XMPP server: run <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">xmpp-server</span></code> (<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">spade</span> <span class="pre">run</span> <span class="pre">--memory</span></code>) in another terminal. Then:</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>make<span class="w"> </span>lint
+$<span class="w"> </span>make<span class="w"> </span>typecheck
 $<span class="w"> </span>make<span class="w"> </span><span class="nb">test</span>
 $<span class="w"> </span>make<span class="w"> </span>test-all
 </pre></div>
@@ -222,6 +223,7 @@ $<span class="w"> </span>make<span class="w"> </span>test-all
 downloads the versions you do not have. Without make:</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>check<span class="w"> </span>spade<span class="w"> </span>tests
 $<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>format<span class="w"> </span>--check<span class="w"> </span>spade<span class="w"> </span>tests
+$<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>mypy
 $<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>pytest
 </pre></div>
 </div>
@@ -244,7 +246,7 @@ $<span class="w"> </span>git<span class="w"> </span>push<span class="w"> </span>
 <li><p>If the pull request adds functionality, the docs should be updated. Put
 your new functionality into a function with a docstring, and add the
 feature to the list in README.rst.</p></li>
-<li><p>The pull request should work for Python 3.10, 3.11, 3.12, 3.13 and 3.14. Check
+<li><p>The pull request should work for Python 3.11, 3.12, 3.13 and 3.14. Check
 <a class="reference external" href="https://github.com/javipalanca/spade/actions">https://github.com/javipalanca/spade/actions</a>
 and make sure that the tests pass for all supported Python versions.</p></li>
 </ol>
@@ -280,7 +282,7 @@ publishes from a local copy instead (with a token in <code class="docutils liter
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="spade.html" class="btn btn-neutral float-left" title="spade package" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="spade.web.html" class="btn btn-neutral float-left" title="spade.web package" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="conduct.html" class="btn btn-neutral float-right" title="Code of Conduct" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 

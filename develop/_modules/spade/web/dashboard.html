@@ -1,0 +1,385 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>spade.web.dashboard &mdash; SPADE 4.1.4 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=bea0a91a"></script>
+      <script src="../../../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+   
+  
+  <style>
+    .spade-dev-banner {
+      background: #f59e0b;
+      color: #111827;
+      text-align: center;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-bottom: 1px solid #d97706;
+      width: 100%;
+    }
+    .spade-dev-banner a {
+      color: #111827;
+      text-decoration: underline;
+    }
+  </style>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      var banner = document.createElement("div");
+      banner.className = "spade-dev-banner";
+      banner.innerHTML =
+        "You are viewing DEVELOPMENT docs. " +
+        "For stable docs, go to <a href=\"https://spadeagents.eu/docs/spade/\">latest stable</a>.";
+      
+      var page = document.querySelector(".wy-nav-content");
+      if (page) {
+        page.parentNode.insertBefore(banner, page);
+      } else {
+        document.body.prepend(banner);
+      }
+    });
+  </script>
+  
+
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            SPADE
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../readme.html">SPADE</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../foreword.html">Foreword</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../model.html">The SPADE Agent Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../usage.html">Quick Start</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../agents.html">Agent communications</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../behaviours.html">Advanced Behaviours</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../presence.html">Presence Notification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../web.html">Web Graphical Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../extending.html">Extending SPADE with plugins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Documentation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../contributing.html">Contributing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../conduct.html">Code of Conduct</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../authors.html">Credits</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../history.html">History</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">SPADE</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">spade.web.dashboard</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for spade.web.dashboard</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""The web interface of SPADE: the pages of an agent under /spade."""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">NoReturn</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">timeago</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">aiohttp</span><span class="w"> </span><span class="kn">import</span> <span class="n">web</span> <span class="k">as</span> <span class="n">aioweb</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">slixmpp</span><span class="w"> </span><span class="kn">import</span> <span class="n">JID</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">..behaviour</span><span class="w"> </span><span class="kn">import</span> <span class="n">Behaviour</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..message</span><span class="w"> </span><span class="kn">import</span> <span class="n">Message</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..presence</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContactNotFound</span><span class="p">,</span> <span class="n">PresenceNotFound</span><span class="p">,</span> <span class="n">PresenceShow</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.rendering</span><span class="w"> </span><span class="kn">import</span> <span class="n">with_template</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">..agent</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"spade.Web"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="AgentDashboard">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">AgentDashboard</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    The pages of the web interface of an agent (its contacts, behaviours and</span>
+<span class="sd">    messages), its menu, and the context of every page (``page_context()``).</span>
+<span class="sd">    """</span>
+
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"agent"</span><span class="p">,</span> <span class="s2">"menu_entries"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">agent</span><span class="p">:</span> <span class="s2">"Agent"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">agent</span> <span class="o">=</span> <span class="n">agent</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">menu_entries</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># name: (url, icon)</span>
+
+<div class="viewcode-block" id="AgentDashboard.register">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.register">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">register</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">router</span><span class="p">:</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">UrlDispatcher</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Adds the routes of the pages of the agent to an aiohttp router."""</span>
+        <span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/spade"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+        <span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/spade/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+        <span class="c1"># the actions that change the agent are POST requests: a link, a crawler</span>
+        <span class="c1"># or a page of another site cannot run them with a GET</span>
+        <span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span><span class="s2">"/spade/stop"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop_agent</span><span class="p">)</span>
+        <span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span><span class="s2">"/spade/stop/now/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop_now</span><span class="p">)</span>
+        <span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/spade/messages/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_messages</span><span class="p">)</span>
+        <span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span>
+            <span class="s2">"/spade/behaviour/</span><span class="si">{behaviour_type}</span><span class="s2">/</span><span class="si">{behaviour_class}</span><span class="s2">/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_behaviour</span>
+        <span class="p">)</span>
+        <span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span>
+            <span class="s2">"/spade/behaviour/</span><span class="si">{behaviour_type}</span><span class="s2">/</span><span class="si">{behaviour_class}</span><span class="s2">/kill/"</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">kill_behaviour</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_agent</span><span class="p">)</span>
+        <span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span>
+            <span class="s2">"/spade/agent/unsubscribe/{agentjid:[^/]+(?:/[^/]+)?}/"</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">unsubscribe_agent</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span>
+            <span class="s2">"/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/send/"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_agent</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.add_menu_entry">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.add_menu_entry">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_menu_entry</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">icon</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"fa fa-circle"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Adds a new entry to the menu (or changes the one with that name)."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">menu_entries</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">icon</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.timeago">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.timeago">[docs]</a>
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">timeago</span><span class="p">(</span><span class="n">date</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">timeago</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">date</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">())</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.page_context">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.page_context">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">page_context</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The variables of every page: the agent, its menu and its last messages."""</span>
+        <span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">timeago</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">traces</span><span class="o">.</span><span class="n">received</span><span class="p">(</span><span class="n">limit</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+        <span class="p">]</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"agent"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="p">,</span>
+            <span class="s2">"messages"</span><span class="p">:</span> <span class="n">messages</span><span class="p">,</span>
+            <span class="s2">"menu"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">menu_entries</span><span class="p">,</span>
+            <span class="s2">"active"</span><span class="p">:</span> <span class="n">request</span><span class="o">.</span><span class="n">path</span><span class="p">,</span>
+        <span class="p">}</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.find_behaviour">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.find_behaviour">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">find_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">behaviour_str</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Behaviour</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The behaviour of the agent whose ``str()`` is ``behaviour_str`` (if any)."""</span>
+        <span class="k">for</span> <span class="n">behaviour</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">behaviours</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">behaviour</span><span class="p">)</span> <span class="o">==</span> <span class="n">behaviour_str</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">behaviour</span>
+        <span class="k">return</span> <span class="kc">None</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">behaviour_str</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Behaviour</span><span class="p">:</span>
+        <span class="n">behaviour</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">find_behaviour</span><span class="p">(</span><span class="n">behaviour_str</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">behaviour</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPNotFound</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Behaviour </span><span class="si">{</span><span class="n">behaviour_str</span><span class="si">}</span><span class="s2"> not found"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">behaviour</span>
+
+    <span class="c1"># Controllers</span>
+
+<div class="viewcode-block" id="AgentDashboard.index">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.index">[docs]</a>
+    <span class="nd">@with_template</span><span class="p">(</span><span class="s2">"internal_tpl_index.html"</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">index</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">contacts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">jid</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">presence</span><span class="o">.</span><span class="n">get_contacts</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="c1"># a contact may have sent no presence yet (e.g. it is offline)</span>
+            <span class="n">presence</span> <span class="o">=</span> <span class="n">c</span><span class="o">.</span><span class="n">current_presence</span>
+            <span class="n">first</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">resources</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">contacts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">"jid"</span><span class="p">:</span> <span class="n">jid</span><span class="p">,</span>
+                    <span class="s2">"avatar"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">build_avatar_url</span><span class="p">(</span><span class="n">jid</span><span class="p">),</span>
+                    <span class="s2">"available"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">is_available</span><span class="p">(),</span>
+                    <span class="s2">"show"</span><span class="p">:</span> <span class="n">presence</span><span class="o">.</span><span class="n">show</span> <span class="k">if</span> <span class="n">presence</span> <span class="k">else</span> <span class="n">PresenceShow</span><span class="o">.</span><span class="n">NONE</span><span class="p">,</span>
+                    <span class="s2">"resources"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">resources</span><span class="p">,</span>
+                    <span class="s2">"resource0"</span><span class="p">:</span> <span class="p">(</span>
+                        <span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">show</span><span class="p">,</span> <span class="n">first</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">first</span><span class="o">.</span><span class="n">priority</span><span class="p">)</span>
+                        <span class="k">if</span> <span class="n">first</span>
+                        <span class="k">else</span> <span class="p">(</span><span class="n">PresenceShow</span><span class="o">.</span><span class="n">NONE</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+                    <span class="p">),</span>
+                <span class="p">}</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"contacts"</span><span class="p">:</span> <span class="n">contacts</span><span class="p">}</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.stop_agent">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.stop_agent">[docs]</a>
+    <span class="nd">@with_template</span><span class="p">(</span><span class="s2">"internal_tpl_index.html"</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stop_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"stopping"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.stop_now">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.stop_now">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stop_now</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Response</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Stopping agent from web interface."</span><span class="p">)</span>
+        <span class="c1"># stop() waits for the web server to finish its requests (this one too):</span>
+        <span class="c1"># it is run apart, after answering</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">stop</span><span class="p">())</span>
+        <span class="k">return</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">json_response</span><span class="p">({})</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.get_messages">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.get_messages">[docs]</a>
+    <span class="nd">@with_template</span><span class="p">(</span><span class="s2">"internal_tpl_messages.html"</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_messages</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">messages</span> <span class="o">=</span> <span class="p">[(</span><span class="bp">self</span><span class="o">.</span><span class="n">timeago</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">traces</span><span class="o">.</span><span class="n">received</span><span class="p">()]</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"messages"</span><span class="p">:</span> <span class="n">messages</span><span class="p">}</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.get_behaviour">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.get_behaviour">[docs]</a>
+    <span class="nd">@with_template</span><span class="p">(</span><span class="s2">"internal_tpl_behaviour.html"</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">behaviour_str</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">'behaviour_type'</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">'behaviour_class'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">behaviour</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_behaviour</span><span class="p">(</span><span class="n">behaviour_str</span><span class="p">)</span>
+        <span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">timeago</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+            <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">traces</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">category</span><span class="o">=</span><span class="n">behaviour_str</span><span class="p">)</span>
+        <span class="p">]</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"behaviour"</span><span class="p">:</span> <span class="n">behaviour</span><span class="p">,</span> <span class="s2">"bmessages"</span><span class="p">:</span> <span class="n">messages</span><span class="p">}</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.kill_behaviour">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.kill_behaviour">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">kill_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
+        <span class="n">behaviour_str</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">'behaviour_type'</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">'behaviour_class'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">behaviour</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_behaviour</span><span class="p">(</span><span class="n">behaviour_str</span><span class="p">)</span>
+        <span class="n">behaviour</span><span class="o">.</span><span class="n">kill</span><span class="p">()</span>
+        <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">"/spade"</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.get_agent">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.get_agent">[docs]</a>
+    <span class="nd">@with_template</span><span class="p">(</span><span class="s2">"internal_tpl_agent.html"</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">agent_jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s2">"agentjid"</span><span class="p">]</span>
+        <span class="n">agent_messages</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">timeago</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">traces</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">to</span><span class="o">=</span><span class="n">agent_jid</span><span class="p">)</span>
+        <span class="p">]</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">c</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">presence</span><span class="o">.</span><span class="n">get_contact</span><span class="p">(</span><span class="n">JID</span><span class="p">(</span><span class="n">agent_jid</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">get_presence</span><span class="p">()</span><span class="o">.</span><span class="n">show</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">contact</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"show"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get_presence</span><span class="p">()</span><span class="o">.</span><span class="n">show</span><span class="o">.</span><span class="n">value</span><span class="p">}</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">contact</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"show"</span><span class="p">:</span> <span class="n">PresenceShow</span><span class="o">.</span><span class="n">NONE</span><span class="o">.</span><span class="n">value</span><span class="p">}</span>
+        <span class="k">except</span> <span class="n">ContactNotFound</span><span class="p">:</span>
+            <span class="c1"># raise 404</span>
+            <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPNotFound</span><span class="p">()</span>
+        <span class="k">except</span> <span class="n">PresenceNotFound</span><span class="p">:</span>
+            <span class="n">contact</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"show"</span><span class="p">:</span> <span class="n">PresenceShow</span><span class="o">.</span><span class="n">NONE</span><span class="o">.</span><span class="n">value</span><span class="p">}</span>
+
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">e</span>
+
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"amessages"</span><span class="p">:</span> <span class="n">agent_messages</span><span class="p">,</span> <span class="s2">"ajid"</span><span class="p">:</span> <span class="n">agent_jid</span><span class="p">,</span> <span class="s2">"contact"</span><span class="p">:</span> <span class="n">contact</span><span class="p">}</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.unsubscribe_agent">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.unsubscribe_agent">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">unsubscribe_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">agent_jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s2">"agentjid"</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">presence</span><span class="o">.</span><span class="n">unsubscribe</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">JID</span><span class="p">(</span><span class="n">agent_jid</span><span class="p">)</span><span class="o">.</span><span class="n">bare</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">"/spade"</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="AgentDashboard.send_agent">
+<a class="viewcode-back" href="../../../spade.web.html#spade.web.dashboard.AgentDashboard.send_agent">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_agent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
+        <span class="n">agent_jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s2">"agentjid"</span><span class="p">]</span>
+        <span class="n">form</span> <span class="o">=</span> <span class="k">await</span> <span class="n">request</span><span class="o">.</span><span class="n">post</span><span class="p">()</span>
+        <span class="n">body</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">form</span><span class="p">[</span><span class="s2">"message"</span><span class="p">])</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Sending message to </span><span class="si">{}</span><span class="s2">: </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">agent_jid</span><span class="p">,</span> <span class="n">body</span><span class="p">))</span>
+        <span class="n">msg</span> <span class="o">=</span> <span class="n">Message</span><span class="p">(</span><span class="n">to</span><span class="o">=</span><span class="n">agent_jid</span><span class="p">,</span> <span class="n">sender</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">jid</span><span class="p">),</span> <span class="n">body</span><span class="o">=</span><span class="n">body</span><span class="p">)</span>
+        <span class="n">slixmpp_msg</span> <span class="o">=</span> <span class="n">msg</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">client</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">slixmpp_msg</span><span class="p">)</span>
+        <span class="n">msg</span><span class="o">.</span><span class="n">sent</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">traces</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">aioweb</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">"/spade/agent/</span><span class="si">{agentjid}</span><span class="s2">/"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">agentjid</span><span class="o">=</span><span class="n">agent_jid</span><span class="p">))</span></div>
+</div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Javi Palanca.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

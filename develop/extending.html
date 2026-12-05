@@ -148,8 +148,8 @@ plugin on the main page:</p>
 can use inside your behaviours. Let’s see some examples of each of these ones:</p>
 <section id="new-behaviours">
 <h2>New Behaviours<a class="headerlink" href="#new-behaviours" title="Link to this heading"></a></h2>
-<p>Developing new behaviours is as easy as creating a new class that inherits from <code class="docutils literal notranslate"><span class="pre">spade.behaviour.CyclicBehaviour</span></code> (or
-any of its subclassed behaviours) and overload the methods that are needed. Pay attention to the methods that are related
+<p>Developing new behaviours is as easy as creating a new class that inherits from <code class="docutils literal notranslate"><span class="pre">spade.behaviour.Behaviour</span></code>, the base
+class of every behaviour (or from <code class="docutils literal notranslate"><span class="pre">CyclicBehaviour</span></code> or any of the other behaviours) and overload the methods that are needed. Pay attention to the methods that are related
 with the control flow of a behaviour like <code class="docutils literal notranslate"><span class="pre">_step</span></code>, <code class="docutils literal notranslate"><span class="pre">done</span></code> and <code class="docutils literal notranslate"><span class="pre">_run</span></code>. And remember that you <em>should not</em> overload
 the methods that are reserved for the user to be overloaded: <code class="docutils literal notranslate"><span class="pre">on_start</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span></code> and <code class="docutils literal notranslate"><span class="pre">on_end</span></code>.</p>
 <p>Example:</p>
