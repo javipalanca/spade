@@ -1,6 +1,6 @@
 # History
 
-## 4.2.0 (unreleased)
+## 4.2.0 (2026-12-05)
 
 - Requires Python 3.11+, official slixmpp again (uninstall slixmpp-multiplatform first) and PyJabber 0.5.0.
 - New abstract base class `Behaviour` for every behaviour; type hints in the whole package (`py.typed`, mypy in CI).
