@@ -31,8 +31,8 @@ can use inside your behaviours. Let's see some examples of each of these ones:
 New Behaviours
 --------------
 
-Developing new behaviours is as easy as creating a new class that inherits from ``spade.behaviour.CyclicBehaviour`` (or
-any of its subclassed behaviours) and overload the methods that are needed. Pay attention to the methods that are related
+Developing new behaviours is as easy as creating a new class that inherits from ``spade.behaviour.Behaviour``, the base
+class of every behaviour (or from ``CyclicBehaviour`` or any of the other behaviours) and overload the methods that are needed. Pay attention to the methods that are related
 with the control flow of a behaviour like ``_step``, ``done`` and ``_run``. And remember that you *should not* overload
 the methods that are reserved for the user to be overloaded: ``on_start``, ``run`` and ``on_end``.
 

@@ -81,6 +81,10 @@ History
 * An ``FSMBehaviour`` without an initial state is killed with a ``NotValidState`` exit code ("The FSM has no initial
   state"): it failed with ``KeyError: None``.
 * The contacts read from the roster have a ``JID`` in ``Contact.jid`` (it was a ``str``), as the other contacts.
+* ``spade.behaviour.Behaviour`` is the abstract base class of every behaviour, with what all of them have in common
+  (it was ``CyclicBehaviour``, now an empty subclass of it). ``Agent.add_behaviour()`` and the other methods that take
+  a behaviour are typed with ``Behaviour``. The other behaviours still derive from ``CyclicBehaviour``, so
+  ``isinstance(b, CyclicBehaviour)`` is still true for all of them.
 * Requires PyJabber 0.5.0 or later.
 * Updated dependencies, to the latest versions that work in Python 3.11 to 3.14: aiohttp 3.14.5, rich 15.0.0,
   packaging 26.4 (it was pinned to an exact version), uvloop 0.23.0 (0.21 could not be imported in Python 3.14, which

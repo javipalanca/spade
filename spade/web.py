@@ -12,7 +12,7 @@ from aiohttp import web as aioweb
 from aiohttp.web_runner import AppRunner
 from slixmpp import JID
 
-from .behaviour import CyclicBehaviour
+from .behaviour import Behaviour
 from .message import Message
 from .presence import PresenceShow, ContactNotFound, PresenceNotFound
 
@@ -418,13 +418,13 @@ class WebApp(object):
         self.agent.traces.append(msg)
         raise aioweb.HTTPFound("/spade/agent/{agentjid}/".format(agentjid=agent_jid))
 
-    def _get_behaviour(self, behaviour_str: str) -> CyclicBehaviour:
+    def _get_behaviour(self, behaviour_str: str) -> Behaviour:
         behaviour = self.find_behaviour(behaviour_str)
         if behaviour is None:
             raise aioweb.HTTPNotFound(text=f"Behaviour {behaviour_str} not found")
         return behaviour
 
-    def find_behaviour(self, behaviour_str: str) -> CyclicBehaviour | None:
+    def find_behaviour(self, behaviour_str: str) -> Behaviour | None:
         behav = None
         for behaviour in self.agent.behaviours:
             if str(behaviour) == behaviour_str:

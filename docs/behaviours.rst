@@ -4,6 +4,21 @@ Advanced Behaviours
 
 There are more complex types of behaviours that you can use in SPADE. Let's see some of them.
 
+All of them derive from the abstract class ``spade.behaviour.Behaviour``, which has what every behaviour has in common
+(``run()``, ``on_start()``, ``on_end()``, ``send()``, ``receive()``, ``kill()``, ``join()``...). ``Agent.add_behaviour()``
+takes any of them::
+
+    Behaviour
+    └── CyclicBehaviour          runs run() until it is killed
+        ├── OneShotBehaviour     runs run() once
+        │   ├── TimeoutBehaviour runs run() once, at a given time
+        │   └── State            a state of an FSMBehaviour
+        ├── PeriodicBehaviour    runs run() every period seconds
+        └── FSMBehaviour         a finite-state machine of states
+
+To create a behaviour, inherit from the class of the kind you need and override ``run()``. (All of them are also
+``CyclicBehaviour`` subclasses, as in previous versions of SPADE.)
+
 Periodic Behaviour
 ------------------
 

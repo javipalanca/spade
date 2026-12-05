@@ -12,6 +12,7 @@ from slixmpp import JID
 
 from spade.agent import Agent
 from spade.behaviour import (
+    Behaviour,
     OneShotBehaviour,
     CyclicBehaviour,
     PeriodicBehaviour,
@@ -2282,6 +2283,46 @@ def test_str_of_a_behaviour_is_its_class_path():
     assert str(Mine()) == "OneShotBehaviour/Mine"
     assert str(Mine()) is str(Mine())  # computed once per class
     assert str(Other()) == "Mine/Other"
+
+
+@pytest.mark.parametrize(
+    "cls",
+    [
+        CyclicBehaviour,
+        OneShotBehaviour,
+        PeriodicBehaviour,
+        TimeoutBehaviour,
+        FSMBehaviour,
+        State,
+    ],
+)
+def test_every_behaviour_is_a_behaviour(cls):
+    assert issubclass(cls, Behaviour)
+    # they still are cyclic behaviours, as in previous versions
+    assert issubclass(cls, CyclicBehaviour)
+
+
+def test_behaviour_is_abstract():
+    with pytest.raises(TypeError):
+        Behaviour()
+
+
+async def test_a_behaviour_runs_until_it_is_killed():
+    class Mine(Behaviour):
+        async def run(self):
+            self.agent.runs += 1
+            if self.agent.runs == 3:
+                self.kill()
+
+    agent = MockedAgentFactory()
+    agent.runs = 0
+    await agent.start(auto_register=False)
+    behaviour = Mine()
+    agent.add_behaviour(behaviour)
+    await behaviour.join()
+    assert agent.runs == 3
+    assert str(behaviour) == "Behaviour/Mine"
+    await agent.stop()
 
 
 async def test_fsm_does_not_reset_its_states_on_each_transition():

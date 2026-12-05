@@ -34,7 +34,7 @@ now = datetime.now
 
 logger = logging.getLogger("spade.behaviour")
 
-BehaviourType = TypeVar("BehaviourType", bound="CyclicBehaviour")
+BehaviourType = TypeVar("BehaviourType", bound="Behaviour")
 
 # receive() without timeout does not wait. Called this many times in a row on an
 # empty mailbox within BUSY_LOOP_WINDOW seconds, the behaviour is busy waiting.
@@ -50,8 +50,8 @@ _behaviour_names: "weakref.WeakKeyDictionary[type, str]" = weakref.WeakKeyDictio
 # The behaviour whose task is running the current code. Tasks created from a
 # behaviour (asyncio.gather, create_task, Agent.submit) inherit it, so Agent.stop()
 # knows which behaviour is (maybe indirectly) waiting for it to finish.
-running_behaviour: "contextvars.ContextVar[CyclicBehaviour | None]" = (
-    contextvars.ContextVar("spade_running_behaviour", default=None)
+running_behaviour: "contextvars.ContextVar[Behaviour | None]" = contextvars.ContextVar(
+    "spade_running_behaviour", default=None
 )
 
 
@@ -63,7 +63,7 @@ def _resolve(waiter: asyncio.Future[Any], result: Any) -> None:
 class Mailbox(asyncio.Queue[Message]):
     """
     The mailbox of a behaviour: an asyncio.Queue that also wakes up the waits of
-    ``CyclicBehaviour.receive()``, which do not need a task.
+    ``Behaviour.receive()``, which do not need a task.
     """
 
     def _init(self, maxsize: int) -> None:
@@ -94,8 +94,14 @@ class NotValidTransition(Exception):
     pass
 
 
-class CyclicBehaviour(object, metaclass=ABCMeta):
-    """This behaviour is executed cyclically until it is stopped."""
+class Behaviour(object, metaclass=ABCMeta):
+    """
+    Base class of every behaviour (cyclic, one shot, periodic, timeout, FSM...).
+
+    It runs ``run()`` until the behaviour is done or killed: by default, until it is
+    killed (as a ``CyclicBehaviour``). To create a behaviour, inherit from one of its
+    subclasses and override ``run()`` (and ``on_start()`` and ``on_end()`` if needed).
+    """
 
     __slots__ = (
         "agent",
@@ -139,7 +145,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         self.on_start: Callable[[], Awaitable[None]]
         self.on_end: Callable[[], Awaitable[None]]
         for name in ("on_start", "on_end"):
-            if getattr(type(self), name) is getattr(CyclicBehaviour, name):
+            if getattr(type(self), name) is getattr(Behaviour, name):
                 setattr(self, name, getattr(self, f"_default_{name}"))
 
     def set_agent(self, agent: "Agent") -> None:
@@ -691,6 +697,12 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
             )
             _behaviour_names[cls] = name
             return name
+
+
+class CyclicBehaviour(Behaviour, metaclass=ABCMeta):
+    """This behaviour is executed cyclically until it is stopped."""
+
+    __slots__ = ()
 
 
 class OneShotBehaviour(CyclicBehaviour, metaclass=ABCMeta):

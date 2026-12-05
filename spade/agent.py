@@ -9,7 +9,7 @@ from collections.abc import Coroutine
 from slixmpp import JID
 from slixmpp import Message as slixmppMessage
 
-from .behaviour import FSMBehaviour, CyclicBehaviour, running_behaviour
+from .behaviour import Behaviour, FSMBehaviour, running_behaviour
 from .behaviour import BehaviourType  # noqa: F401  (it was imported from here)
 from .container import Container
 from .message import Message
@@ -81,7 +81,7 @@ class Agent(object):
         self.xmpp_port = port
         self.verify_security = verify_security
 
-        self.behaviours: list[CyclicBehaviour] = []
+        self.behaviours: list[Behaviour] = []
         self._values: dict[str, Any] = {}
 
         # created when the agent starts (None until then)
@@ -328,7 +328,7 @@ class Agent(object):
         return task
 
     def add_behaviour(
-        self, behaviour: CyclicBehaviour, template: Template | None = None
+        self, behaviour: Behaviour, template: Template | None = None
     ) -> None:
         """
         Adds and starts a behaviour to the agent.
@@ -336,7 +336,7 @@ class Agent(object):
         new messages and deliver them to the behaviour.
 
         Args:
-          behaviour (Type[spade.behaviour.CyclicBehaviour]): the behaviour to be started
+          behaviour (spade.behaviour.Behaviour): the behaviour to be started (of any kind)
           template (spade.template.Template, optional): the template to match messages with (Default value = None)
 
         """
@@ -349,13 +349,13 @@ class Agent(object):
         if self.is_alive():
             behaviour.start()
 
-    def remove_behaviour(self, behaviour: CyclicBehaviour) -> None:
+    def remove_behaviour(self, behaviour: Behaviour) -> None:
         """
         Removes a behaviour from the agent.
         The behaviour is first killed.
 
         Args:
-          behaviour (Type[spade.behaviour.CyclicBehaviour]): the behaviour instance to be removed
+          behaviour (spade.behaviour.Behaviour): the behaviour instance to be removed
 
         """
         if not self.has_behaviour(behaviour):
@@ -363,17 +363,17 @@ class Agent(object):
         self.behaviours.remove(behaviour)
         behaviour.kill()
 
-    def _behaviour_finished(self, behaviour: CyclicBehaviour) -> None:
+    def _behaviour_finished(self, behaviour: Behaviour) -> None:
         """Run by a behaviour when it ends: it is unregistered if it still is."""
         if behaviour in self.behaviours:
             self.behaviours.remove(behaviour)
 
-    def has_behaviour(self, behaviour: CyclicBehaviour) -> bool:
+    def has_behaviour(self, behaviour: Behaviour) -> bool:
         """
         Checks if a behaviour is added to an agent.
 
         Args:
-          behaviour (Type[spade.behaviour.CyclicBehaviour]): the behaviour instance to check
+          behaviour (spade.behaviour.Behaviour): the behaviour instance to check
 
         Returns:
           bool: a boolean that indicates wether the behaviour is inside the agent.
@@ -432,9 +432,7 @@ class Agent(object):
             self.container.unregister(self.jid)
 
     @staticmethod
-    async def _wait_behaviours(
-        behaviours: list[CyclicBehaviour], timeout: float
-    ) -> None:
+    async def _wait_behaviours(behaviours: list[Behaviour], timeout: float) -> None:
         """Waits for the (killed) behaviours to end, and cancels the late ones."""
         # A behaviour stopping its own agent, directly or from a task it created
         # (e.g. asyncio.gather), is not waited for: it ends after stop() returns.
@@ -579,7 +577,7 @@ class Agent(object):
         tasks: list[asyncio.Future[Any]] = []
         matched = False
         for behaviour in (x for x in self.behaviours if x.match(msg)):
-            if getattr(behaviour.enqueue, "__func__", None) is CyclicBehaviour.enqueue:
+            if getattr(behaviour.enqueue, "__func__", None) is Behaviour.enqueue:
                 # straight to the mailbox: no task per message and behaviour
                 behaviour.queue.put_nowait(msg)
                 queued = asyncio.get_running_loop().create_future()
