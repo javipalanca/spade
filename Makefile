@@ -60,6 +60,9 @@ lint: ## check style with ruff
 	uv run ruff check spade tests
 	uv run ruff format --check spade tests
 
+typecheck: ## check the type hints with mypy
+	uv run mypy
+
 format: ## format code with ruff
 	uv run ruff format spade tests
 

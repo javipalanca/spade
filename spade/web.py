@@ -3,8 +3,8 @@ import datetime
 import functools
 import logging
 import socket
-from collections.abc import Mapping
-from collections.abc import Coroutine
+from collections.abc import Awaitable, Callable, Mapping
+from typing import TYPE_CHECKING, Any, NoReturn, ParamSpec, cast
 
 import jinja2
 import timeago
@@ -16,23 +16,37 @@ from .behaviour import CyclicBehaviour
 from .message import Message
 from .presence import PresenceShow, ContactNotFound, PresenceNotFound
 
+if TYPE_CHECKING:
+    from .agent import Agent
+
 logger = logging.getLogger("spade.Web")
 
+P = ParamSpec("P")
+# a request handler of aiohttp
+Handler = Callable[[aioweb.Request], Awaitable[aioweb.StreamResponse]]
+
 # the WebApp of an aiohttp application, to render the templates of its controllers
-WEBAPP_KEY = aioweb.AppKey("spade_webapp")
+WEBAPP_KEY: aioweb.AppKey["WebApp"] = aioweb.AppKey("spade_webapp")
 
 
-def with_template(template_name: str):
+def with_template(
+    template_name: str,
+) -> Callable[
+    [Callable[P, Awaitable[Any]]], Callable[P, Awaitable[aioweb.StreamResponse]]
+]:
     """
     Decorates a controller of the web interface: the dict it returns is rendered
     with the template ``template_name`` (an aiohttp response is returned as is).
     """
 
-    def decorator(controller):
+    def decorator(
+        controller: Callable[P, Awaitable[Any]],
+    ) -> Callable[P, Awaitable[aioweb.StreamResponse]]:
         @functools.wraps(controller)
-        async def wrapper(*args):
-            request = args[-1]  # controller(request) or method(self, request)
-            context = await controller(*args)
+        async def wrapper(*args: P.args, **kwargs: P.kwargs) -> aioweb.StreamResponse:
+            # controller(request) or method(self, request)
+            request = cast(aioweb.Request, args[-1])
+            context = await controller(*args, **kwargs)
             if isinstance(context, aioweb.StreamResponse):
                 return context
             webapp = request.config_dict[WEBAPP_KEY]
@@ -43,14 +57,16 @@ def with_template(template_name: str):
     return decorator
 
 
-def unused_port(hostname: str) -> None:
+def unused_port(hostname: str) -> int:
     """Return a port that is unused on the current host."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind((hostname, 0))
         return s.getsockname()[1]
 
 
-async def start_server_in_loop(runner: AppRunner, hostname: str, port: int, agent):
+async def start_server_in_loop(
+    runner: AppRunner, hostname: str, port: int, agent: "Agent"
+) -> None:
     """
     Listens to http requests and sends them to the webapp.
 
@@ -82,34 +98,34 @@ class WebApp(object):
         "_start_task",
     )
 
-    def __init__(self, agent):
+    def __init__(self, agent: "Agent") -> None:
         self.agent = agent
-        self.server = None
-        self.hostname = None
-        self.port = None
-        self.runner = None
+        self.server: aioweb.TCPSite | None = None
+        self.hostname: str | None = None
+        self.port: int | None = None
+        self.runner: AppRunner | None = None
         self.app = aioweb.Application()
         self.app[WEBAPP_KEY] = self
         internal_loader = jinja2.PackageLoader(
             "spade", package_path="templates", encoding="utf-8"
         )
         cwd_loader = jinja2.FileSystemLoader(".")
-        self.loaders = [internal_loader, cwd_loader]
+        self.loaders: list[jinja2.BaseLoader] = [internal_loader, cwd_loader]
         self.env = jinja2.Environment(
             loader=jinja2.ChoiceLoader(self.loaders),
             extensions=["jinja2_time.TimeExtension"],
             autoescape=True,
         )
         self.env.globals["app"] = self.app
-        self.menu_entries = {}
-        self._start_task = None
+        self.menu_entries: dict[str, tuple[str, str]] = {}  # name: (url, icon)
+        self._start_task: asyncio.Task[None] | None = None
 
     def start(
         self,
         hostname: str | None = None,
         port: int | None = None,
         templates_path: str | None = None,
-    ):
+    ) -> asyncio.Task[None]:
         """
         Starts the web interface.
 
@@ -124,13 +140,14 @@ class WebApp(object):
             self.port = port
         elif not self.port:
             self.port = unused_port(self.hostname)
+        listening_port: int = self.port
         if templates_path:
             self.loaders.insert(0, jinja2.FileSystemLoader(templates_path))
             self._set_loaders()
         self.setup_routes()
         self.runner = aioweb.AppRunner(self.app)
         self._start_task = self.agent.submit(
-            start_server_in_loop(self.runner, self.hostname, self.port, self.agent)
+            start_server_in_loop(self.runner, self.hostname, listening_port, self.agent)
         )
         return self._start_task
 
@@ -140,7 +157,7 @@ class WebApp(object):
         if task is not None and not task.done():
             await asyncio.wait([task], timeout=timeout)
 
-    def add_template_path(self, templates_path):
+    def add_template_path(self, templates_path: str) -> None:
         self.loaders.insert(0, jinja2.FileSystemLoader(templates_path))
         self._set_loaders()
 
@@ -151,7 +168,7 @@ class WebApp(object):
         self.env.loader = jinja2.ChoiceLoader(self.loaders)
 
     async def render(
-        self, template_name: str, request: aioweb.Request, context: Mapping
+        self, template_name: str, request: aioweb.Request, context: Mapping[str, Any]
     ) -> aioweb.Response:
         """
         Renders a template with the context of a controller, which is added to the
@@ -199,7 +216,7 @@ class WebApp(object):
             "/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/send/", self.send_agent
         )
 
-    def add_menu_entry(self, name: str, url: str, icon="fa fa-circle") -> None:
+    def add_menu_entry(self, name: str, url: str, icon: str = "fa fa-circle") -> None:
         """
         Adds a new entry to the menu.
 
@@ -214,9 +231,9 @@ class WebApp(object):
     def add_get(
         self,
         path: str,
-        controller: Coroutine,
-        template: str,
-        raw: bool | None = False,
+        controller: Callable[[aioweb.Request], Awaitable[Any]],
+        template: str | None,
+        raw: bool = False,
     ) -> None:
         """
         Setup a route of type GET
@@ -228,8 +245,8 @@ class WebApp(object):
           raw (bool): indicates if post-processing (jinja, json, etc) is needed or not
 
         """
-        if raw:
-            fn = controller
+        if raw:  # it returns the response itself
+            fn = cast(Handler, controller)
         else:
             fn = self._prepare_controller(controller, template)
         self.app.router.add_get(path, fn)
@@ -237,9 +254,9 @@ class WebApp(object):
     def add_post(
         self,
         path: str,
-        controller: Coroutine,
-        template: str,
-        raw: bool | None = False,
+        controller: Callable[[aioweb.Request], Awaitable[Any]],
+        template: str | None,
+        raw: bool = False,
     ) -> None:
         """
         Setup a route of type POST
@@ -251,13 +268,17 @@ class WebApp(object):
           raw (bool): indicates if post-processing (jinja, json, etc) is needed or not
 
         """
-        if raw:
-            fn = controller
+        if raw:  # it returns the response itself
+            fn = cast(Handler, controller)
         else:
             fn = self._prepare_controller(controller, template)
         self.app.router.add_post(path, fn)
 
-    def _prepare_controller(self, controller: Coroutine, template: str) -> None:
+    def _prepare_controller(
+        self,
+        controller: Callable[[aioweb.Request], Awaitable[Any]],
+        template: str | None,
+    ) -> Handler:
         """
         Wraps the controller wether to render a jinja template or to return a json response (if template is None)
         Args:
@@ -268,24 +289,24 @@ class WebApp(object):
             coroutine: a wrapped coroutine of the controller
         """
         if template:
-            fn = with_template(template)(controller)
-        else:
-            fn = self._parse_json_response(controller)
-        return fn
+            return with_template(template)(controller)
+        return self._parse_json_response(controller)
 
     @staticmethod
-    def _parse_json_response(func):
-        async def wrapper(*args, **kwargs):
+    def _parse_json_response(
+        func: Callable[P, Awaitable[Any]],
+    ) -> Callable[P, Awaitable[aioweb.Response]]:
+        async def wrapper(*args: P.args, **kwargs: P.kwargs) -> aioweb.Response:
             result = await func(*args, **kwargs)
             return aioweb.json_response(data=result, content_type="application/json")
 
         return wrapper
 
     @staticmethod
-    def timeago(date):
+    def timeago(date: datetime.datetime) -> str:
         return timeago.format(date, datetime.datetime.now())
 
-    async def agent_processor(self, request):
+    async def agent_processor(self, request: aioweb.Request) -> dict[str, Any]:
         messages = [
             (self.timeago(m[0]), m[1]) for m in self.agent.traces.received(limit=5)
         ]
@@ -299,8 +320,8 @@ class WebApp(object):
     # Default controllers for agent
 
     @with_template("internal_tpl_index.html")
-    async def index(self, request):
-        contacts = []
+    async def index(self, request: aioweb.Request) -> dict[str, Any]:
+        contacts: list[dict[str, Any]] = []
         for jid, c in self.agent.presence.get_contacts().items():
             # a contact may have sent no presence yet (e.g. it is offline)
             presence = c.current_presence
@@ -322,10 +343,10 @@ class WebApp(object):
         return {"contacts": contacts}
 
     @with_template("internal_tpl_index.html")
-    async def stop_agent(self, request):
+    async def stop_agent(self, request: aioweb.Request) -> dict[str, Any]:
         return {"stopping": True}
 
-    async def stop_now(self, request):
+    async def stop_now(self, request: aioweb.Request) -> aioweb.Response:
         logger.warning("Stopping agent from web interface.")
         # stop() waits for the web server to finish its requests (this one too):
         # it is run apart, after answering
@@ -333,12 +354,12 @@ class WebApp(object):
         return aioweb.json_response({})
 
     @with_template("internal_tpl_messages.html")
-    async def get_messages(self, request):
+    async def get_messages(self, request: aioweb.Request) -> dict[str, Any]:
         messages = [(self.timeago(m[0]), m[1]) for m in self.agent.traces.received()]
         return {"messages": messages}
 
     @with_template("internal_tpl_behaviour.html")
-    async def get_behaviour(self, request):
+    async def get_behaviour(self, request: aioweb.Request) -> dict[str, Any]:
         behaviour_str = f"{request.match_info['behaviour_type']}/{request.match_info['behaviour_class']}"
         behaviour = self._get_behaviour(behaviour_str)
         messages = [
@@ -347,14 +368,14 @@ class WebApp(object):
         ]
         return {"behaviour": behaviour, "bmessages": messages}
 
-    async def kill_behaviour(self, request):
+    async def kill_behaviour(self, request: aioweb.Request) -> NoReturn:
         behaviour_str = f"{request.match_info['behaviour_type']}/{request.match_info['behaviour_class']}"
         behaviour = self._get_behaviour(behaviour_str)
         behaviour.kill()
         raise aioweb.HTTPFound("/spade")
 
     @with_template("internal_tpl_agent.html")
-    async def get_agent(self, request):
+    async def get_agent(self, request: aioweb.Request) -> dict[str, Any]:
         agent_jid = request.match_info["agentjid"]
         agent_messages = [
             (self.timeago(m[0]), m[1]) for m in self.agent.traces.filter(to=agent_jid)
@@ -377,7 +398,7 @@ class WebApp(object):
 
         return {"amessages": agent_messages, "ajid": agent_jid, "contact": contact}
 
-    async def unsubscribe_agent(self, request):
+    async def unsubscribe_agent(self, request: aioweb.Request) -> NoReturn:
         try:
             agent_jid = request.match_info["agentjid"]
             self.agent.presence.unsubscribe(str(JID(agent_jid).bare))
@@ -385,10 +406,10 @@ class WebApp(object):
             logger.error(e)
         raise aioweb.HTTPFound("/spade")
 
-    async def send_agent(self, request):
+    async def send_agent(self, request: aioweb.Request) -> NoReturn:
         agent_jid = request.match_info["agentjid"]
         form = await request.post()
-        body = form["message"]
+        body = str(form["message"])
         logger.info("Sending message to {}: {}".format(agent_jid, body))
         msg = Message(to=agent_jid, sender=str(self.agent.jid), body=body)
         slixmpp_msg = msg.prepare(self.agent.client)
@@ -403,7 +424,7 @@ class WebApp(object):
             raise aioweb.HTTPNotFound(text=f"Behaviour {behaviour_str} not found")
         return behaviour
 
-    def find_behaviour(self, behaviour_str: str) -> type[CyclicBehaviour] | None:
+    def find_behaviour(self, behaviour_str: str) -> CyclicBehaviour | None:
         behav = None
         for behaviour in self.agent.behaviours:
             if str(behaviour) == behaviour_str:

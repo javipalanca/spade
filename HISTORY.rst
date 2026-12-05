@@ -73,6 +73,13 @@ History
   ``slixmpp-multiplatform`` is installed, uninstall it before upgrading SPADE (uninstalling it afterwards removes the
   files of ``slixmpp``, which can be restored with ``pip install --force-reinstall slixmpp`` or
   ``uv sync --reinstall-package slixmpp``). A ``uv sync`` from the old to the new version does it right.
+* Type hints: every function and method of SPADE is annotated, and the package has a ``py.typed`` marker, so type
+  checkers (mypy, pyright) use them in the projects that use SPADE. Some wrong hints were fixed (e.g.
+  ``Agent.remove_behaviour()`` takes a behaviour, not its class; ``Message.from_node()`` returns a message;
+  ``PresenceManager.get_presence()`` may return ``None``). ``make typecheck`` runs mypy.
+* An ``FSMBehaviour`` without an initial state is killed with a ``NotValidState`` exit code ("The FSM has no initial
+  state"): it failed with ``KeyError: None``.
+* The contacts read from the roster have a ``JID`` in ``Contact.jid`` (it was a ``str``), as the other contacts.
 * Requires PyJabber 0.5.0 or later.
 * Updated dependencies, to the latest versions that work in Python 3.11 to 3.14: aiohttp 3.14.5, rich 15.0.0,
   packaging 26.4 (it was pinned to an exact version), uvloop 0.23.0 (0.21 could not be imported in Python 3.14, which

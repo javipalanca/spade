@@ -1166,6 +1166,26 @@ async def test_fsm_bad_state():
     await agent.stop()
 
 
+async def test_fsm_without_initial_state():
+    class StateOne(State):
+        async def run(self):
+            pass
+
+    fsm_ = FSMBehaviour()
+    fsm_.add_state(STATE_ONE, StateOne())  # no initial state
+
+    agent = MockedAgentFactory()
+    await agent.start(auto_register=False)
+    agent.add_behaviour(fsm_)
+
+    await fsm_.join()
+    assert fsm_.is_killed()
+    assert isinstance(fsm_.exit_code, NotValidState)
+    assert "no initial state" in str(fsm_.exit_code)
+
+    await agent.stop()
+
+
 async def test_fsm_bad_transition():
     class StateOne(State):
         async def run(self):

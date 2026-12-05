@@ -1,4 +1,5 @@
 import logging
+from typing import Self
 
 from slixmpp import ClientXMPP
 from slixmpp.plugins.xep_0004.stanza.form import Form
@@ -22,14 +23,14 @@ class MessageBase(object):
         body: str | None = None,
         thread: str | None = None,
         metadata: dict[str, str] | None = None,
-    ):
+    ) -> None:
         self.sent = False
-        self.to = to  # type: ignore
-        self.sender = sender  # type: ignore
+        self.to = to
+        self.sender = sender
         self.body = body
         self.thread = thread
 
-        self.metadata = metadata  # type: ignore
+        self.metadata = metadata
 
     @property
     def metadata(self) -> dict[str, str]:
@@ -163,7 +164,7 @@ class MessageBase(object):
         self._thread = value
 
     @classmethod
-    def from_node(cls, node: SlixmppMessage) -> type["MessageBase"]:
+    def from_node(cls, node: SlixmppMessage) -> Self:
         """
         Creates a new spade.message.Message from a slixmpp.stanza.Message
 
@@ -235,13 +236,13 @@ class MessageBase(object):
         return self._metadata[key] if key in self._metadata else None
 
     @staticmethod
-    def empty_jid(jid: JID):
+    def empty_jid(jid: JID) -> bool:
         return not jid.bare and not jid.domain and not jid.resource
 
-    def empty_to(self):
+    def empty_to(self) -> bool:
         return self.empty_jid(self.to)
 
-    def empty_sender(self):
+    def empty_sender(self) -> bool:
         return self.empty_jid(self.sender)
 
     def match(self, message: "MessageBase") -> bool:
@@ -280,7 +281,7 @@ class MessageBase(object):
         """ """
         return id(self)
 
-    def __eq__(self, other: object):
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, Message):
             return False
         return self.match(other) and other.match(self)

@@ -34,6 +34,17 @@ async def test_web():
     await agent.stop()
 
 
+async def test_is_started():
+    agent = MockedAgentFactory()
+    await agent.start(auto_register=False)
+    assert not agent.web.is_started()
+
+    agent.web.start(port=10001)
+    assert agent.web.is_started()
+
+    await agent.stop()
+
+
 async def test_default_template_path():
     agent = Agent("jid@server", "password")
 

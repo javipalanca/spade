@@ -86,10 +86,11 @@ Ready to contribute? Here's how to set up `spade` for local development.
 
    Now you can make your changes locally.
 
-5. When you're done making changes, check that your changes pass the linter and the tests. The tests need an XMPP
-   server: run ``make xmpp-server`` (``uv run spade run --memory``) in another terminal. Then::
+5. When you're done making changes, check that your changes pass the linter, the type checker and the tests. The
+   tests need an XMPP server: run ``make xmpp-server`` (``uv run spade run --memory``) in another terminal. Then::
 
     $ make lint
+    $ make typecheck
     $ make test
     $ make test-all
 
@@ -98,6 +99,7 @@ Ready to contribute? Here's how to set up `spade` for local development.
 
     $ uv run ruff check spade tests
     $ uv run ruff format --check spade tests
+    $ uv run mypy
     $ uv run pytest
 
 6. Commit your changes and push your branch to GitHub::
