@@ -527,13 +527,14 @@ class Behaviour(object, metaclass=ABCMeta):
         and then ``on_end()`` is run. A killed behaviour does not wait (e.g. in its
         ``on_end()``): ``receive()`` returns the first message, or None.
 
-        .. warning:: ``receive()`` without timeout does not wait: calling it in a
-            loop (e.g. in the ``run()`` of a CyclicBehaviour) with an empty mailbox
-            keeps the CPU busy. Use a timeout to wait for the messages.
+        Warning:
+            ``receive()`` without timeout does not wait: calling it in a loop (e.g.
+            in the ``run()`` of a CyclicBehaviour) with an empty mailbox keeps the
+            CPU busy. Use a timeout to wait for the messages.
 
         Args:
             timeout (float, optional): maximum number of seconds to wait
-              (``math.inf``: no limit; None or 0: no wait)
+                (``math.inf``: no limit; None or 0: no wait)
 
         Returns:
             spade.message.Message: a Message or None
@@ -739,7 +740,7 @@ class PeriodicBehaviour(CyclicBehaviour, metaclass=ABCMeta):
         Args:
             period (float): interval of the behaviour in seconds
             start_at (datetime.datetime): whether to start the behaviour with an offset
-              (naive, in local time, or timezone aware)
+                (naive, in local time, or timezone aware)
         """
         super().__init__()
         self._period: timedelta
@@ -807,7 +808,7 @@ class TimeoutBehaviour(OneShotBehaviour, metaclass=ABCMeta):
 
         Args:
             start_at (datetime.datetime): when to start the behaviour (naive, in
-              local time, or timezone aware)
+                local time, or timezone aware)
         """
         super().__init__()
 

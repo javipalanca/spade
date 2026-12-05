@@ -34,11 +34,6 @@ filename = "spade/templates/internal_tpl_base.html"
 search = "<b>Version</b> {current_version}"
 replace = "<b>Version</b> {new_version}"
 
-[[tool.bumpversion.files]]
-filename = "docs/usage.rst"
-search = "Version: {current_version}"
-replace = "Version: {new_version}"
-
 [tool.bumpversion.parts.release]
 optional_value = "placeholder"
 values = [

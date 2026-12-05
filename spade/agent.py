@@ -127,8 +127,8 @@ class Agent(object):
         Args:
             auto_register (bool): register the agent in the server (Default value = True)
             timeout (float, optional): seconds to wait for the connection to the
-              XMPP server, retrying, before raising ``ConnectionFailure``
-              (None: no limit) (Default value = 10.0)
+                XMPP server, retrying, before raising ``ConnectionFailure``
+                (None: no limit) (Default value = 10.0)
 
         Returns:
             None
