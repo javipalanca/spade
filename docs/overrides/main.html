@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{#- only the develop docs show the announcement bar (an empty block hides it) -#}
+{% block announce -%}
+  {%- if config.extra.docs_channel == "develop" -%}
+    You are reading the <strong>development</strong> docs of SPADE.
+    For the latest release, see the <a href="{{ config.extra.stable_docs_url }}">stable docs</a>.
+  {%- endif -%}
+{%- endblock %}

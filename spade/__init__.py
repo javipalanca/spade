@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 import asyncio
 import logging
-from typing import Union, List
 
 from . import agent
 from . import behaviour
@@ -13,26 +12,38 @@ from .container import run_container as run  # noqa: F401
 
 __author__ = """Javi Palanca"""
 __email__ = "jpalanca@gmail.com"
-__version__ = "4.1.4"
+__version__ = "4.2.0"
 
 __all__ = ["agent", "behaviour", "fipa_message", "message", "template"]
 
 logger = logging.getLogger("SPADE")
 
 
-async def wait_until_finished(agents: Union[List[AgentType], AgentType]) -> None:
+async def wait_until_finished(agents: list[AgentType] | AgentType) -> None:
+    """
+    Waits until the agents are stopped (e.g. by themselves, or with ctrl+C).
+
+    If the wait is cancelled (e.g. when ``spade.run()`` ends with ctrl+C), the agents
+    that are still alive are stopped.
+
+    Args:
+        agents (Agent | list[Agent]): an agent or a list of agents.
+    """
     if not isinstance(agents, list):
         agents = [agents]
     try:
-        while any([ag.is_alive() for ag in agents]):
-            await asyncio.sleep(1)
-    except KeyboardInterrupt:
-        logger.warning("Keyboard interrupt received. Stopping SPADE...")
-    finally:
+        await asyncio.gather(*[ag._wait_until_stopped() for ag in agents])
+    finally:  # e.g. cancelled: the agents are stopped
         await asyncio.gather(*[a.stop() for a in agents if a.is_alive()])
 
 
-async def start_agents(agents: List[AgentType]) -> None:
+async def start_agents(agents: list[AgentType]) -> None:
+    """
+    Starts several agents concurrently (with the default arguments of ``start()``).
+
+    Args:
+        agents (list[Agent]): the agents to start.
+    """
     if not isinstance(agents, list):
         agents = [agents]
     await asyncio.gather(*[ag.start() for ag in agents])

@@ -1,14 +1,15 @@
 # coding=utf-8
 import datetime
 import itertools
-from typing import List, Optional, Tuple
+from collections import deque
+from typing import cast
 
 from slixmpp import JID
 
 from .message import Message
 
 
-def _agent_in_msg(agent, msg):
+def _agent_in_msg(agent: JID, msg: Message) -> bool:
     to = msg.to.bare if msg.to else None
     sender = msg.sender.bare if msg.sender else None
     return to == agent or sender == agent
@@ -17,17 +18,28 @@ def _agent_in_msg(agent, msg):
 class TraceStore(object):
     """Stores and allows queries about events."""
 
-    __slots__ = ("size", "store")
+    __slots__ = ("store",)
 
-    def __init__(self, size: int):
-        self.size = size
-        self.store = []
+    def __init__(self, size: int) -> None:
+        # newest event first; the oldest ones are dropped beyond ``size``
+        self.store: deque[tuple[datetime.datetime, Message, str | None]] = deque(
+            maxlen=size
+        )
+
+    @property
+    def size(self) -> int:
+        """Maximum number of events stored (the oldest ones are dropped)."""
+        return cast(int, self.store.maxlen)  # the store is always created with a maxlen
+
+    @size.setter
+    def size(self, value: int) -> None:
+        self.store = deque(itertools.islice(self.store, value), maxlen=value)
 
     def reset(self) -> None:
         """Resets the trace store"""
-        self.store = []
+        self.store.clear()
 
-    def append(self, event: Message, category: Optional[str] = None) -> None:
+    def append(self, event: Message, category: str | None = None) -> None:
         """
         Adds a new event to the trace store.
         The event may hava a category
@@ -37,10 +49,7 @@ class TraceStore(object):
           category (str, optional): a category to classify the event (Default value = None)
 
         """
-        date = datetime.datetime.now()
-        self.store.insert(0, (date, event, category))
-        if len(self.store) > self.size:
-            del self.store[-1]
+        self.store.appendleft((datetime.datetime.now(), event, category))
 
     def len(self) -> int:
         """
@@ -53,8 +62,8 @@ class TraceStore(object):
         return len(self.store)
 
     def all(
-        self, limit: Optional[int] = None
-    ) -> List[Tuple[datetime.datetime, Message, Optional[str]]]:
+        self, limit: int | None = None
+    ) -> list[tuple[datetime.datetime, Message, str | None]]:
         """
         Returns all the events, until a limit if defined
 
@@ -65,11 +74,11 @@ class TraceStore(object):
           list: a list of events
 
         """
-        return self.store[:limit][::-1]
+        return list(itertools.islice(self.store, limit))[::-1]
 
     def received(
-        self, limit: Optional[int] = None
-    ) -> List[Tuple[datetime.datetime, Message, Optional[str]]]:
+        self, limit: int | None = None
+    ) -> list[tuple[datetime.datetime, Message, str | None]]:
         """
         Returns all the events that have been received (excluding sent events), until a limit if defined
 
@@ -88,10 +97,10 @@ class TraceStore(object):
 
     def filter(
         self,
-        limit: Optional[int] = None,
-        to: Optional[str] = None,
-        category: Optional[str] = None,
-    ) -> List[Tuple[datetime.datetime, Message, Optional[str]]]:
+        limit: int | None = None,
+        to: str | None = None,
+        category: str | None = None,
+    ) -> list[tuple[datetime.datetime, Message, str | None]]:
         """
         Returns the events that match the filters
 
@@ -104,23 +113,13 @@ class TraceStore(object):
           list: a list of filtered events
 
         """
-        if category and not to:
-            msg_slice = itertools.islice(
-                (x for x in self.store if x[2] == category), limit
-            )
-        elif to and not category:
-            to = JID(to)
-            msg_slice = itertools.islice(
-                (x for x in self.store if _agent_in_msg(to, x[1])), limit
-            )
-        elif to and category:
-            to = JID(to)
-            msg_slice = itertools.islice(
-                (x for x in self.store if _agent_in_msg(to, x[1]) and x[2] == category),
-                limit,
-            )
-        else:
-            msg_slice = self.all(limit=limit)
-            return msg_slice
-
-        return list(msg_slice)[::-1]
+        if not to and not category:
+            return self.all(limit=limit)
+        jid = JID(to) if to else None
+        events = (
+            x
+            for x in self.store
+            if (jid is None or _agent_in_msg(jid, x[1]))
+            and (not category or x[2] == category)
+        )
+        return list(itertools.islice(events, limit))[::-1]

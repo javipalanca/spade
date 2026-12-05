@@ -1,7 +1,7 @@
+import ipaddress
 import sys
 import click
 import spade
-import socket
 
 from pyjabber.server import Server
 from pyjabber.server_parameters import Parameters
@@ -9,24 +9,46 @@ from rich.console import Console
 from rich.panel import Panel
 from loguru import logger
 
-
-def check_port_in_use(port, host="0.0.0.0"):
-    """Checks if a port is in use"""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        result = s.connect_ex((host, port))
-        return result == 0
+from spade.container import check_port_in_use
 
 
-def create_cli():
+def validate_bind(
+    ctx: click.Context, param: click.Parameter, addresses: tuple[str, ...]
+) -> list[str]:
+    """The listening addresses: IPv4 or host names (pyjabber listens on IPv4)."""
+    for address in addresses:
+        try:
+            ipv6 = ipaddress.ip_address(address).version == 6
+        except ValueError:  # a host name
+            continue
+        if ipv6:
+            raise click.BadParameter(
+                f"{address} is an IPv6 address: the server listens on IPv4 addresses."
+            )
+    return list(addresses)
+
+
+def create_cli() -> click.Group:
     """Factory function to create the CLI"""
 
     @click.group()
-    def cli():
+    def cli() -> None:
         """SPADE command line tool"""
         pass
 
     @cli.command()
-    @click.option("--host", default="0.0.0.0", help="Server host")
+    @click.option(
+        "--host",
+        default="localhost",
+        show_default=True,
+        help="XMPP domain of the server: the agents' JIDs are name@<host>",
+    )
+    @click.option(
+        "--bind",
+        multiple=True,
+        callback=validate_bind,
+        help="IPv4 address to listen on (repeatable). By default, the host and the local IP",
+    )
     @click.option("--client_port", default=5222, help="Client port")
     @click.option("--server_port", default=5269, help="Server port")
     @click.option("--debug", is_flag=True, default=False, help="Enables debug mode")
@@ -47,14 +69,33 @@ def create_cli():
     @click.option(
         "--memory", is_flag=True, default=False, help="Use an in-memory database"
     )
-    def run(host, client_port, server_port, debug, timeout, db, purge, memory):
+    def run(
+        host: str,
+        bind: list[str],
+        client_port: int,
+        server_port: int,
+        debug: bool,
+        timeout: int,
+        db: str,
+        purge: bool,
+        memory: bool,
+    ) -> None:
         """Launch an XMPP server"""
-        if check_port_in_use(client_port, host):
-            click.echo(f"Error: The port {client_port} is already in use.")
-            sys.exit(1)
-        if check_port_in_use(server_port, host):
-            click.echo(f"Error: The port {server_port} is already in use.")
-            sys.exit(1)
+        if host == "0.0.0.0":
+            # Up to SPADE 4.1.4 the host was also the listening address. Now it is
+            # the XMPP domain, and 0.0.0.0 would leave agent@localhost unreachable.
+            click.echo(
+                "Warning: --host is the XMPP domain of the server. "
+                "Using --host localhost --bind 0.0.0.0 instead of --host 0.0.0.0."
+            )
+            host = "localhost"
+            bind = bind or ["0.0.0.0"]
+
+        for address in bind or [host]:
+            for port in (client_port, server_port):
+                if check_port_in_use(port, address):
+                    click.echo(f"Error: The port {port} is already in use.")
+                    sys.exit(1)
 
         logger.remove()
         if debug:
@@ -72,6 +113,7 @@ def create_cli():
         server = Server(
             Parameters(
                 host=host,
+                bind_addresses=bind or None,
                 client_port=client_port,
                 server_port=server_port,
                 connection_timeout=timeout,
@@ -86,7 +128,7 @@ def create_cli():
         loop = container.loop
         loop.run_until_complete(server.start())
 
-    def print_spade_info():
+    def print_spade_info() -> None:
         """Prints SPADE information"""
 
         console = Console()
@@ -115,7 +157,7 @@ def create_cli():
         )
 
     @cli.command()
-    def version():
+    def version() -> None:
         """Displays the SPADE version"""
         click.echo(spade.__version__)
 

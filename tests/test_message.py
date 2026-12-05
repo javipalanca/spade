@@ -142,7 +142,8 @@ def test_body_is_string():
 
 
 def test_body_is_none():
-    Message(body=None)
+    assert Message(body=None).body == ""
+    assert Message().body == ""
 
 
 def test_body_is_not_string():
@@ -162,8 +163,9 @@ def test_body_set_not_string():
 
 
 def test_body_set_none():
-    msg = Message()
+    msg = Message(body="body")
     msg.body = None
+    assert msg.body == ""
 
 
 def test_to_is_string():
@@ -253,3 +255,70 @@ def test_thread_set_none():
 def test_sender_empty_true():
     msg = Message()
     assert msg.empty_sender()
+
+
+def xmpp_round_trip(msg: Message) -> Message:
+    """Sends the message through slixmpp stanzas (what XMPP delivers)."""
+    return Message.from_node(msg.prepare(slixmpp.ClientXMPP("a@localhost", "x")))
+
+
+def test_thread_without_metadata_survives_xmpp():
+    msg = Message(to="b@localhost", sender="a@localhost", body="hi", thread="T1")
+    stanza = msg.prepare(slixmpp.ClientXMPP("a@localhost", "x"))
+    assert stanza["thread"] == "T1"  # the standard <thread/> element
+    assert xmpp_round_trip(msg).thread == "T1"
+
+
+def test_thread_with_metadata_survives_xmpp():
+    msg = Message(to="b@localhost", thread="T1", metadata={"performative": "inform"})
+    received = xmpp_round_trip(msg)
+    assert received.thread == "T1"
+    assert received.metadata == {"performative": "inform"}
+
+
+def test_thread_from_old_spade_form_field():
+    # SPADE < 4.2 sent the thread only as a field of the metadata form
+    node = slixmppMessage()
+    form = Form()
+    form["type"] = "form"
+    form.add_field(var="performative", ftype="text-single", value="inform")
+    form.add_field(var="_thread_node", ftype="text-single", value="T-old")
+    form["title"] = SPADE_X_METADATA
+    node.append(form)
+    msg = Message.from_node(node)
+    assert msg.thread == "T-old"
+    assert msg.metadata == {"performative": "inform"}
+
+
+def test_form_field_without_var_is_ignored():
+    node = slixmppMessage()
+    form = Form()
+    form["title"] = SPADE_X_METADATA
+    form.add_field(var="performative", ftype="text-single", value="inform")
+    node.append(form)
+    for field in node.xml.iter("{jabber:x:data}field"):
+        del field.attrib["var"]
+    assert Message.from_node(node).metadata == {}
+
+
+def test_metadata_property():
+    msg = Message(metadata={"a": "1"})
+    assert msg.metadata == {"a": "1"}
+    msg.metadata = {"b": "2"}
+    assert msg.get_metadata("b") == "2" and msg.get_metadata("a") is None
+    msg.metadata = None
+    assert msg.metadata == {}
+    with pytest.raises(TypeError):
+        msg.metadata = {"a": 1}
+
+
+def test_metadata_dict_is_copied():
+    metadata = {"k": "v"}
+    a, b = Message(metadata=metadata), Message(metadata=metadata)
+    a.set_metadata("x", "1")
+    assert b.metadata == {"k": "v"} and metadata == {"k": "v"}
+
+
+def test_a_message_is_not_equal_to_other_types(message):
+    assert message != "message body"
+    assert not (message == object())

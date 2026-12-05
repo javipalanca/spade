@@ -1,4 +1,5 @@
 import asyncio
+import pytest
 from unittest.mock import AsyncMock, MagicMock, Mock
 
 from slixmpp import JID
@@ -137,3 +138,386 @@ async def test_cancel_tasks():
     await agent.stop()
 
     assert not behav.has_finished
+
+
+async def test_receiver_gets_a_copy_of_the_message():
+    sender = MockedAgentFactory(jid="copy_sender@localhost")
+    receiver = MockedAgentFactory(jid="copy_receiver@localhost")
+    received = []
+
+    class Receive(OneShotBehaviour):
+        async def run(self):
+            received.append(await self.receive(timeout=5))
+
+    class Send(OneShotBehaviour):
+        async def run(self):
+            await self.send(self.msg)
+
+    receive = Receive()
+    receiver.add_behaviour(receive)
+    await receiver.start(auto_register=False)
+    await sender.start(auto_register=False)
+
+    send = Send()
+    send.msg = Message(
+        to="copy_receiver@localhost", body="hi", thread="t", metadata={"k": "v"}
+    )
+    sender.add_behaviour(send)
+    await receive.join()
+
+    msg = received[0]
+    assert msg is not send.msg
+    assert msg == send.msg and msg.thread == "t"
+    assert send.msg.sent and not msg.sent
+    msg.set_metadata("k", "changed")  # the receiver does not change the sender's
+    assert send.msg.get_metadata("k") == "v"
+    # the receiver lists it among its received messages (it was marked as sent)
+    assert [m for _, m, _ in receiver.traces.received()] == [msg]
+
+    await sender.stop()
+    await receiver.stop()
+
+
+def test_copy_keeps_the_attributes_of_subclasses():
+    class MyMessage(Message):
+        pass
+
+    msg = MyMessage(to="a@b", body="x")
+    msg.extra = 42
+    copy = msg._copy()
+    assert type(copy) is MyMessage and copy.extra == 42 and copy is not msg
+
+
+def test_run_raises_the_exception_of_main_after_stopping(tmp_path):
+    """spade.run() used to log one line and end with exit code 0."""
+    import subprocess
+    import sys
+    import textwrap
+
+    script = tmp_path / "main.py"
+    script.write_text(
+        textwrap.dedent(
+            """
+            import spade
+            from spade.agent import Agent
+
+            class Stopping(Agent):
+                async def stop(self, timeout=5.0):
+                    print("agent stopped")
+                    await super().stop(timeout)
+
+            async def main():
+                Stopping("run_error@localhost", "x")
+                raise ValueError("boom in main")
+
+            spade.run(main())
+            print("not reached")
+            """
+        )
+    )
+    result = subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 1
+    assert "agent stopped" in result.stdout and "not reached" not in result.stdout
+    assert "ValueError: boom in main" in result.stderr
+    assert result.stderr.count("Traceback") == 1
+
+
+def test_container_is_a_singleton():
+    assert Container() is Container()
+
+
+async def test_reset_keeps_the_running_loop():
+    container = Container()
+    container.reset()
+    assert container.loop is asyncio.get_running_loop()
+    assert Container().loop is container.loop
+
+
+def _run_script(tmp_path, code):
+    import subprocess
+    import sys
+    import textwrap
+
+    script = tmp_path / "main.py"
+    script.write_text(textwrap.dedent(code))
+    return subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, timeout=60
+    )
+
+
+def test_run_does_not_use_the_deprecated_loop_policies(tmp_path):
+    # asyncio.set_event_loop_policy() is deprecated in Python 3.14
+    result = _run_script(
+        tmp_path,
+        """
+        import asyncio
+        import warnings
+        warnings.filterwarnings(
+            "error", message=".*event_loop_policy", category=DeprecationWarning
+        )
+
+        def fail(policy):
+            raise AssertionError("set_event_loop_policy() called")
+
+        asyncio.set_event_loop_policy = fail  # in any Python version
+        import spade
+
+        async def main():
+            print("main run")
+
+        spade.run(main())
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "main run" in result.stdout
+
+
+def test_run_uses_uvloop_if_available(tmp_path):
+    import sys
+
+    if sys.platform == "win32":
+        pytest.skip("uvloop is not available on Windows")
+    try:
+        import uvloop  # noqa: F401
+    except ImportError:  # e.g. uvloop < 0.22 in Python 3.14
+        pytest.skip("uvloop cannot be imported")
+    result = _run_script(
+        tmp_path,
+        """
+        import asyncio
+        import spade
+
+        async def main():
+            print(type(asyncio.get_running_loop()).__module__)
+
+        spade.run(main())
+        # the global event loop policy is not changed
+        print(type(asyncio.new_event_loop()).__module__)
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["uvloop", "asyncio.unix_events"]
+
+
+def test_get_or_create_eventloop_reuses_the_previous_loop_if_open():
+    from spade.container import get_or_create_eventloop
+
+    previous = asyncio.new_event_loop()
+    try:
+        assert get_or_create_eventloop(previous) is previous
+    finally:
+        previous.close()
+    loop = get_or_create_eventloop(previous)
+    try:
+        assert loop is not previous and not loop.is_closed()
+    finally:
+        asyncio.set_event_loop(None)
+        loop.close()
+
+
+def test_run_without_uvloop_uses_the_asyncio_loop(tmp_path):
+    result = _run_script(
+        tmp_path,
+        """
+        import asyncio
+        import sys
+        # import uvloop / winloop raise ImportError
+        sys.modules["uvloop"] = sys.modules["winloop"] = None
+        import spade
+
+        async def main():
+            print(type(asyncio.get_running_loop()).__module__)
+
+        spade.run(main())
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split()[0].startswith("asyncio")
+
+
+def test_run_cancels_the_pending_tasks(tmp_path):
+    result = _run_script(
+        tmp_path,
+        """
+        import asyncio
+        import spade
+
+        async def forever():
+            try:
+                await asyncio.sleep(1000)
+            except asyncio.CancelledError:
+                print("task cancelled")
+                raise
+
+        async def main():
+            asyncio.get_running_loop().create_task(forever())
+            await asyncio.sleep(0)
+
+        spade.run(main())
+        print("loop closed")
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["task", "cancelled", "loop", "closed"]
+
+
+def test_run_stops_spade_on_keyboard_interrupt(tmp_path):
+    result = _run_script(
+        tmp_path,
+        """
+        import spade
+
+        async def main():
+            raise KeyboardInterrupt
+
+        spade.run(main())
+        print("stopped")
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Stopping SPADE" in result.stderr
+    assert "stopped" in result.stdout
+
+
+async def test_start_agents_accepts_a_single_agent():
+    import spade
+
+    agent = MockedAgentFactory()
+    await spade.start_agents(agent)
+    assert agent.is_alive()
+    await agent.stop()
+
+
+def _free_port():
+    """A free port below the ephemeral range, which outgoing connections use."""
+    import random
+    import socket
+
+    while True:
+        port = random.randint(20000, 32000)
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+
+
+def test_run_with_the_embedded_server_in_other_ports(tmp_path):
+    """The embedded server and the agents in ports that are not the default ones."""
+    for _ in range(3):  # again if another process takes a port in the meantime
+        client_port, server_port = _free_port(), _free_port()
+        result = _embedded_server_script(tmp_path, client_port, server_port)
+        if "already in use" not in result.stderr:
+            break
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["received:", "hello", "done"]
+
+
+def _embedded_server_script(tmp_path, client_port, server_port):
+    return _run_script(
+        tmp_path,
+        f"""
+        import spade
+        from spade.agent import Agent
+        from spade.behaviour import OneShotBehaviour
+        from spade.message import Message
+
+        class Receiver(Agent):
+            class Recv(OneShotBehaviour):
+                async def run(self):
+                    msg = await self.receive(timeout=10)
+                    print("received:", msg.body if msg else None)
+                    await self.agent.stop()
+
+            async def setup(self):
+                self.add_behaviour(self.Recv())
+
+        async def main():
+            receiver = Receiver("receiver@localhost", "x", port={client_port})
+            sender = Agent("sender@localhost", "x", port={client_port})
+            await receiver.start()
+            await sender.start()
+            await sender.send(Message(to="receiver@localhost", body="hello"))
+            await spade.wait_until_finished(receiver)
+
+        # PyJabber runs processes: in Python 3.14 they import this module again
+        if __name__ == "__main__":
+            spade.run(
+                main(),
+                embedded_xmpp_server=True,
+                xmpp_server_options={{
+                    "client_port": {client_port}, "server_port": {server_port}
+                }},
+            )
+            print("done")
+        """,
+    )
+
+
+def test_run_with_the_embedded_server_in_a_port_in_use():
+    import errno
+    import socket
+
+    from spade.container import run_container
+
+    async def main():
+        pass  # pragma: no cover (not run)
+
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = busy.getsockname()[1]
+        with pytest.raises(OSError, match=f"The port {port} .* already in use") as e:
+            run_container(
+                main(),
+                embedded_xmpp_server=True,
+                xmpp_server_options={"client_port": port},
+            )
+    assert e.value.errno == errno.EADDRINUSE
+
+
+def test_xmpp_server_options_need_the_embedded_server():
+    from spade.container import run_container
+
+    async def main():
+        pass  # pragma: no cover (not run)
+
+    with pytest.raises(ValueError, match="embedded_xmpp_server=True"):
+        run_container(main(), xmpp_server_options={"client_port": 6222})
+
+
+def test_run_when_the_embedded_server_cannot_listen(tmp_path):
+    """The port is taken after the check: PyJabber raises SystemExit."""
+    result = _run_script(
+        tmp_path,
+        """
+        import socket
+        import spade
+        import spade.container
+
+        spade.container.check_port_in_use = lambda port, host: False
+        busy = socket.socket()
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+
+        async def main():
+            print("main run")
+
+        try:
+            spade.run(
+                main(),
+                embedded_xmpp_server=True,
+                xmpp_server_options={"client_port": busy.getsockname()[1]},
+            )
+        except RuntimeError as e:
+            print("error:", e)
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "main run" not in result.stdout
+    assert "error: The embedded XMPP server could not start" in result.stdout
+    assert "never retrieved" not in result.stderr
+    assert "never awaited" not in result.stderr

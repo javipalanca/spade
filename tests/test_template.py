@@ -348,3 +348,18 @@ def test_xor_value_error():
 
     with pytest.raises(TypeError):
         assert Template() ^ object()
+
+
+def test_template_to_string():
+    template = Template(
+        to="to@localhost", sender="sender@localhost", thread="t1", body="hello"
+    )
+    template.set_metadata("performative", "inform")
+
+    assert str(template) == (
+        '<template to="to@localhost" from="sender@localhost" thread="t1" '
+        "metadata={'performative': 'inform'}>\nhello\n</template>"
+    )
+    assert str(Template()) == (
+        '<template to="" from="" thread="None" metadata={}></template>'
+    )

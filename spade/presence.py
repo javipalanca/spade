@@ -1,8 +1,13 @@
+import asyncio
+from collections.abc import Awaitable, Callable
 from enum import Enum
-from typing import Dict, Optional, Union
+from typing import TYPE_CHECKING, Any
 
 from slixmpp import JID
 from slixmpp.stanza import Presence
+
+if TYPE_CHECKING:
+    from .agent import Agent
 
 
 class ContactNotFound(Exception):
@@ -39,9 +44,9 @@ class PresenceInfo:
         self,
         presence_type: PresenceType,
         show: PresenceShow,
-        status: Optional[str] = "",
+        status: str | None = "",
         priority: int = 0,
-    ):
+    ) -> None:
         self.type = presence_type
         self.show = show
         self.status = status
@@ -50,7 +55,7 @@ class PresenceInfo:
     def is_available(self) -> bool:
         return self.type == PresenceType.AVAILABLE
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, PresenceInfo):
             return False
         return (
@@ -60,10 +65,10 @@ class PresenceInfo:
             and self.priority == other.priority
         )
 
-    def __ne__(self, other):
+    def __ne__(self, other: object) -> bool:
         return not self.__eq__(other)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"PresenceInfo(Type: {self.type}, Show: {self.show}, Status: {self.status}, Priority: {self.priority})"
 
     def __repr__(self) -> str:
@@ -82,29 +87,34 @@ class Contact:
         "last_presence",
     )
 
-    def __init__(self, jid: JID, name: str, subscription: str, ask: str, groups: list):
+    def __init__(
+        self, jid: JID, name: str, subscription: str, ask: str, groups: list[str]
+    ) -> None:
         self.jid = jid
         self.name = name
         self.subscription = subscription
         self.ask = ask
         self.groups = groups
-        self.resources: Dict[str, PresenceInfo] = {}
-        self.current_presence: Optional[PresenceInfo] = None
-        self.last_presence: Optional[PresenceInfo] = None
+        self.resources: dict[str, PresenceInfo] = {}
+        self.current_presence: PresenceInfo | None = None
+        self.last_presence: PresenceInfo | None = None
 
-    def update_presence(self, resource: str, presence_info: PresenceInfo):
+    def update_presence(self, resource: str, presence_info: PresenceInfo) -> None:
         # Update the current presence automatically based on priority
         if presence_info == self.resources.get(resource):
             return
         self.resources[resource] = presence_info
+        # an available resource wins over the unavailable ones, whatever priority
         new_presence = max(
-            self.resources.values(), key=lambda p: p.priority, default=None
+            self.resources.values(),
+            key=lambda p: (p.is_available(), p.priority),
+            default=None,
         )
         if new_presence != self.current_presence:
             self.last_presence = self.current_presence
             self.current_presence = new_presence
 
-    def get_presence(self, resource: Optional[str] = None) -> PresenceInfo:
+    def get_presence(self, resource: str | None = None) -> PresenceInfo:
         if resource:
             if resource in self.resources:
                 return self.resources[resource]
@@ -118,7 +128,7 @@ class Contact:
             f"No presence information available for contact {self.jid}."
         )
 
-    def update_subscription(self, subscription: str, ask: str):
+    def update_subscription(self, subscription: str, ask: str) -> None:
         self.subscription = subscription
         self.ask = ask
 
@@ -131,11 +141,19 @@ class Contact:
     def is_subscribed(self) -> bool:
         return self.subscription in ["both", "to"] or self.ask == "subscribe"
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Contact(JID: {self.jid}, Name: {self.name}, Presence: {self.current_presence})"
 
     def __repr__(self) -> str:
         return str(self)
+
+
+# a user callback of the presence manager may be a function or a coroutine function
+SubscriptionCallback = Callable[[str], Awaitable[None] | None]
+PresenceChangeCallback = Callable[
+    [str, PresenceInfo, PresenceInfo | None], Awaitable[None] | None
+]
+PresenceReceivedCallback = Callable[[Presence], Awaitable[None] | None]
 
 
 class PresenceManager:
@@ -153,10 +171,18 @@ class PresenceManager:
         "on_unavailable",
     )
 
-    def __init__(self, agent, approve_all: bool = False):
-        self.contacts: Dict[str, Contact] = {}
+    on_subscribe: SubscriptionCallback
+    on_subscribed: SubscriptionCallback
+    on_unsubscribe: SubscriptionCallback
+    on_unsubscribed: SubscriptionCallback
+    on_presence_received: PresenceReceivedCallback
+    on_available: PresenceChangeCallback
+    on_unavailable: PresenceChangeCallback
+
+    def __init__(self, agent: "Agent", approve_all: bool = False) -> None:
+        self.contacts: dict[str, Contact] = {}
         self.agent = agent
-        self.current_presence: Optional[PresenceInfo] = None
+        self.current_presence: PresenceInfo | None = None
         self.approve_all = approve_all
 
         callbacks = (
@@ -192,12 +218,18 @@ class PresenceManager:
         )
         self.agent.client.add_event_handler("roster_update", self.handle_roster_update)
 
+    def _call(self, callback: Callable[..., Any], *args: Any) -> None:
+        """Runs a user callback: a coroutine function is run as a task of the agent."""
+        result = callback(*args)
+        if asyncio.iscoroutine(result):
+            self.agent.submit(result)
+
     def is_available(self) -> bool:
         return (
             self.current_presence is not None and self.current_presence.is_available()
         )
 
-    def get_presence(self) -> PresenceInfo:
+    def get_presence(self) -> PresenceInfo | None:
         return self.current_presence
 
     def get_show(self) -> PresenceShow:
@@ -205,13 +237,13 @@ class PresenceManager:
             self.current_presence.show if self.current_presence else PresenceShow.NONE
         )
 
-    def get_status(self) -> Optional[str]:
+    def get_status(self) -> str | None:
         return self.current_presence.status if self.current_presence else None
 
     def get_priority(self) -> int:
         return self.current_presence.priority if self.current_presence else 0
 
-    def handle_presence(self, presence: Presence):
+    def handle_presence(self, presence: Presence) -> None:
         jid = presence["from"]
         peer_jid = str(jid)
         bare_jid = jid.bare
@@ -239,20 +271,25 @@ class PresenceManager:
         self.contacts[bare_jid].update_presence(resource, presence_info)
         # Call user-defined handler
         if presence_type == PresenceType.AVAILABLE:
-            self.on_available(
-                peer_jid, presence_info, self.contacts[bare_jid].last_presence
+            self._call(
+                self.on_available,
+                peer_jid,
+                presence_info,
+                self.contacts[bare_jid].last_presence,
             )
         elif presence_type == PresenceType.UNAVAILABLE:
-            self.on_unavailable(
-                peer_jid, presence_info, self.contacts[bare_jid].last_presence
+            self._call(
+                self.on_unavailable,
+                peer_jid,
+                presence_info,
+                self.contacts[bare_jid].last_presence,
             )
 
-        self.on_presence_received(presence)
+        self._call(self.on_presence_received, presence)
 
-    def handle_subscription(self, presence: Presence):
+    def handle_subscription(self, presence: Presence) -> None:
         peer_jid = presence["from"].bare
         subscription_type = presence["type"]
-        ask = presence.get("ask", "none")
 
         if peer_jid not in self.contacts:
             # Create a new contact if it doesn't exist
@@ -260,26 +297,26 @@ class PresenceManager:
                 jid=JID(peer_jid),
                 name=peer_jid,
                 subscription="none",
-                ask=ask,
+                ask="",
                 groups=[],
             )
 
         # Call user-defined handler or automatically approve if approve_all is True
         if subscription_type == "subscribe" and self.approve_all:
             self.approve_subscription(peer_jid)
-            self.on_subscribe(peer_jid)
+            self._call(self.on_subscribe, peer_jid)
         elif subscription_type == "subscribe":
-            self.on_subscribe(peer_jid)
+            self._call(self.on_subscribe, peer_jid)
         elif subscription_type == "subscribed":
             self.subscribed(peer_jid)
-            self.on_subscribed(peer_jid)
+            self._call(self.on_subscribed, peer_jid)
         elif subscription_type == "unsubscribe":
-            self.on_unsubscribe(peer_jid)
+            self._call(self.on_unsubscribe, peer_jid)
         elif subscription_type == "unsubscribed":
             self.unsubscribed(peer_jid)
-            self.on_unsubscribed(peer_jid)
+            self._call(self.on_unsubscribed, peer_jid)
 
-    def handle_roster_update(self, event):
+    def handle_roster_update(self, event: Any) -> None:
         """Executed when the roster is received or updated."""
 
         roster = event["roster"]
@@ -293,7 +330,7 @@ class PresenceManager:
             # Storing contact information in the internal structure
             if bare_jid not in self.contacts:
                 self.contacts[bare_jid] = Contact(
-                    jid=bare_jid,
+                    jid=JID(bare_jid),
                     name=name,
                     subscription=subscription,
                     ask=ask,
@@ -306,7 +343,7 @@ class PresenceManager:
                 self.contacts[bare_jid].groups = groups
 
     def get_contact_presence(
-        self, jid: Union[str, JID], resource: Optional[str] = None
+        self, jid: str | JID, resource: str | None = None
     ) -> PresenceInfo:
         if isinstance(jid, JID):
             jid = jid.bare
@@ -317,7 +354,7 @@ class PresenceManager:
         else:
             raise ContactNotFound(f"Contact with JID '{jid}' not found.")
 
-    def get_contact(self, jid: Union[str, JID]) -> Contact:
+    def get_contact(self, jid: str | JID) -> Contact:
         if isinstance(jid, JID):
             jid = jid.bare
         else:
@@ -327,35 +364,35 @@ class PresenceManager:
         else:
             raise ContactNotFound(f"Contact with JID '{jid}' not found.")
 
-    def get_contacts(self) -> Dict[str, Contact]:
+    def get_contacts(self) -> dict[str, Contact]:
         return {jid: c for jid, c in self.contacts.items() if c.is_subscribed()}
 
     def set_presence(
         self,
         presence_type: PresenceType = PresenceType.AVAILABLE,
         show: PresenceShow = PresenceShow.CHAT,
-        status: Optional[str] = "",
+        status: str | None = "",
         priority: int = 0,
-    ):
+    ) -> None:
         # This method could be used to set the presence for the local user
         self.current_presence = PresenceInfo(presence_type, show, status, priority)
         # Send the presence stanza to the server
         self.agent.client.send_presence(
-            ptype=presence_type.value,
+            ptype=presence_type.value,  # type: ignore[arg-type]  # "available" too
             pshow=show.value,
             pstatus=status,
-            ppriority=str(priority),
+            ppriority=priority,
         )
 
-    def set_available(self):
+    def set_available(self) -> None:
         # Method to set presence to available
         self.set_presence(PresenceType.AVAILABLE)
 
-    def set_unavailable(self):
+    def set_unavailable(self) -> None:
         # Method to set presence to unavailable
         self.set_presence(PresenceType.UNAVAILABLE, PresenceShow.NONE, None, 0)
 
-    def subscribe(self, jid: str):
+    def subscribe(self, jid: str) -> None:
         # Logic to send a subscription request to a contact
         if jid not in self.contacts:
             self.contacts[jid] = Contact(
@@ -369,7 +406,7 @@ class PresenceManager:
         # Send the subscription stanza to the server
         self.agent.client.send_presence(pto=jid, ptype="subscribe")
 
-    def subscribed(self, jid: str):
+    def subscribed(self, jid: str) -> None:
         # Logic to update contact subscription with subscribe
         if jid not in self.contacts:
             self.contacts[jid] = Contact(
@@ -387,7 +424,7 @@ class PresenceManager:
             ):
                 self.contacts[jid].update_subscription("both", "")
 
-    def unsubscribe(self, jid: str):
+    def unsubscribe(self, jid: str) -> None:
         # Logic to send an unsubscription request to a contact
         if jid in self.contacts:
             if self.contacts[jid].subscription == "both":
@@ -397,19 +434,26 @@ class PresenceManager:
         # Send the unsubscription stanza to the server
         self.agent.client.send_presence(pto=jid, ptype="unsubscribe")
 
-    def unsubscribed(self, jid: str):
-        # Logic to update contact subscription with unsubscribe
+    def unsubscribed(self, jid: str) -> None:
+        """
+        The contact cancelled (or denied) our subscription to its presence: we no
+        longer receive its presence (RFC 6121, 3.2). Its subscription to our presence
+        does not change.
+        """
         if jid not in self.contacts:
             self.contacts[jid] = Contact(
                 jid=JID(jid), name=jid, subscription="none", ask="", groups=[]
             )
         else:
-            if self.contacts[jid].subscription == "both":
-                self.contacts[jid].update_subscription("to", "")
-            elif self.contacts[jid].subscription == "from":
-                self.contacts[jid].update_subscription("none", "")
+            contact = self.contacts[jid]
+            if contact.subscription == "both":
+                contact.update_subscription("from", "")
+            elif contact.subscription == "to":
+                contact.update_subscription("none", "")
+            else:  # "none" or "from": a pending subscription request was denied
+                contact.update_subscription(contact.subscription, "")
 
-    def approve_subscription(self, jid: str):
+    def approve_subscription(self, jid: str) -> None:
         # Logic to approve a subscription request
         if jid in self.contacts:
             if self.contacts[jid].subscription == "to":
@@ -420,33 +464,33 @@ class PresenceManager:
         self.agent.client.send_presence(pto=jid, ptype="subscribed")
 
     # User-overridable methods
-    def _default_on_subscribe(self, peer_jid: str):
+    def _default_on_subscribe(self, peer_jid: str) -> None:
         pass
 
-    def _default_on_subscribed(self, peer_jid: str):
+    def _default_on_subscribed(self, peer_jid: str) -> None:
         pass
 
-    def _default_on_unsubscribe(self, peer_jid: str):
+    def _default_on_unsubscribe(self, peer_jid: str) -> None:
         pass
 
-    def _default_on_unsubscribed(self, peer_jid: str):
+    def _default_on_unsubscribed(self, peer_jid: str) -> None:
         pass
 
-    def _default_on_presence_received(self, presence: Presence):
+    def _default_on_presence_received(self, presence: Presence) -> None:
         pass
 
     def _default_on_available(
         self,
         peer_jid: str,
         presence_info: PresenceInfo,
-        last_presence: Optional[PresenceInfo],
-    ):
+        last_presence: PresenceInfo | None,
+    ) -> None:
         pass
 
     def _default_on_unavailable(
         self,
         peer_jid: str,
         presence_info: PresenceInfo,
-        last_presence: Optional[PresenceInfo],
-    ):
+        last_presence: PresenceInfo | None,
+    ) -> None:
         pass

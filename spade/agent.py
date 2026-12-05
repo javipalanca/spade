@@ -2,12 +2,15 @@ import asyncio
 import logging
 from asyncio import Task
 from hashlib import md5
-from typing import Coroutine, Optional, Type, Any, List, TypeVar
+from types import TracebackType
+from typing import Any, Self, TypeVar
+from collections.abc import Coroutine
 
 from slixmpp import JID
 from slixmpp import Message as slixmppMessage
 
-from .behaviour import BehaviourType, FSMBehaviour, CyclicBehaviour
+from .behaviour import Behaviour, FSMBehaviour, running_behaviour
+from .behaviour import BehaviourType  # noqa: F401  (it was imported from here)
 from .container import Container
 from .message import Message
 from .presence import PresenceManager
@@ -19,6 +22,7 @@ from .xmpp_client import XMPPClient
 logger = logging.getLogger("spade.Agent")
 
 AgentType = TypeVar("AgentType", bound="Agent")
+T = TypeVar("T")
 
 
 class AuthenticationFailure(Exception):
@@ -29,6 +33,12 @@ class AuthenticationFailure(Exception):
 
 class DisconnectedException(Exception):
     """ """
+
+    pass
+
+
+class ConnectionFailure(DisconnectedException):
+    """The agent could not connect to the XMPP server in time."""
 
     pass
 
@@ -48,39 +58,41 @@ class Agent(object):
         "web",
         "traces",
         "_alive",
-        "_hook_plugin_before_connection",
-        "_hook_plugin_after_connection",
+        "_stopped",
+        "_tasks",
         "__dict__",
     )
 
     def __init__(
         self, jid: str, password: str, port: int = 5222, verify_security: bool = False
-    ):
+    ) -> None:
         """
         Creates an agent
 
         Args:
           jid (str): The identifier of the agent in the form username@server
           password (str): The password to connect to the server
-          verify_security (bool): Weather to verify or not the SSL certificates
+          port (int): The port of the XMPP server (Default value = 5222). The agent
+            connects to the server of its domain (``server``) in that port.
+          verify_security (bool): Whether to verify or not the SSL certificates
         """
         self.jid = JID(jid)
         self.password = password
         self.xmpp_port = port
         self.verify_security = verify_security
 
-        self.behaviours: list = []
-        self._values: dict = {}
+        self.behaviours: list[Behaviour] = []
+        self._values: dict[str, Any] = {}
 
-        self.client: Optional[XMPPClient] = None
-        self.presence: Optional[PresenceManager] = None
-        self.loop = None
+        # created when the agent starts (None until then)
+        self.client: XMPPClient = None  # type: ignore[assignment]
+        self.presence: PresenceManager = None  # type: ignore[assignment]
+        self.loop: asyncio.AbstractEventLoop | None = None
 
         self.container = Container()
         self.container.register(self)
 
         self.loop = self.container.loop
-        asyncio.set_event_loop(self.loop)
 
         # Web service
         self.web = WebApp(agent=self)
@@ -88,24 +100,13 @@ class Agent(object):
         self.traces = TraceStore(size=1000)
 
         self._alive = asyncio.Event()
+        self._stopped = asyncio.Event()  # set while the agent is not alive
+        self._stopped.set()
+        self._tasks: set[Task[Any]] = (
+            set()
+        )  # keeps a reference to the tasks of submit()
 
-        if (
-            type(self)._hook_plugin_after_connection
-            is Agent._hook_plugin_after_connection
-        ):
-            self._hook_plugin_after_connection = (
-                self._default_hook_plugin_after_connection
-            )
-
-        if (
-            type(self)._hook_plugin_before_connection
-            is Agent._hook_plugin_before_connection
-        ):
-            self._hook_plugin_before_connection = (
-                self._default_hook_plugin_before_connection
-            )
-
-    def set_loop(self, loop) -> None:
+    def set_loop(self, loop: asyncio.AbstractEventLoop) -> None:
         self.loop = loop
 
     def set_container(self, container: Container) -> None:
@@ -117,19 +118,30 @@ class Agent(object):
         """
         self.container = container
 
-    async def start(self, auto_register: bool = True) -> None:
+    async def start(
+        self, auto_register: bool = True, timeout: float | None = 10.0
+    ) -> None:
         """
         Starts this agent.
 
         Args:
             auto_register (bool): register the agent in the server (Default value = True)
+            timeout (float, optional): seconds to wait for the connection to the
+                XMPP server, retrying, before raising ``ConnectionFailure``
+                (None: no limit) (Default value = 10.0)
 
         Returns:
             None
-        """
-        return await self._async_start(auto_register=auto_register)
 
-    async def _async_start(self, auto_register: bool = True) -> None:
+        Raises:
+            ConnectionFailure: if the agent could not connect to the server in time
+            AuthenticationFailure: if the server rejected the credentials
+        """
+        return await self._async_start(auto_register=auto_register, timeout=timeout)
+
+    async def _async_start(
+        self, auto_register: bool = True, timeout: float | None = 10.0
+    ) -> None:
         """
         Starts the agent from a coroutine. This fires some actions:
 
@@ -140,8 +152,15 @@ class Agent(object):
 
         Args:
           auto_register (bool, optional): register the agent in the server (Default value = True)
+          timeout (float, optional): seconds to wait for the connection (None: no limit)
 
         """
+        if self.is_alive():
+            logger.warning(f"Agent {self.jid} is already started.")
+            return
+        # a stopped agent leaves the container: it joins it again
+        self.container.register(self)
+
         await self._hook_plugin_before_connection()
 
         self.client = XMPPClient(
@@ -150,79 +169,101 @@ class Agent(object):
         # Presence service
         self.presence = PresenceManager(agent=self, approve_all=False)
 
-        await self._async_connect()
+        await self._async_connect(timeout=timeout)
 
         await self._hook_plugin_after_connection()
 
         await self.setup()
         self._alive.set()
+        self._stopped.clear()
         for behaviour in self.behaviours:
             if not behaviour.is_running:
                 behaviour.set_agent(self)
-                if issubclass(type(behaviour), FSMBehaviour):
+                if isinstance(behaviour, FSMBehaviour):
                     for _, state in behaviour.get_states().items():
                         state.set_agent(self)
                 behaviour.start()
 
+    async def _hook_plugin_before_connection(self, *args: Any, **kwargs: Any) -> None:
+        """
+        Hook for plugins (mixins), run before connecting to the XMPP server.
+
+        A mixin that overrides it must call
+        ``await super()._hook_plugin_before_connection(*args, **kwargs)``
+        so that every plugin of the agent is run.
+        """
+        await self._default_hook_plugin_before_connection()
+
+    async def _hook_plugin_after_connection(self, *args: Any, **kwargs: Any) -> None:
+        """
+        Hook for plugins (mixins), run after connecting to the XMPP server and
+        before ``setup()``.
+
+        A mixin that overrides it must call
+        ``await super()._hook_plugin_after_connection(*args, **kwargs)``
+        so that every plugin of the agent is run.
+        """
+        await self._default_hook_plugin_after_connection()
+
     async def _default_hook_plugin_before_connection(self) -> None:
-        """ """
-        pass
+        """Kept for backwards compatibility: override the hook instead."""
 
     async def _default_hook_plugin_after_connection(self) -> None:
-        """ """
-        pass
+        """Kept for backwards compatibility: override the hook instead."""
 
-    async def _async_connect(self) -> None:  # pragma: no cover
+    async def _async_connect(self, timeout: float | None = 10.0) -> None:
         """connect and authenticate to the XMPP server. Async mode."""
+        client = self.client
+        client.connected_event = asyncio.Event()
+        client.disconnected_event = asyncio.Event()
+        client.failed_auth_event = asyncio.Event()
 
-        self.client.connected_event = asyncio.Event()
-        self.client.disconnected_event = asyncio.Event()
-        self.client.failed_auth_event = asyncio.Event()
+        outcome: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+        connection_errors: list[Any] = []
 
-        connected_task = asyncio.create_task(
-            self.client.connected_event.wait(), name="connected"
+        def finish(event: asyncio.Event, result: str) -> None:
+            event.set()
+            if not outcome.done():
+                outcome.set_result(result)
+
+        client.add_event_handler(
+            "session_start",
+            lambda _: finish(client.connected_event, "connected"),
         )
-        disconnected_task = asyncio.create_task(
-            self.client.disconnected_event.wait(), name="disconnected"
+        client.add_event_handler(
+            "disconnected",
+            lambda _: finish(client.disconnected_event, "disconnected"),
         )
-        failed_auth_task = asyncio.create_task(
-            self.client.failed_auth_event.wait(), name="failed_auth"
+        client.add_event_handler(
+            "failed_all_auth",
+            lambda _: finish(client.failed_auth_event, "failed_auth"),
         )
+        # slixmpp keeps retrying after a failed attempt: remember why it failed
+        client.add_event_handler("connection_failed", connection_errors.append)
+        client.add_event_handler("message", self._message_received)
 
-        self.client.add_event_handler(
-            "session_start", lambda _: self.client.connected_event.set()
-        )
-        self.client.add_event_handler(
-            "disconnected", lambda _: self.client.disconnected_event.set()
-        )
-        self.client.add_event_handler(
-            "failed_all_auth", lambda _: self.client.failed_auth_event.set()
-        )
-        self.client.add_event_handler("message", self._message_received)
+        client.connect(host=self.jid.host, port=self.xmpp_port)
 
-        self.client.connect(host=self.jid.host, port=self.xmpp_port)
+        try:
+            result = await asyncio.wait_for(asyncio.shield(outcome), timeout)
+        except TimeoutError:
+            client.cancel_connection_attempt()
+            client.abort()
+            reason = f" ({connection_errors[-1]})" if connection_errors else ""
+            raise ConnectionFailure(
+                f"Could not connect to the XMPP server at {self.jid.host}:"
+                f"{self.xmpp_port} in {timeout} seconds{reason}. Is the server "
+                "running? (e.g. 'spade run')"
+            ) from None
 
-        done, pending = await asyncio.wait(
-            [connected_task, disconnected_task, failed_auth_task],
-            return_when=asyncio.FIRST_COMPLETED,
-        )
+        if result == "failed_auth":
+            raise AuthenticationFailure(
+                "Could not authenticate the agent. Check user and password or use auto_register=True"
+            )
+        elif result == "disconnected":
+            raise DisconnectedException("Error during the connection with the server")
 
-        for task in pending:
-            task.cancel()
-
-        for task in done:
-            await task
-
-            if task.get_name() == "failed_auth":
-                raise AuthenticationFailure(
-                    "Could not authenticate the agent. Check user and password or use auto_register=True"
-                )
-            elif task.get_name() == "disconnected":
-                raise DisconnectedException(
-                    "Error during the connection with the server"
-                )
-
-        logger.info(f"Agent {str(self.jid)} connected and authenticated.")
+        logger.info("Agent %s connected and authenticated.", self.jid)
 
     async def setup(self) -> None:
         """
@@ -268,7 +309,7 @@ class Agent(object):
         digest = md5(str(jid).encode("utf-8")).hexdigest()  # nosec
         return "http://www.gravatar.com/avatar/{md5}?d=monsterid".format(md5=digest)
 
-    def submit(self, coro: Coroutine) -> Task:
+    def submit(self, coro: Coroutine[Any, Any, T]) -> Task[T]:
         """
         Runs a coroutine in the event loop of the agent.
         this call is not blocking.
@@ -280,10 +321,14 @@ class Agent(object):
             asyncio.Task: the Task assigned to the coroutine execution
 
         """
-        return asyncio.create_task(coro)
+        task = asyncio.create_task(coro)
+        # the event loop keeps only weak references to its tasks
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
 
     def add_behaviour(
-        self, behaviour: BehaviourType, template: Optional[Template] = None
+        self, behaviour: Behaviour, template: Template | None = None
     ) -> None:
         """
         Adds and starts a behaviour to the agent.
@@ -291,12 +336,12 @@ class Agent(object):
         new messages and deliver them to the behaviour.
 
         Args:
-          behaviour (Type[spade.behaviour.CyclicBehaviour]): the behaviour to be started
+          behaviour (spade.behaviour.Behaviour): the behaviour to be started (of any kind)
           template (spade.template.Template, optional): the template to match messages with (Default value = None)
 
         """
         behaviour.set_agent(agent=self)
-        if issubclass(type(behaviour), FSMBehaviour):
+        if isinstance(behaviour, FSMBehaviour):
             for _, state in behaviour.get_states().items():
                 state.set_agent(self)
         behaviour.set_template(template)
@@ -304,27 +349,31 @@ class Agent(object):
         if self.is_alive():
             behaviour.start()
 
-    def remove_behaviour(self, behaviour: Type[CyclicBehaviour]) -> None:
+    def remove_behaviour(self, behaviour: Behaviour) -> None:
         """
         Removes a behaviour from the agent.
         The behaviour is first killed.
 
         Args:
-          behaviour (Type[spade.behaviour.CyclicBehaviour]): the behaviour instance to be removed
+          behaviour (spade.behaviour.Behaviour): the behaviour instance to be removed
 
         """
         if not self.has_behaviour(behaviour):
             raise ValueError("This behaviour is not registered")
-        index = self.behaviours.index(behaviour)
-        self.behaviours[index].kill()
-        self.behaviours.pop(index)
+        self.behaviours.remove(behaviour)
+        behaviour.kill()
 
-    def has_behaviour(self, behaviour: Type[CyclicBehaviour]) -> bool:
+    def _behaviour_finished(self, behaviour: Behaviour) -> None:
+        """Run by a behaviour when it ends: it is unregistered if it still is."""
+        if behaviour in self.behaviours:
+            self.behaviours.remove(behaviour)
+
+    def has_behaviour(self, behaviour: Behaviour) -> bool:
         """
         Checks if a behaviour is added to an agent.
 
         Args:
-          behaviour (Type[spade.behaviour.CyclicBehaviour]): the behaviour instance to check
+          behaviour (spade.behaviour.Behaviour): the behaviour instance to check
 
         Returns:
           bool: a boolean that indicates wether the behaviour is inside the agent.
@@ -332,27 +381,127 @@ class Agent(object):
         """
         return behaviour in self.behaviours
 
-    async def stop(self) -> None:
+    async def stop(self, timeout: float = 5.0) -> None:
         """
         Stops this agent.
-        """
-        return await self._async_stop()
 
-    async def _async_stop(self) -> None:
+        Its behaviours are killed: the ``run()`` of a behaviour waiting for a
+        message (or for its next period) is interrupted, and the behaviours end
+        running their ``on_end()`` while the agent is still connected. The
+        behaviours still running after ``timeout`` seconds are cancelled (their
+        ``on_end()`` is run too).
+
+        Args:
+          timeout (float): seconds to wait for the behaviours to end (Default value = 5.0)
+        """
+        return await self._async_stop(timeout=timeout)
+
+    async def _async_stop(self, timeout: float = 5.0) -> None:
         """Stops an agent and kills all its behaviours."""
         if self.presence:
             self.presence.set_unavailable()
-        for behav in self.behaviours:
+        behaviours = list(self.behaviours)
+        for behav in behaviours:
             behav.kill()
-        if self.web.is_started():
-            await self.web.runner.cleanup()
+        await self._wait_behaviours(behaviours, timeout)
+        await self.web.stop()
 
         if self.is_alive():
             # Disconnect from XMPP server
             await self.client.disconnect()
             logger.info("Client disconnected.")
 
+        # slixmpp leaves its sending loop running after disconnecting (it is only
+        # cancelled when the client is garbage collected): one task per agent
+        sending_loop = getattr(self.client, "_run_out_filters", None)
+        if sending_loop is not None and not sending_loop.done():
+            sending_loop.cancel()
+            await asyncio.wait([sending_loop])
+
         self._alive.clear()
+        self._stopped.set()
+        # the messages sent to it from this process go through XMPP from now on
+        if (
+            self.container.has_agent(str(self.jid))
+            and self.container.get_agent(str(self.jid)) is self
+        ):
+            self.container.unregister(self.jid)
+
+    @staticmethod
+    async def _wait_behaviours(behaviours: list[Behaviour], timeout: float) -> None:
+        """Waits for the (killed) behaviours to end, and cancels the late ones."""
+        # A behaviour stopping its own agent, directly or from a task it created
+        # (e.g. asyncio.gather), is not waited for: it ends after stop() returns.
+        current = asyncio.current_task()
+        caller = running_behaviour.get()
+        tasks = {
+            b._task
+            for b in behaviours
+            if b._task is not None
+            and b._task is not current
+            and b is not caller
+            and not b._task.done()
+        }
+        if not tasks:
+            return
+        _, pending = await asyncio.wait(tasks, timeout=timeout)
+        if pending:
+            logger.warning(
+                f"Cancelling {len(pending)} behaviour(s) still running {timeout}s "
+                "after stopping the agent."
+            )
+            for task in pending:
+                task.cancel()
+            await asyncio.wait(pending, timeout=1.0)
+
+    async def __aenter__(self) -> Self:
+        """
+        ``async with Agent(jid, password) as agent:`` starts the agent (with the
+        default arguments of ``start()``) and stops it at the end of the block,
+        even if an exception is raised.
+        """
+        await self.start()
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        await self.stop()
+
+    async def send(self, msg: Message) -> None:
+        """
+        Sends a message from the agent itself, outside its behaviours (e.g. from
+        ``setup()`` or from the main coroutine).
+
+        The sender is the agent if it is not set. As ``behaviour.send()``, the
+        message is delivered directly to a receiver in the same process, or
+        through XMPP otherwise.
+
+        Args:
+            msg (spade.message.Message): the message to be sent.
+
+        Raises:
+            RuntimeError: if the agent is not started.
+        """
+        if not self.is_alive():
+            raise RuntimeError(
+                f"Agent {self.jid} cannot send messages: it is not started"
+            )
+        if msg.empty_sender():
+            msg.sender = str(self.jid)
+        await self.container.send(msg, self)
+        msg.sent = True
+        self.traces.append(msg)
+
+    async def _xmpp_send(self, msg: Message) -> None:
+        msg.prepare(self.client).send()
+
+    async def _wait_until_stopped(self) -> None:
+        """Waits until the agent is stopped (it returns at once if it is not alive)."""
+        await self._stopped.wait()
 
     def is_alive(self) -> bool:
         """
@@ -364,7 +513,7 @@ class Agent(object):
         """
         return self._alive.is_set()
 
-    def set(self, name: str, value: Any):
+    def set(self, name: str, value: Any) -> None:
         """
         Stores a knowledge item in the agent knowledge base.
 
@@ -391,7 +540,7 @@ class Agent(object):
         else:
             return None
 
-    def _message_received(self, msg: slixmppMessage) -> List[Task]:
+    def _message_received(self, msg: slixmppMessage) -> list[asyncio.Future[Any]]:
         """
         Callback run when an XMPP Message is reveived.
         This callback delivers the message to every behaviour
@@ -406,10 +555,9 @@ class Agent(object):
 
         """
 
-        msg = Message.from_node(msg)
-        return self.dispatch(msg)
+        return self.dispatch(Message.from_node(msg))
 
-    def dispatch(self, msg: Message) -> List[Task]:
+    def dispatch(self, msg: Message) -> list[asyncio.Future[Any]]:
         """
         Dispatch the message to every behaviour that is waiting for
         it using their templates match.
@@ -418,15 +566,22 @@ class Agent(object):
           msg (spade.message.Message): the message to dispatch.
 
         Returns:
-            list(asyncio.Future): a list of tasks for each message queuing in each matching behavior.
+            list(asyncio.Future): a future for the queuing of the message in each matching behaviour.
 
         """
-        logger.debug(f"Got message: {msg}")
-        tasks = []
+        logger.debug("Got message: %s", msg)
+        tasks: list[asyncio.Future[Any]] = []
         matched = False
         for behaviour in (x for x in self.behaviours if x.match(msg)):
-            tasks.append(self.submit(behaviour.enqueue(msg)))
-            logger.debug(f"Message enqueued to behaviour: {behaviour}")
+            if getattr(behaviour.enqueue, "__func__", None) is Behaviour.enqueue:
+                # straight to the mailbox: no task per message and behaviour
+                behaviour.queue.put_nowait(msg)
+                queued = asyncio.get_running_loop().create_future()
+                queued.set_result(None)
+                tasks.append(queued)
+            else:  # enqueue() overridden (e.g. to wake up the behaviour)
+                tasks.append(self.submit(behaviour.enqueue(msg)))
+            logger.debug("Message enqueued to behaviour: %s", behaviour)
             self.traces.append(msg, category=str(behaviour))
             matched = True
         if not matched:

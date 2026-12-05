@@ -1,5 +1,5 @@
 import logging
-from typing import Optional, Dict, Union, Type
+from typing import Self
 
 from slixmpp import ClientXMPP
 from slixmpp.plugins.xep_0004.stanza.form import Form
@@ -18,25 +18,47 @@ class MessageBase(object):
 
     def __init__(
         self,
-        to: Union[str, JID, None] = None,
-        sender: Union[str, JID, None] = None,
-        body: Optional[str] = None,
-        thread: Optional[str] = None,
-        metadata: Optional[Dict[str, str]] = None,
-    ):
+        to: str | JID | None = None,
+        sender: str | JID | None = None,
+        body: str | None = None,
+        thread: str | None = None,
+        metadata: dict[str, str] | None = None,
+    ) -> None:
         self.sent = False
-        self.to = to  # type: ignore
-        self.sender = sender  # type: ignore
+        self.to = to
+        self.sender = sender
         self.body = body
         self.thread = thread
 
+        self.metadata = metadata
+
+    @property
+    def metadata(self) -> dict[str, str]:
+        """
+        Gets the metadata of the message.
+
+        Returns:
+          dict: the metadata (names and values are strings)
+
+        """
+        return self._metadata
+
+    @metadata.setter
+    def metadata(self, metadata: dict[str, str] | None) -> None:
+        """
+        Sets the metadata of the message (a copy of the given dict is stored).
+
+        Args:
+          metadata (dict): names and values of the metadata, all strings
+
+        """
         if metadata is None:
             self._metadata = {}
-        else:
-            for key, value in metadata.items():
-                if not isinstance(key, str) or not isinstance(value, str):
-                    raise TypeError("Key and Value of metadata MUST be strings")
-            self._metadata = metadata
+            return
+        for key, value in metadata.items():
+            if not isinstance(key, str) or not isinstance(value, str):
+                raise TypeError("Key and Value of metadata MUST be strings")
+        self._metadata = dict(metadata)
 
     @property
     def to(self) -> JID:
@@ -50,7 +72,7 @@ class MessageBase(object):
         return self._to
 
     @to.setter
-    def to(self, jid: Union[str, JID, None]) -> None:
+    def to(self, jid: str | JID | None) -> None:
         """
         Set jid of the receiver.
 
@@ -79,7 +101,7 @@ class MessageBase(object):
         return self._sender
 
     @sender.setter
-    def sender(self, jid: Union[str, JID, None]) -> None:
+    def sender(self, jid: str | JID | None) -> None:
         """
         Set jid of the sender
 
@@ -97,29 +119,29 @@ class MessageBase(object):
             raise TypeError("'sender' MUST be a valid JID, str or None")
 
     @property
-    def body(self) -> Union[str, None]:
+    def body(self) -> str:
         """
         Get body of the message
         Returns:
-            str: the body of the message
+            str: the body of the message ("" if it has no body)
         """
         return self._body
 
     @body.setter
-    def body(self, body: Union[str, None]) -> None:
+    def body(self, body: str | None) -> None:
         """
         Set body of the message
         Args:
-            body (str): The body of the message
+            body (str): The body of the message (None is stored as "")
         """
         if body is None:
-            self._body = ""
+            body = ""
         elif not isinstance(body, str):
             raise TypeError("'body' MUST be a string")
-        self._body = body  # type: ignore
+        self._body = body
 
     @property
-    def thread(self) -> Union[str, None]:
+    def thread(self) -> str | None:
         """
         Get Thread of the message
 
@@ -129,7 +151,7 @@ class MessageBase(object):
         return self._thread
 
     @thread.setter
-    def thread(self, value: Union[str, None]) -> None:
+    def thread(self, value: str | None) -> None:
         """
         Set thread id of the message
 
@@ -142,7 +164,7 @@ class MessageBase(object):
         self._thread = value
 
     @classmethod
-    def from_node(cls, node: SlixmppMessage) -> Type["MessageBase"]:
+    def from_node(cls, node: SlixmppMessage) -> Self:
         """
         Creates a new spade.message.Message from a slixmpp.stanza.Message
 
@@ -166,18 +188,24 @@ class MessageBase(object):
         else:
             msg.body = node["body"]
 
+        if node["thread"]:
+            msg.thread = node["thread"]
+
         for data in [pl for pl in node.get_payload() if pl.tag == "{jabber:x:data}x"]:
             title_elem = data.find("{jabber:x:data}title")
             if title_elem is not None and title_elem.text == SPADE_X_METADATA:
                 for field in data.findall("{jabber:x:data}field"):
                     value_elem = field.find("{jabber:x:data}value")
                     value_text = value_elem.text if value_elem is not None else None
-                    if field.attrib["var"] != "_thread_node":
+                    var = field.attrib.get("var")
+                    if var is None:
+                        continue
+                    if var != "_thread_node":
                         if value_text is not None:
-                            msg.set_metadata(field.attrib["var"], value_text)
-                    else:
-                        if value_text is not None:
-                            msg.thread = value_text
+                            msg.set_metadata(var, value_text)
+                    elif value_text is not None and msg.thread is None:
+                        # SPADE < 4.2 sends the thread only in this field
+                        msg.thread = value_text
 
         return msg
 
@@ -194,7 +222,7 @@ class MessageBase(object):
             raise TypeError("'key' and 'value' of metadata MUST be strings")
         self._metadata[key] = value
 
-    def get_metadata(self, key: str) -> Union[str, None]:
+    def get_metadata(self, key: str) -> str | None:
         """
         Get the value of a metadata. Returns None if metadata does not exist.
 
@@ -208,13 +236,13 @@ class MessageBase(object):
         return self._metadata[key] if key in self._metadata else None
 
     @staticmethod
-    def empty_jid(jid: JID):
+    def empty_jid(jid: JID) -> bool:
         return not jid.bare and not jid.domain and not jid.resource
 
-    def empty_to(self):
+    def empty_to(self) -> bool:
         return self.empty_jid(self.to)
 
-    def empty_sender(self):
+    def empty_sender(self) -> bool:
         return self.empty_jid(self.sender)
 
     def match(self, message: "MessageBase") -> bool:
@@ -245,7 +273,7 @@ class MessageBase(object):
             if message.get_metadata(key) != value:
                 return False
 
-        logger.debug(f"message matched {self} == {message}")
+        logger.debug("message matched %s == %s", self, message)
         return True
 
     @property
@@ -253,7 +281,7 @@ class MessageBase(object):
         """ """
         return id(self)
 
-    def __eq__(self, other: object):
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, Message):
             return False
         return self.match(other) and other.match(self)
@@ -261,6 +289,18 @@ class MessageBase(object):
 
 class Message(MessageBase):
     """ """
+
+    def _copy(self) -> "Message":
+        """A copy of the message for its receiver (as if it had arrived through XMPP)."""
+        msg = type(self).__new__(type(self))
+        msg.__dict__.update(self.__dict__)  # attributes of subclasses
+        msg.sent = False
+        msg._to = self._to
+        msg._sender = self._sender
+        msg._body = self._body
+        msg._thread = self._thread
+        msg._metadata = dict(self._metadata)
+        return msg
 
     def make_reply(self) -> "Message":
         """
@@ -293,6 +333,8 @@ class Message(MessageBase):
         msg["to"] = self.to
         msg["from"] = self.sender
         msg["body"] = self.body
+        if self.thread:
+            msg["thread"] = self.thread
         msg.chat()
 
         # Send metadata using xep-0004: Data Forms (https://xmpp.org/extensions/xep-0004.html)
@@ -302,7 +344,7 @@ class Message(MessageBase):
             for name, value in self._metadata.items():
                 form.add_field(var=name, ftype="text-single", value=value)
 
-            if self.thread:
+            if self.thread:  # also here, for the receivers with SPADE < 4.2
                 form.add_field(
                     var="_thread_node", ftype="text-single", value=self.thread
                 )

@@ -1,0 +1,65 @@
+# Publishes SPADE on PyPI when a version tag is pushed (e.g. 4.2.0 or v4.2.0).
+#
+# It uses PyPI Trusted Publishing (no token): the project on PyPI must have a
+# trusted publisher with owner "javipalanca", repository "spade", workflow
+# "publish.yml" and environment "pypi".
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+      - "[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.15"
+      - name: Check that the tag is the version of the package
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' spade/__init__.py)
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME is not the version of spade/__init__.py ($version)"
+            exit 1
+          fi
+      - name: Build
+        run: uv build
+      - name: Check the distributions
+        run: |
+          ls -l dist
+          uv run --isolated --no-project --with dist/*.whl python -c "import spade; print(spade.__version__)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: Publish on PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/spade/
+    permissions:
+      id-token: write  # Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.15"
+      - name: Publish
+        run: uv publish --trusted-publishing always dist/*

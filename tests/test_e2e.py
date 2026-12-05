@@ -4,7 +4,6 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
-from slixmpp import Presence
 
 import spade
 from spade.agent import Agent
@@ -144,117 +143,133 @@ async def test_msg_via_xmpp():
     assert receiver.res == msg.body
 
 
-@pytest.mark.asyncio
+async def wait_for(condition, timeout=5.0):
+    """Waits until condition() is true; returns its last value."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while not condition() and loop.time() < deadline:
+        await asyncio.sleep(0.05)
+    return condition()
+
+
+def subscription(agent, jid):
+    contact = agent.presence.get_contacts().get(jid)
+    return contact and contact.subscription
+
+
 async def test_presence_subscribe():
+    """agent1 subscribes to agent2, which approves it and subscribes back."""
     jid = f"{str(uuid4())}@localhost"
     jid2 = f"{str(uuid4())}@localhost"
 
     class Agent1(Agent):
-        def __init__(self, jid, password):
-            super().__init__(jid, password)
-            self.presence_trace = []
-
         async def setup(self):
-            self.add_behaviour(self.Behav1())
+            self.presence.on_subscribe = self.presence.approve_subscription
+            self.add_behaviour(self.Subscribe())
 
-        class Behav1(OneShotBehaviour):
-            def on_subscribe(self, jid):
-                self.presence.approve_subscription(jid)
-
-            def on_subscribed(self, peer_jid):
-                pass
-
-            def on_presence_received(self, presence: Presence):
-                asyncio.create_task(self.agent.stop())
-
+        class Subscribe(OneShotBehaviour):
             async def run(self):
-                self.presence.on_subscribe = self.on_subscribe
-                self.presence.on_subscribed = self.on_subscribed
-                self.presence.on_presence_received = self.on_presence_received
                 self.presence.subscribe(self.agent.jid2)
 
     class Agent2(Agent):
-        def __init__(self, jid, password):
-            super().__init__(jid, password)
-            self.presence_trace = []
-
         async def setup(self):
-            self.add_behaviour(self.Behav2())
+            def on_subscribe(peer_jid):
+                self.presence.approve_subscription(peer_jid)
+                self.presence.subscribe(peer_jid)
 
-        class Behav2(OneShotBehaviour):
-            def on_subscribe(self, jid):
-                self.presence.approve_subscription(jid)
-                self.presence.subscribe(jid)
-
-            def on_subscribed(self, peer_jid):
-                pass
-
-            def on_presence_received(self, presence: Presence):
-                asyncio.create_task(self.agent.stop())
-
-            async def run(self):
-                self.presence.on_subscribe = self.on_subscribe
-                self.presence.on_subscribed = self.on_subscribed
-                self.presence.on_presence_received = self.on_presence_received
+            self.presence.on_subscribe = on_subscribe
 
     agent2 = Agent2(jid2, "1234")
     agent1 = Agent1(jid, "1234")
     agent1.jid2 = jid2
-    agent2.jid1 = jid
 
     await agent2.start()
     await agent1.start()
     try:
-        await asyncio.wait_for(spade.wait_until_finished([agent1, agent2]), 3)
-    except asyncio.TimeoutError:
-        pass
+        both = await wait_for(
+            lambda: subscription(agent1, jid2) == subscription(agent2, jid) == "both"
+        )
+        contact2: Contact = agent1.presence.get_contact(jid2)
+        contact1: Contact = agent2.presence.get_contact(jid)
+    finally:
+        await agent1.stop()
+        await agent2.stop()
 
-    assert jid2 in agent1.presence.get_contacts()
-    contact2: Contact = agent1.presence.get_contact(jid2)
+    assert both, (subscription(agent1, jid2), subscription(agent2, jid))
     assert contact2.jid == jid2
-    assert contact2.subscription == "both"
-
-    assert jid in agent2.presence.get_contacts()
-    contact1: Contact = agent2.presence.get_contact(jid)
     assert contact1.jid == jid
-    assert contact1.subscription == "both"
 
 
-@pytest.mark.asyncio
-@pytest.mark.skip(reason="Wait until fix on PyJabber")
 async def test_send_file(tmp_path):
-    mock_input_file = io.BytesIO(b"Testing!")
+    """Upload (XEP-0363), send the url and download, with the server of spade run."""
+    data = b"Testing! " * 1000
 
     class UploadBehaviour(OneShotBehaviour):
         async def run(self):
-            self.agent.url = await self.send_file(
-                filename="test.txt", input_file=mock_input_file
+            self.agent.url = await self.upload_and_send_file(
+                to=self.agent.jid_to_send,
+                filename="test.txt",
+                input_file=io.BytesIO(data),
             )
-            msg = Message(
-                to=self.agent.jid_to_send, metadata={"0363_url": self.agent.url}
-            )
-            await self.send(msg)
-            self.kill()
 
     class DownloadBehaviour(OneShotBehaviour):
         async def run(self):
-            msg = await self.receive(10)
-            if msg:
-                self.agent.url = msg.get_metadata("0363_url")
-            self.kill()
+            self.agent.msg = await self.receive(timeout=10)
+            self.agent.path = await self.download_file(
+                self.agent.msg.get_metadata("url"), str(tmp_path)
+            )
 
-    uploader: Agent = Agent(jid="uploader@localhost", password="1234")
-    up_beh = UploadBehaviour()
+    uploader = Agent(f"{uuid4()}@localhost", "1234")
+    downloader = Agent(f"{uuid4()}@localhost", "1234")
+    uploader.jid_to_send = str(downloader.jid)
+    up_beh, down_beh = UploadBehaviour(), DownloadBehaviour()
     uploader.add_behaviour(up_beh)
-    downloader: Agent = Agent(jid="downloader@localhost", password="1234")
-    down_beh = DownloadBehaviour()
     downloader.add_behaviour(down_beh)
 
-    await asyncio.gather(*[uploader.start(), downloader.start()])
-    assert uploader.is_alive() and downloader.is_alive()
+    await downloader.start()
+    await uploader.start()
+    try:
+        await asyncio.wait_for(asyncio.gather(up_beh.join(), down_beh.join()), 20)
+    finally:
+        await uploader.stop()
+        await downloader.stop()
 
-    await asyncio.gather(*[up_beh.join(), down_beh.join()])
+    assert uploader.url.startswith("http")
+    assert downloader.msg.get_metadata("performative") == "0363"
+    assert downloader.msg.get_metadata("url") == uploader.url
+    assert downloader.path.name == "test.txt"
+    assert downloader.path.read_bytes() == data
 
-    assert uploader.url is not None
-    assert downloader.url is not None
-    assert uploader.url == downloader.url
+
+async def test_start_without_server_fails_after_the_timeout():
+    import socket
+    import time
+
+    from spade.agent import ConnectionFailure, DisconnectedException
+
+    with socket.socket() as s:  # a port where nobody listens
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    agent = Agent(f"{uuid4()}@localhost", "x", port=port)
+
+    start = time.monotonic()
+    with pytest.raises(ConnectionFailure, match="Is the server running") as error:
+        await agent.start(timeout=1)
+
+    assert time.monotonic() - start < 3  # it used to wait forever
+    assert isinstance(error.value, DisconnectedException)  # old except clauses
+    assert f"localhost:{port}" in str(error.value)
+    assert not agent.is_alive()
+    attempt = agent.client._current_connection_attempt
+    assert attempt is None or attempt.done()  # slixmpp no longer retries
+
+
+async def test_stop_ends_the_sending_loop_of_the_client():
+    agent = Agent(f"{uuid4()}@localhost", "1234")
+    await agent.start()
+    sending_loop = agent.client._run_out_filters
+    assert not sending_loop.done()
+
+    await agent.stop()
+
+    assert sending_loop.done()  # slixmpp left it running forever

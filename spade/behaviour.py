@@ -1,15 +1,18 @@
 import asyncio
 import collections
+import contextvars
 import logging
+import math
 import os
 from pathlib import Path
 import time
-import traceback
+import weakref
 from abc import ABCMeta, abstractmethod
 from asyncio import CancelledError
+from collections.abc import Awaitable, Callable
 from datetime import timedelta, datetime
 from threading import Event
-from typing import IO, Any, Optional, Dict, TypeVar, Union
+from typing import IO, TYPE_CHECKING, Any, TypeVar
 from urllib.parse import urlparse
 
 import aiohttp
@@ -22,11 +25,55 @@ from slixmpp.plugins.xep_0363.http_upload import (
 from .message import Message
 from .template import Template
 
+if TYPE_CHECKING:
+    from .agent import Agent
+    from .presence import PresenceManager
+    from .web import WebApp
+
 now = datetime.now
 
 logger = logging.getLogger("spade.behaviour")
 
-BehaviourType = TypeVar("BehaviourType", bound="CyclicBehaviour")
+BehaviourType = TypeVar("BehaviourType", bound="Behaviour")
+
+# receive() without timeout does not wait. Called this many times in a row on an
+# empty mailbox within BUSY_LOOP_WINDOW seconds, the behaviour is busy waiting.
+BUSY_LOOP_POLLS = 1000
+BUSY_LOOP_WINDOW = 1.0
+_busy_loop_warned: set[type] = set()  # behaviour classes already warned about
+
+_KILLED = object()  # result of a wait interrupted by kill()
+
+# str() of each behaviour class (weak keys: classes created at runtime are freed)
+_behaviour_names: "weakref.WeakKeyDictionary[type, str]" = weakref.WeakKeyDictionary()
+
+# The behaviour whose task is running the current code. Tasks created from a
+# behaviour (asyncio.gather, create_task, Agent.submit) inherit it, so Agent.stop()
+# knows which behaviour is (maybe indirectly) waiting for it to finish.
+running_behaviour: "contextvars.ContextVar[Behaviour | None]" = contextvars.ContextVar(
+    "spade_running_behaviour", default=None
+)
+
+
+def _resolve(waiter: asyncio.Future[Any], result: Any) -> None:
+    if not waiter.done():
+        waiter.set_result(result)
+
+
+class Mailbox(asyncio.Queue[Message]):
+    """
+    The mailbox of a behaviour: an asyncio.Queue that also wakes up the waits of
+    ``Behaviour.receive()``, which do not need a task.
+    """
+
+    def _init(self, maxsize: int) -> None:
+        super()._init(maxsize)
+        self.message_waiters: set[asyncio.Future[Any]] = set()
+
+    def _put(self, item: Message) -> None:
+        super()._put(item)
+        for waiter in self.message_waiters:
+            _resolve(waiter, True)
 
 
 class BehaviourNotFinishedException(Exception):
@@ -47,14 +94,21 @@ class NotValidTransition(Exception):
     pass
 
 
-class CyclicBehaviour(object, metaclass=ABCMeta):
-    """This behaviour is executed cyclically until it is stopped."""
+class Behaviour(object, metaclass=ABCMeta):
+    """
+    Base class of every behaviour (cyclic, one shot, periodic, timeout, FSM...).
+
+    It runs ``run()`` until the behaviour is done or killed: by default, until it is
+    killed (as a ``CyclicBehaviour``). To create a behaviour, inherit from one of its
+    subclasses and override ``run()`` (and ``on_start()`` and ``on_end()`` if needed).
+    """
 
     __slots__ = (
         "agent",
         "template",
         "_force_kill",
         "_is_done",
+        "_ended",
         "_exit_code",
         "presence",
         "web",
@@ -62,27 +116,39 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         "queue",
         "on_start",
         "on_end",
+        "_task",
+        "_waiters",
+        "_empty_polls",
+        "_empty_polls_since",
     )
 
-    def __init__(self):
-        self.agent = None
-        self.template = None
+    def __init__(self) -> None:
+        # set when the behaviour is added to an agent (None until then)
+        self.agent: Agent = None  # type: ignore[assignment]
+        self.presence: PresenceManager = None  # type: ignore[assignment]
+        self.web: WebApp = None  # type: ignore[assignment]
+        self.queue: Mailbox = None  # type: ignore[assignment]
+        self._is_done: asyncio.Event = None  # type: ignore[assignment]
+        # set when the run of the behaviour ends (for join)
+        self._ended: asyncio.Event = None  # type: ignore[assignment]
+
+        self.template: Template | None = None
         self._force_kill = Event()
-        self._is_done = None
-        self._exit_code = 0
-        self.presence = None
-        self.web = None
+        self._exit_code: Any = 0
         self.is_running = False
+        self._task: asyncio.Task[None] | None = None
+        self._waiters: set[asyncio.Future[Any]] = set()  # waits ended by kill()
+        self._empty_polls = 0
+        self._empty_polls_since = 0.0
 
-        self.queue = None
+        # run when the behaviour starts and when it ends (they may be overridden)
+        self.on_start: Callable[[], Awaitable[None]]
+        self.on_end: Callable[[], Awaitable[None]]
+        for name in ("on_start", "on_end"):
+            if getattr(type(self), name) is getattr(Behaviour, name):
+                setattr(self, name, getattr(self, f"_default_{name}"))
 
-        if type(self).on_start is CyclicBehaviour.on_start:
-            self.on_start = self._default_on_start
-
-        if type(self).on_end is CyclicBehaviour.on_end:
-            self.on_end = self._default_on_end
-
-    def set_agent(self, agent) -> None:
+    def set_agent(self, agent: "Agent") -> None:
         """
         Links behaviour with its owner agent
 
@@ -91,14 +157,16 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
 
         """
         self.agent = agent
-        asyncio.set_event_loop(self.agent.loop)
-        self._is_done = asyncio.Event()
-        self._is_done.set()
-        self.queue = asyncio.Queue()
+        # the same events are kept: a join() in progress keeps waiting on them
+        if self._is_done is None:
+            self._is_done = asyncio.Event()
+            self._ended = asyncio.Event()
+        self._mark_running()
+        self.queue = Mailbox()
         self.presence = agent.presence
         self.web = agent.web
 
-    def set_template(self, template: Template) -> None:
+    def set_template(self, template: Template | None) -> None:
         """
         Sets the template that is used to match incoming
         messages with this behaviour.
@@ -150,27 +218,50 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
 
     def start(self) -> None:
         """starts behaviour in the event loop"""
-        self.agent.submit(self._start())
+        previous = self._task
+        self._force_kill = Event()  # every run starts alive
+        self._task = self.agent.submit(self._start(previous))
         self.is_running = True
 
-    async def _start(self) -> None:
+    def _is_current_run(self) -> bool:
+        """Whether the running coroutine belongs to the last start() of the behaviour."""
+        return self._task is None or self._task is asyncio.current_task()
+
+    async def _start(self, previous: asyncio.Task[None] | None = None) -> None:
         """
         Start coroutine. runs on_start coroutine and then
         runs the _step coroutine where the body of the behaviour
         is called.
+
+        Args:
+          previous (asyncio.Task, optional): the task of the previous run of the
+            behaviour, if it was added again before that run finished.
         """
+        if previous is not None and not previous.done():
+            # The previous run (removed or killed) ends, with its on_end, first.
+            await asyncio.wait([previous])
+        running_behaviour.set(self)
         await self.agent._alive.wait()
         try:
             await self.on_start()
         except Exception as e:
-            logger.error(
-                "Exception running on_start in behaviour {}: {}".format(self, e)
-            )
+            logger.exception("Exception running on_start in behaviour %s: %s", self, e)
             self.kill(exit_code=e)
         await self._step()
-        self._is_done.clear()
+        if self._is_current_run():
+            self._mark_done()
 
-    def kill(self, exit_code: Optional[Any] = None) -> None:
+    def _mark_done(self) -> None:
+        """The behaviour is done: is_done() is True and join() returns."""
+        self._is_done.clear()
+        self._ended.set()
+
+    def _mark_running(self) -> None:
+        """The behaviour runs (again): is_done() is False and join() waits."""
+        self._is_done.set()
+        self._ended.clear()
+
+    def kill(self, exit_code: Any | None = None) -> None:
         """
         Stops the behaviour
 
@@ -181,7 +272,51 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         self._force_kill.set()
         if exit_code is not None:
             self._exit_code = exit_code
-        logger.info("Killing behavior {0} with exit code: {1}".format(self, exit_code))
+        logger.debug("Killing behaviour %s with exit code: %s", self, exit_code)
+        self._interrupt_wait()
+
+    def _interrupt_wait(self) -> None:
+        """Ends the waits in progress (receive, or the sleep of a periodic behaviour)."""
+        for waiter in list(self._waiters):
+            loop = waiter.get_loop()
+            try:
+                running = asyncio.get_running_loop()
+            except RuntimeError:
+                running = None
+            if running is loop:
+                _resolve(waiter, _KILLED)
+            else:  # kill() from another thread
+                loop.call_soon_threadsafe(_resolve, waiter, _KILLED)
+
+    async def _wait(self, timeout: float | None, for_message: bool = False) -> bool:
+        """
+        Waits ``timeout`` seconds (None: no limit) or, if ``for_message``, until a
+        message arrives to the mailbox. It does not create any task.
+
+        kill() interrupts the wait: then it raises asyncio.CancelledError, which
+        ends the current run() of the behaviour (and its on_end() is run).
+
+        Returns:
+            bool: whether a message arrived (False: the timeout was reached).
+        """
+        loop = asyncio.get_running_loop()
+        waiter = loop.create_future()
+        timer = None
+        if timeout is not None:
+            timer = loop.call_later(timeout, _resolve, waiter, False)
+        self._waiters.add(waiter)
+        if for_message:
+            self.queue.message_waiters.add(waiter)
+        try:
+            result = await waiter
+        finally:
+            self._waiters.discard(waiter)
+            self.queue.message_waiters.discard(waiter)
+            if timer is not None:
+                timer.cancel()
+        if result is _KILLED:
+            raise CancelledError(f"Behaviour {self} killed")
+        return result
 
     def is_killed(self) -> bool:
         """
@@ -243,7 +378,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         """
         return not self._is_done.is_set()
 
-    async def join(self, timeout: Optional[float] = None) -> None:
+    async def join(self, timeout: float | None = None) -> None:
         """
         Wait for the behaviour to complete
 
@@ -259,7 +394,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
 
         return await self._async_join(timeout=timeout)
 
-    async def _async_join(self, timeout: Optional[float]) -> None:
+    async def _async_join(self, timeout: float | None) -> None:
         """
         Coroutine to wait until a behaviour is finished
 
@@ -269,12 +404,12 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         Raises:
             TimeoutError: fi the timeout is reached
         """
-        t_start = time.time()
-        while not self.is_done():
-            await asyncio.sleep(0.001)
-            t = time.time()
-            if timeout is not None and t - t_start > timeout:
-                raise TimeoutError
+        if self.is_done():
+            return
+        try:
+            await asyncio.wait_for(self._ended.wait(), timeout)
+        except TimeoutError:
+            raise TimeoutError from None
 
     async def _default_on_start(self) -> None:
         """
@@ -309,39 +444,44 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         checks whether behaviour is done or killed,
         ortherwise it calls run() coroutine.
         """
-        cancelled = False
-        while not self._done() and not self.is_killed():
+        while not self._done() and not self.is_killed() and self._is_current_run():
             try:
                 await self._run()
                 await asyncio.sleep(0)  # relinquish cpu
-            except CancelledError:  # pragma: no cover
+            except CancelledError:
+                # kill() while waiting in receive() (or for the next period), or
+                # Agent.stop() cancelling the behaviours still running after its
+                # timeout: the behaviour ends, running its on_end
                 logger.debug("Behaviour {} cancelled".format(self))
-                cancelled = True
+                self._force_kill.set()
+                task = asyncio.current_task()
+                if task is not None:
+                    task.uncancel()  # the cancellation is handled: on_end runs
+                break
             except Exception as e:
-                logger.error(
-                    "Exception running behaviour {behav}: {exc}".format(
-                        behav=self, exc=e
-                    )
-                )
-                logger.error(traceback.format_exc())
+                logger.exception("Exception running behaviour %s: %s", self, e)
                 self.kill(exit_code=e)
         try:
-            if not cancelled:
-                await self.on_end()
+            await self.on_end()
         except Exception as e:
-            logger.error("Exception running on_end in behaviour {}: {}".format(self, e))
+            logger.exception("Exception running on_end in behaviour %s: %s", self, e)
             self.kill(exit_code=e)
-        self.is_running = False
-        self.agent.remove_behaviour(self)
+        if self._is_current_run():
+            self.is_running = False
+            self.agent._behaviour_finished(self)
 
     async def enqueue(self, message: Message) -> None:
         """
-        Enqueues a message in the behaviour's mailbox
+        Enqueues a message in the behaviour's mailbox.
+
+        It can be overridden to be told of every new message: the override must
+        call ``await super().enqueue(message)``, which puts the message in the
+        mailbox at once.
 
         Args:
             message (spade.message.Message): the message to be enqueued
         """
-        asyncio.create_task(self.queue.put(message))
+        self.queue.put_nowait(message)  # the mailbox has no size limit
 
     def mailbox_size(self) -> int:
         """
@@ -362,7 +502,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         """
         if msg.empty_sender():
             msg.sender = str(self.agent.jid)
-            logger.debug(f"Adding agent's jid as sender to message: {msg}")
+            logger.debug("Adding agent's jid as sender to message: %s", msg)
         await self.agent.container.send(msg, self)
         msg.sent = True
         self.agent.traces.append(msg, category=str(self))
@@ -371,34 +511,76 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         slixmpp_msg = msg.prepare(self.agent.client)
         slixmpp_msg.send()
 
-    async def receive(self, timeout: Optional[float] = None) -> Optional[Message]:
+    async def receive(self, timeout: float | None = None) -> Message | None:
         """
         Receives a message for this behaviour.
-        If timeout is not None it returns the message or "None"
-        after timeout is done.
+
+        * ``receive()`` or ``receive(timeout=0)``: does not wait. It returns the
+          first message of the mailbox, or None if it is empty.
+        * ``receive(timeout=10)``: waits at most 10 seconds for a message, and
+          returns None if none arrives.
+        * ``receive(timeout=math.inf)``: waits for a message without time limit.
+
+        Killing the behaviour (``kill()``, ``Agent.stop()``,
+        ``Agent.remove_behaviour()``) interrupts the wait: the current ``run()``
+        ends there with ``asyncio.CancelledError`` (``finally`` blocks are run),
+        and then ``on_end()`` is run. A killed behaviour does not wait (e.g. in its
+        ``on_end()``): ``receive()`` returns the first message, or None.
+
+        Warning:
+            ``receive()`` without timeout does not wait: calling it in a loop (e.g.
+            in the ``run()`` of a CyclicBehaviour) with an empty mailbox keeps the
+            CPU busy. Use a timeout to wait for the messages.
 
         Args:
-            timeout (float, optional): number of seconds until return
+            timeout (float, optional): maximum number of seconds to wait
+                (``math.inf``: no limit; None or 0: no wait)
 
         Returns:
             spade.message.Message: a Message or None
         """
-        if timeout:
-            coro = self.queue.get()
-            try:
-                msg = await asyncio.wait_for(coro, timeout=timeout)
-            except asyncio.TimeoutError:
-                msg = None
-        else:
-            try:
-                msg = self.queue.get_nowait()
-            except asyncio.QueueEmpty:
-                msg = None
-        return msg
+        if self.queue.empty():
+            if not timeout or timeout < 0 or self.is_killed():
+                if timeout is None:
+                    self._check_busy_loop()
+                return None
+            loop = asyncio.get_running_loop()
+            deadline = None if math.isinf(timeout) else loop.time() + timeout
+            # a loop, in case another coroutine of the behaviour takes the message
+            while self.queue.empty():
+                remaining = None if deadline is None else deadline - loop.time()
+                if remaining is not None and remaining <= 0:
+                    return None
+                if not await self._wait(remaining, for_message=True):
+                    return None
+        self._empty_polls = 0
+        return self.queue.get_nowait()
+
+    def _check_busy_loop(self) -> None:
+        """Warns once per class when receive() without timeout is busy waiting."""
+        clock = time.monotonic()
+        if self._empty_polls == 0:
+            self._empty_polls_since = clock
+        self._empty_polls += 1
+        if self._empty_polls < BUSY_LOOP_POLLS:
+            return
+        if (
+            clock - self._empty_polls_since <= BUSY_LOOP_WINDOW
+            and type(self) not in _busy_loop_warned
+        ):
+            _busy_loop_warned.add(type(self))
+            logger.warning(
+                f"Behaviour {type(self).__name__} calls receive() without timeout "
+                "in a loop with an empty mailbox: receive() does not wait, so the "
+                "agent is busy waiting. Use receive(timeout=...) to wait for "
+                "messages (math.inf: no limit), or receive(timeout=0) to poll the "
+                "mailbox on purpose."
+            )
+        self._empty_polls = 0
 
     async def upload_file(
-        self, filename: str, input_file: Union[IO[bytes], None]
-    ) -> Union[str, None]:
+        self, filename: str, input_file: IO[bytes] | None
+    ) -> str | None:
         """
         Discovers the XEP 0363 service, and tries to send the file.
 
@@ -410,7 +592,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
             An url used to download the uploaded file (GET HTTP method)
         """
         try:
-            return await self.agent.client["xep_0363"].upload_file(
+            return await self.agent.client.plugin["xep_0363"].upload_file(
                 filename=filename, input_file=input_file
             )
         except UploadServiceNotFound:
@@ -442,8 +624,8 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         await self.send(msg)
 
     async def upload_and_send_file(
-        self, to: str, filename: str, input_file: Union[IO[bytes], None]
-    ) -> Union[str, None]:
+        self, to: str, filename: str, input_file: IO[bytes] | None
+    ) -> str | None:
         """
         Discovers the XEP 0363 service, and tries to send the file.
         In a success case, the url of the file will be automatically send
@@ -460,26 +642,9 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         url = await self.upload_file(filename, input_file)
         if url:
             await self.send_file(to, url)
-            return url
+        return url
 
-        try:
-            return await self.agent.client["xep_0363"].upload_file(
-                filename=filename, input_file=input_file
-            )
-        except UploadServiceNotFound:
-            logger.error("HTTP Upload service not found in server. Unable to upload")
-            return None
-        except FileTooBig:
-            logger.error("File exceed the size limits of the server")
-            return None
-        except HTTPError:
-            logger.error("HTTP Error during the upload")
-            return None
-        except Exception:
-            logger.error("Service unavailable")
-            return None
-
-    async def download_file(self, url: str, dest_path: Optional[str]):
+    async def download_file(self, url: str, dest_path: str | None) -> Path | None:
         """
         Downloads a file from a 0363 slot (url) into the ``dest_path``
         (or execution dir if not provided)
@@ -503,19 +668,42 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.get(url) as resp:
-                    with open(filepath, "wb") as file:
-                        async for chunk in resp.content.iter_chunked(8192):
-                            file.write(chunk)
+                    if not resp.ok:
+                        logger.error(
+                            f"Error downloading from {url}: HTTP {resp.status}"
+                        )
+                        return None
+                    # the disk is written in a thread, not to block the event loop
+                    file = await asyncio.to_thread(open, filepath, "wb")
+                    try:
+                        async for chunk in resp.content.iter_chunked(65536):
+                            await asyncio.to_thread(file.write, chunk)
+                    finally:
+                        await asyncio.to_thread(file.close)
 
             return filepath
         except aiohttp.ClientError as e:
             logger.error(f"Error downloading from {url}: {e}")
+            filepath.unlink(missing_ok=True)  # do not leave half a file
+            return None
 
     def __str__(self) -> str:
-        return "{}/{}".format(
-            "/".join(base.__name__ for base in self.__class__.__bases__),
-            self.__class__.__name__,
-        )
+        # it names the traces of every message: computed once per class
+        cls = self.__class__
+        try:
+            return _behaviour_names[cls]
+        except KeyError:
+            name = "{}/{}".format(
+                "/".join(base.__name__ for base in cls.__bases__), cls.__name__
+            )
+            _behaviour_names[cls] = name
+            return name
+
+
+class CyclicBehaviour(Behaviour, metaclass=ABCMeta):
+    """This behaviour is executed cyclically until it is stopped."""
+
+    __slots__ = ()
 
 
 class OneShotBehaviour(CyclicBehaviour, metaclass=ABCMeta):
@@ -523,7 +711,7 @@ class OneShotBehaviour(CyclicBehaviour, metaclass=ABCMeta):
 
     __slots__ = "_already_executed"
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self._already_executed = False
 
@@ -535,27 +723,36 @@ class OneShotBehaviour(CyclicBehaviour, metaclass=ABCMeta):
         return True
 
 
+def _seconds_until(moment: datetime) -> float:
+    """Seconds from now until ``moment`` (naive: local time, or timezone aware)."""
+    return (moment - datetime.now(moment.tzinfo)).total_seconds()
+
+
 class PeriodicBehaviour(CyclicBehaviour, metaclass=ABCMeta):
     """This behaviour is executed periodically with an interval"""
 
-    __slots__ = ("_period", "_next_activation")
+    __slots__ = ("_period", "_next_activation", "_deadline")
 
-    def __init__(self, period: float, start_at: Optional[datetime] = None):
+    def __init__(self, period: float, start_at: datetime | None = None) -> None:
         """
         Creates a periodic behaviour.
 
         Args:
             period (float): interval of the behaviour in seconds
             start_at (datetime.datetime): whether to start the behaviour with an offset
+                (naive, in local time, or timezone aware)
         """
         super().__init__()
-        self._period = None
-        self.period = period
+        self._period: timedelta
+        self.period = period  # seconds
 
         if start_at:
             self._next_activation = start_at
         else:
             self._next_activation = now()
+        # when to run next, in time.monotonic() seconds: changes of the wall
+        # clock (DST, NTP) do not move the activations
+        self._deadline: float | None = None
 
     @property
     def period(self) -> timedelta:
@@ -575,57 +772,63 @@ class PeriodicBehaviour(CyclicBehaviour, metaclass=ABCMeta):
         self._period = timedelta(seconds=value)
 
     async def _run(self) -> None:
-        if now() >= self._next_activation:
-            logger.debug(f"Periodic behaviour activated: {self}")
+        clock = time.monotonic()
+        if self._deadline is None:
+            self._deadline = clock + _seconds_until(self._next_activation)
+        remaining = self._deadline - clock
+        if remaining <= 0:
+            logger.debug("Periodic behaviour activated: %s", self)
             await self.run()
-            if self.period <= timedelta(seconds=0):
-                self._next_activation = now()
-            else:
-                while self._next_activation <= now():
-                    self._next_activation += self._period
+            clock = time.monotonic()
+            period = self._period.total_seconds()
+            if period <= 0:
+                self._deadline = clock
+            elif self._deadline <= clock:
+                # the activations missed while running are skipped
+                missed = math.floor((clock - self._deadline) / period) + 1
+                self._deadline += missed * period
+            self._next_activation = datetime.now(
+                self._next_activation.tzinfo
+            ) + timedelta(seconds=self._deadline - clock)
         else:
-            seconds = (self._next_activation - now()).total_seconds()
-            if seconds > 0:
-                logger.debug(
-                    f"Periodic behaviour going to sleep for {seconds} seconds: {self}"
-                )
-                await asyncio.sleep(seconds)
+            logger.debug(
+                "Periodic behaviour going to sleep for %s seconds: %s", remaining, self
+            )
+            await self._wait(remaining)
 
 
 class TimeoutBehaviour(OneShotBehaviour, metaclass=ABCMeta):
     """This behaviour is executed once at after specified datetime"""
 
-    __slots__ = ("_timeout", "_timeout_triggered")
+    __slots__ = ("_timeout", "_timeout_triggered", "_deadline")
 
-    def __init__(self, start_at):
+    def __init__(self, start_at: datetime) -> None:
         """
         Creates a timeout behaviour, which is run at start_at
 
         Args:
-            start_at (datetime.datetime): when to start the behaviour
+            start_at (datetime.datetime): when to start the behaviour (naive, in
+                local time, or timezone aware)
         """
         super().__init__()
 
         self._timeout = start_at
         self._timeout_triggered = False
+        self._deadline: float | None = None  # in time.monotonic() seconds
 
     async def _run(self) -> None:
-        if now() >= self._timeout:
-            logger.debug(f"Timeout behaviour activated: {self}")
+        if self._deadline is None:
+            self._deadline = time.monotonic() + _seconds_until(self._timeout)
+        remaining = self._deadline - time.monotonic()
+        if remaining > 0:
+            logger.debug(
+                "Timeout behaviour going to sleep for %s seconds: %s", remaining, self
+            )
+            await self._wait(remaining)  # kill() interrupts it
+        if time.monotonic() >= self._deadline:
+            logger.debug("Timeout behaviour activated: %s", self)
             await self.run()
             self._timeout_triggered = True
-        else:
-            seconds = (self._timeout - now()).total_seconds()
-            if seconds > 0:
-                logger.debug(
-                    f"Timeout behaviour going to sleep for {seconds} seconds: {self}"
-                )
-                start_time = time.monotonic()
-                await asyncio.sleep(seconds)
-                elapsed = time.monotonic() - start_time
-                if elapsed >= seconds:
-                    await self.run()
-                    self._timeout_triggered = True
 
     def _done(self) -> bool:
         """ """
@@ -637,10 +840,10 @@ class State(OneShotBehaviour, metaclass=ABCMeta):
 
     __slots__ = ("next_state", "receive")
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
-        self.next_state = None
-        self.receive = None
+        self.next_state: str | None = None
+        self.receive = None  # type: ignore[assignment]  # the receive() of its FSM
 
     def set_next_state(self, state_name: str) -> None:
         """
@@ -660,13 +863,17 @@ class FSMBehaviour(CyclicBehaviour):
 
     __slots__ = ("_states", "_transitions", "current_state", "setup")
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
-        self._states: Dict[str, State] = {}
-        self._transitions = collections.defaultdict(list)
-        self.current_state: Optional[str] = None
+        self._states: dict[str, State] = {}
+        self._transitions: collections.defaultdict[str, list[str]] = (
+            collections.defaultdict(list)
+        )
+        self.current_state: str | None = None
 
-        if type(self).setup is FSMBehaviour.setup:
+        # run when the FSM is created, to add its states and transitions
+        self.setup: Callable[[], None]
+        if getattr(type(self), "setup") is getattr(FSMBehaviour, "setup"):
             self.setup = self._default_setup
 
         self.setup()
@@ -690,10 +897,10 @@ class FSMBehaviour(CyclicBehaviour):
         if initial:
             self.current_state = name
 
-    def get_state(self, name) -> State:
+    def get_state(self, name: str) -> State:
         return self._states[name]
 
-    def get_states(self) -> Dict[str, State]:
+    def get_states(self) -> dict[str, State]:
         return self._states
 
     def add_transition(self, source: str, dest: str) -> None:
@@ -725,33 +932,57 @@ class FSMBehaviour(CyclicBehaviour):
         return True
 
     async def _run(self) -> None:
-        behaviour = self._states[self.current_state]
-        behaviour.set_agent(self.agent)
-        behaviour.receive = self.receive
-        logger.info(f"FSM running state {self.current_state}")
+        current = self.current_state
+        if current is None:
+            raise NotValidState("The FSM has no initial state")
+        behaviour = self._states[current]
+        if behaviour.agent is not self.agent:
+            behaviour.set_agent(self.agent)
+        else:  # linked by the agent, or it ran before: it just runs (again)
+            behaviour._mark_running()
+        # the states receive the messages of the FSM
+        behaviour.receive = self.receive  # type: ignore[method-assign]
+        logger.info("FSM running state %s", self.current_state)
         try:
             await behaviour.on_start()
         except Exception as e:
-            logger.error("Exception running on_start in state {}: {}".format(self, e))
+            logger.exception(
+                "Exception running on_start in state %s of %s: %s",
+                self.current_state,
+                self,
+                e,
+            )
             self.kill(exit_code=e)
         try:
             await behaviour.run()
         except Exception as e:
-            logger.error("Exception running state {}: {}".format(self, e))
+            logger.exception(
+                "Exception running state %s of %s: %s", self.current_state, self, e
+            )
             self.kill(exit_code=e)
         try:
             await behaviour.on_end()
         except Exception as e:
-            logger.error("Exception running on_start in state {}: {}".format(self, e))
+            logger.exception(
+                "Exception running on_end in state %s of %s: %s",
+                self.current_state,
+                self,
+                e,
+            )
             self.kill(exit_code=e)
 
         dest = behaviour.next_state
-        behaviour._is_done.clear()
+        # the transition is chosen in each run: if the state runs again and does not
+        # call set_next_state(), it is a final state (it does not repeat the old one)
+        behaviour.next_state = None
+        behaviour._mark_done()
 
         if dest:
             try:
-                if self.is_valid_transition(self.current_state, dest):
-                    logger.info(f"FSM transiting from {self.current_state} to {dest}.")
+                if self.is_valid_transition(current, dest):
+                    logger.info(
+                        "FSM transiting from %s to %s.", self.current_state, dest
+                    )
                     self.current_state = dest
             except NotValidState as e:
                 logger.error(

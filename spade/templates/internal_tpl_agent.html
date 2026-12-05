@@ -37,9 +37,9 @@
                     <div class="col-sm-4 border-right">
                       <div class="description-block">
                           <span class="description-header">ACTION</span>
-                          <a href="/spade/agent/unsubscribe/{{ ajid }}/">
-                                <button type="button" class="btn btn-block btn-warning btn-xs">Unsubscribe</button>
-                          </a>
+                          <form method="post" action="/spade/agent/unsubscribe/{{ ajid }}/">
+                                <button type="submit" class="btn btn-block btn-warning btn-xs">Unsubscribe</button>
+                          </form>
                       </div>
                       <!-- /.description-block -->
                     </div>

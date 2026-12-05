@@ -1,4 +1,4 @@
-import asyncio
+import math
 import getpass
 
 import spade
@@ -13,14 +13,11 @@ class DummyAgent(Agent):
             print("Starting behaviour . . .")
 
         async def run(self):
-            msg = await self.receive()
-            if msg:
-                print("Msg received:", msg)
-                reply = msg.make_reply()
-                reply.body = msg.body
-                await self.send(reply)
-            else:
-                await asyncio.sleep(1)
+            msg = await self.receive(timeout=math.inf)
+            print("Msg received:", msg)
+            reply = msg.make_reply()
+            reply.body = msg.body
+            await self.send(reply)
 
     async def setup(self):
         print("Agent starting . . .")

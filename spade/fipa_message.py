@@ -12,7 +12,7 @@ FIPA-ACL messages that comply with the Foundation for Intelligent Physical Agent
 import json
 import uuid
 from datetime import datetime, timedelta
-from typing import Any, ClassVar, Union, Optional
+from typing import Any, ClassVar, cast
 import logging
 
 from spade.message import Message
@@ -29,7 +29,7 @@ class InvalidPerformativeError(ValueError):
 
     __slots__ = ("performative", "valid_performatives")
 
-    def __init__(self, performative, valid_performatives):
+    def __init__(self, performative: str, valid_performatives: Any) -> None:
         """Initialize the exception with the invalid performative and valid ones.
 
         Args:
@@ -50,7 +50,7 @@ class PerformativeNotSetError(ValueError):
     without having previously set the corresponding performative.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the exception with a descriptive message."""
         super().__init__("Performative not set. Use set_performative() before build().")
 
@@ -68,7 +68,7 @@ class FIPAMessageBuilder:
     """
 
     # Standard FIPA-ACL performatives (FIPA SC00037J)
-    PERFORMATIVES: ClassVar[dict] = {
+    PERFORMATIVES: ClassVar[dict[str, str]] = {
         "accept-proposal": "Accept a proposal",
         "agree": "Agree to perform an action",
         "cancel": "Cancel a previously agreed action",
@@ -94,7 +94,7 @@ class FIPAMessageBuilder:
     }
 
     # Supported content languages
-    LANGUAGES: ClassVar[dict] = {
+    LANGUAGES: ClassVar[dict[str, str]] = {
         "fipa-sl": "FIPA Semantic Language (standard)",
         "fipa-sl0": "FIPA SL level 0",
         "fipa-sl1": "FIPA SL level 1",
@@ -105,7 +105,7 @@ class FIPAMessageBuilder:
     }
 
     # FIPA interaction protocols
-    PROTOCOLS: ClassVar[dict] = {
+    PROTOCOLS: ClassVar[dict[str, str]] = {
         "fipa-request": "Request protocol",
         "fipa-query": "Query protocol",
         "fipa-subscribe": "Subscribe protocol",
@@ -116,7 +116,7 @@ class FIPAMessageBuilder:
     }
     __slots__ = ("message", "metadata")
 
-    def __init__(self, sender: str, receiver: str):
+    def __init__(self, sender: str, receiver: str) -> None:
         """
         Initialize a new FIPA-ACL message builder.
 
@@ -131,7 +131,7 @@ class FIPAMessageBuilder:
             ... )
         """
         self.message = Message(sender=sender, to=receiver)
-        self.metadata = {}
+        self.metadata: dict[str, str | None] = {}
 
         # Default FIPA-ACL values
         self._set_default_metadata()
@@ -186,7 +186,7 @@ class FIPAMessageBuilder:
         return self
 
     def set_body(
-        self, content: Union[dict, str, Any], as_json: bool = True
+        self, content: dict | str | Any, as_json: bool = True
     ) -> "FIPAMessageBuilder":
         """
         Set the message body content.
@@ -366,8 +366,8 @@ class FIPAMessageBuilder:
         if "performative" not in self.metadata or self.metadata["performative"] is None:
             raise PerformativeNotSetError()
 
-        # Apply metadata to message
-        self.message.metadata = self.metadata
+        # Apply metadata to message (its values must be strings)
+        self.message.metadata = cast(dict[str, str], self.metadata)
 
         return self.message
 
@@ -406,7 +406,7 @@ class FIPAMessageBuilder:
 
     @classmethod
     def create_request_message(
-        cls, sender: str, receiver: str, action: str, parameters: Optional[dict] = None
+        cls, sender: str, receiver: str, action: str, parameters: dict | None = None
     ) -> Message:
         """
         Convenience method to create 'request' messages.
@@ -497,7 +497,7 @@ class FIPAMessageParser:
 
     __slots__ = ("message", "metadata")
 
-    def __init__(self, message: Message):
+    def __init__(self, message: Message) -> None:
         """
         Initialize the parser with a received message.
 
@@ -675,18 +675,10 @@ class FIPAMessageParser:
             "=" * 60,
         ]
 
-        # Show body if it's short
+        # Show body if it's short (parse_body() returns JSON data or the body string)
         if len(self.message.body) < 500:
-            try:
-                parsed = self.parse_body()
-                lines.append("Content:")
-                lines.append(json.dumps(parsed, indent=2, ensure_ascii=False))
-            except (json.JSONDecodeError, TypeError):
-                lines.append("Content (raw):")
-                preview = self.message.body[:200]
-                if len(self.message.body) > 200:
-                    preview += "..."
-                lines.append(preview)
+            lines.append("Content:")
+            lines.append(json.dumps(self.parse_body(), indent=2, ensure_ascii=False))
 
         lines.append("=" * 60)
 

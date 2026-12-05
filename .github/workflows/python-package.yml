@@ -39,7 +39,10 @@ jobs:
           uv sync --extra dev
       - name: Lint
         run: |
-          uv run tox -e lint
+          uv run ruff check spade tests
+          uv run ruff format --check spade tests
+      - name: Type check
+        run: uv run mypy
 
   windows-tests:
     name: test (Windows)

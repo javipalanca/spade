@@ -1,0 +1,3 @@
+# spade.template
+
+::: spade.template

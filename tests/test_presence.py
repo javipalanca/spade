@@ -3,7 +3,14 @@ import pytest
 from slixmpp.stanza import Presence, Iq
 from slixmpp import JID
 
-from spade.presence import ContactNotFound, PresenceShow, PresenceType, Contact
+from spade.presence import (
+    Contact,
+    ContactNotFound,
+    PresenceInfo,
+    PresenceNotFound,
+    PresenceShow,
+    PresenceType,
+)
 from .factories import MockedPresenceAgentFactory
 
 
@@ -493,5 +500,158 @@ async def test_ignore_self_presence():
 
     with pytest.raises(ContactNotFound):
         agent.presence.get_contact(jid_)
+
+    await agent.stop()
+
+
+async def test_presence_info_and_contact_str():
+    info = PresenceInfo(PresenceType.AVAILABLE, PresenceShow.AWAY, "busy", 3)
+    assert str(info) == repr(info)
+    assert "busy" in str(info) and "3" in str(info)
+
+    contact = Contact(JID("friend@localhost"), "friend", "both", "", [])
+    contact.update_presence("home", info)
+    assert str(contact) == repr(contact)
+    assert "friend@localhost" in str(contact) and "busy" in str(contact)
+
+
+async def test_contact_presence_by_resource():
+    contact = Contact(JID("friend@localhost"), "friend", "both", "", [])
+    home = PresenceInfo(PresenceType.AVAILABLE, PresenceShow.CHAT, "", 1)
+    work = PresenceInfo(PresenceType.UNAVAILABLE, PresenceShow.NONE, "", 5)
+    contact.update_presence("home", home)
+    contact.update_presence("work", work)
+
+    assert contact.get_presence("home") is home
+    assert contact.get_presence("work") is work
+    # an available resource wins over an unavailable one with more priority
+    assert contact.get_presence() is home
+    with pytest.raises(KeyError):
+        contact.get_presence("office")
+
+
+async def test_get_contact_presence(jid: JID, iq: Iq):
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    agent.presence.handle_roster_update(iq)
+
+    with pytest.raises(PresenceNotFound):
+        agent.presence.get_contact_presence(jid)
+
+    presence = Presence()
+    presence["from"] = jid
+    presence["type"] = "available"
+    presence["show"] = "dnd"
+    agent.client.event("presence_available", presence)
+
+    assert agent.presence.get_contact_presence(jid).show == PresenceShow.DND
+    assert agent.presence.get_contact_presence(jid.bare).show == PresenceShow.DND
+    assert agent.presence.get_contact_presence(jid, "home").show == PresenceShow.DND
+    with pytest.raises(ContactNotFound):
+        agent.presence.get_contact_presence(JID("stranger@localhost"))
+    with pytest.raises(ContactNotFound):
+        agent.presence.get_contact_presence("stranger@localhost")
+
+    await agent.stop()
+
+
+async def test_get_presence_and_set_available():
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    agent.client.send_presence = Mock()
+
+    agent.presence.set_available()
+
+    assert agent.presence.get_presence().type == PresenceType.AVAILABLE
+    assert agent.presence.get_presence().show == PresenceShow.CHAT
+    assert agent.client.send_presence.call_args[1]["ptype"] == "available"
+
+    await agent.stop()
+
+
+@pytest.mark.parametrize(
+    "before, after",
+    [
+        (None, ("to", "")),  # a new contact
+        (("none", "subscribe"), ("to", "")),
+        (("from", "subscribe"), ("both", "")),
+        (("both", ""), ("both", "")),  # nothing pending: nothing changes
+    ],
+)
+async def test_subscribed_updates_the_subscription(before, after):
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    contact = "friend@localhost"
+    if before:
+        agent.presence.contacts[contact] = Contact(JID(contact), contact, *before, [])
+
+    agent.presence.subscribed(contact)
+
+    assert (
+        agent.presence.contacts[contact].subscription,
+        agent.presence.contacts[contact].ask,
+    ) == after
+
+    await agent.stop()
+
+
+@pytest.mark.parametrize(
+    "before, after",
+    [
+        (None, None),  # an unknown contact is not added
+        (("both", ""), ("from", "")),
+        (("to", "subscribe"), ("none", "")),
+        (("from", ""), ("from", "")),  # not subscribed to it: nothing changes
+    ],
+)
+async def test_unsubscribe_updates_the_subscription(before, after):
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    agent.client.send_presence = Mock()
+    contact = "friend@localhost"
+    if before:
+        agent.presence.contacts[contact] = Contact(JID(contact), contact, *before, [])
+
+    agent.presence.unsubscribe(contact)
+
+    if after is None:
+        assert contact not in agent.presence.contacts
+    else:
+        assert (
+            agent.presence.contacts[contact].subscription,
+            agent.presence.contacts[contact].ask,
+        ) == after
+    assert agent.client.send_presence.call_args[1]["ptype"] == "unsubscribe"
+
+    await agent.stop()
+
+
+@pytest.mark.parametrize(
+    "before, after",
+    [
+        (None, ("none", "")),  # an unknown contact
+        # the contact cancels our subscription: we no longer receive its presence,
+        # it still receives ours (RFC 6121, 3.2)
+        (("both", ""), ("from", "")),
+        (("to", ""), ("none", "")),
+        # the contact denies our subscription request
+        (("none", "subscribe"), ("none", "")),
+        (("from", "subscribe"), ("from", "")),
+    ],
+)
+async def test_unsubscribed_updates_the_subscription(before, after):
+    agent = MockedPresenceAgentFactory()
+    await agent.start(auto_register=False)
+    contact = "friend@localhost"
+    if before:
+        agent.presence.contacts[contact] = Contact(JID(contact), contact, *before, [])
+
+    agent.presence.unsubscribed(contact)
+
+    assert (
+        agent.presence.contacts[contact].subscription,
+        agent.presence.contacts[contact].ask,
+    ) == after
+    assert not agent.presence.contacts[contact].is_subscribed()
 
     await agent.stop()
