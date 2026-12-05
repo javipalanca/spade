@@ -1,0 +1,3 @@
+# spade.behaviour
+
+::: spade.behaviour

@@ -1,12 +1,12 @@
 """
 The web interface of an agent.
 
-* :class:`~spade.web.app.WebApp` (``agent.web``): the web server and the routes of
-  the developer.
-* :class:`~spade.web.dashboard.AgentDashboard` (``agent.web.dashboard``): the pages
-  of the agent.
-* :class:`~spade.web.rendering.TemplateRenderer` (``agent.web.renderer``): the
-  Jinja2 templates.
+* [`WebApp`][spade.web.app.WebApp] (``agent.web``): the web server and the routes
+  of the developer.
+* [`AgentDashboard`][spade.web.dashboard.AgentDashboard] (``agent.web.dashboard``):
+  the pages of the agent.
+* [`TemplateRenderer`][spade.web.rendering.TemplateRenderer] (``agent.web.renderer``):
+  the Jinja2 templates.
 
 They are imported here too (``from spade.web import WebApp``).
 """

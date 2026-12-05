@@ -83,16 +83,12 @@ coverage: ## check code coverage quickly with the default Python
 	uv run coverage html
 	$(BROWSER) htmlcov/index.html
 
-docs: ## generate Sphinx HTML documentation, including API docs
-	rm -f docs/spade.rst
-	rm -f docs/modules.rst
-	uv run sphinx-apidoc -f --no-toc -o docs/ spade
-	rm -fr docs/_build
-	uv run sphinx-build -b html -d docs/_build/doctrees docs docs/_build/html
-	$(BROWSER) docs/_build/html/index.html
+docs: ## generate the MkDocs documentation (in site/), failing on warnings
+	uv run --extra docs mkdocs build --strict
+	$(BROWSER) site/index.html
 
-servedocs: docs ## compile the docs watching for changes
-	uv run watchmedo shell-command -p '*.rst' -c 'uv run sphinx-build -b html -d docs/_build/doctrees docs docs/_build/html' -R -D .
+servedocs: ## serve the documentation at http://127.0.0.1:8000, reloading it on changes
+	uv run --extra docs mkdocs serve
 
 dist: clean ## builds source and wheel package
 	uv build -o $(BUILD_DIR)

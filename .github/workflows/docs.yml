@@ -1,21 +1,29 @@
 name: Build and Deploy Docs
 
+# develop -> https://spadeagents.eu/docs/spade/develop/ (gh-pages: develop/)
+# master  -> https://spadeagents.eu/docs/spade/         (gh-pages: stable/)
+# The main site (javipalanca/javipalanca.github.io) copies both folders of gh-pages.
+
 on:
   push:
     branches: ["master", "develop"]
     paths:
       - "docs/**"
       - "spade/**"
-      - "readthedocs.yml"
+      - "mkdocs.yml"
+      - "*.md"
       - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/docs.yml"
   pull_request:
     branches: ["master", "develop"]
     paths:
       - "docs/**"
       - "spade/**"
-      - "readthedocs.yml"
+      - "mkdocs.yml"
+      - "*.md"
       - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -28,6 +36,7 @@ concurrency:
 
 env:
   DOCS_DESTINATION_DIR: ${{ github.ref == 'refs/heads/develop' && 'develop' || 'stable' }}
+  DOCS_SITE_URL: ${{ github.ref == 'refs/heads/develop' && 'https://spadeagents.eu/docs/spade/develop/' || 'https://spadeagents.eu/docs/spade/' }}
 
 jobs:
   build-docs:
@@ -35,32 +44,29 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
+        uses: actions/checkout@v6
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v7
         with:
-          version: "0.8.15"
+          python-version: "3.12"
           enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --extra dev --frozen
+        run: uv sync --extra docs --frozen
 
-      - name: Build Sphinx docs
+      - name: Build MkDocs docs
+        # --strict: a warning (e.g. a broken link) fails the build
         run: |
-          uv run --no-sync sphinx-apidoc -f --no-toc -o docs/ spade
-          uv run --no-sync sphinx-build -b html -d docs/_build/doctrees docs docs/_build/html
+          uv run --no-sync mkdocs build --strict
+          touch site/.nojekyll
 
       - name: Upload docs artifact
         uses: actions/upload-artifact@v4
         with:
           name: docs-html
-          path: docs/_build/html
+          path: site
+          include-hidden-files: true
 
   deploy-docs:
     if: github.event_name == 'push'
@@ -73,20 +79,22 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: docs-html
-          path: docs/_build/html
+          path: site
 
       - name: Deploy to gh-pages branch
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: gh-pages
-          publish_dir: ./docs/_build/html
+          publish_dir: ./site
           destination_dir: ${{ env.DOCS_DESTINATION_DIR }}
-          keep_files: true
-          enable_jekyll: true
+          # only the files of destination_dir are replaced: the other folder is kept,
+          # and the pages that no longer exist are removed
+          keep_files: false
+          user_name: "github-actions[bot]"
+          user_email: "github-actions[bot]@users.noreply.github.com"
 
       - name: Trigger main site rebuild
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop')
         uses: peter-evans/repository-dispatch@v4
         with:
           token: ${{ secrets.DEPLOY_PAT }}

@@ -82,7 +82,7 @@ def plugin(name, hook, calls_super=True, catches=False):
                 await getattr(super(cls, self), hook)(*args, **kwargs)
             except AttributeError:
                 self.log.append(f"{name}:undefined")
-        elif calls_super:  # as documented in docs/extending.rst
+        elif calls_super:  # as documented in docs/guides/extending.md
             await getattr(super(cls, self), hook)(*args, **kwargs)
         self.log.append(name)
 

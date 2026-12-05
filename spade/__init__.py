@@ -20,6 +20,15 @@ logger = logging.getLogger("SPADE")
 
 
 async def wait_until_finished(agents: list[AgentType] | AgentType) -> None:
+    """
+    Waits until the agents are stopped (e.g. by themselves, or with ctrl+C).
+
+    If the wait is cancelled (e.g. when ``spade.run()`` ends with ctrl+C), the agents
+    that are still alive are stopped.
+
+    Args:
+        agents (Agent | list[Agent]): an agent or a list of agents.
+    """
     if not isinstance(agents, list):
         agents = [agents]
     try:
@@ -29,6 +38,12 @@ async def wait_until_finished(agents: list[AgentType] | AgentType) -> None:
 
 
 async def start_agents(agents: list[AgentType]) -> None:
+    """
+    Starts several agents concurrently (with the default arguments of ``start()``).
+
+    Args:
+        agents (list[Agent]): the agents to start.
+    """
     if not isinstance(agents, list):
         agents = [agents]
     await asyncio.gather(*[ag.start() for ag in agents])

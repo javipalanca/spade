@@ -1,0 +1,264 @@
+# Web interface
+
+Every SPADE agent can serve a web interface. It has two parts:
+
+- **The pages of the agent**, under `/spade`: they show its behaviours, its messages and its contacts, and let you
+  stop the agent, kill a behaviour or send a message to a contact. They are ready to use: just start the web server.
+- **Your own pages**: the agent can serve the pages (and JSON endpoints) of your application, with the data of the
+  agent, as a small web application.
+
+## Starting the web interface
+
+Start the web server of an agent with `agent.web.start()`, after or during the start of the agent (e.g. in its
+`setup()`):
+
+```python
+agent = MyAgent("myagent@localhost", "password")
+await agent.start()
+agent.web.start(hostname="127.0.0.1", port=10000)
+```
+
+Then open <http://127.0.0.1:10000/spade> in your browser. The web server is stopped with the agent, or on its own with
+`await agent.web.stop()`.
+
+| Argument of `start()` | Default | Meaning |
+| --- | --- | --- |
+| `hostname` | `"localhost"` | The address to listen on: `localhost` (only this computer), a public IP, or `0.0.0.0` (every interface). |
+| `port` | A free port | The port to listen on. `agent.web.port` is the port used. |
+| `templates_path` | `None` | A directory with your [templates](#templates). |
+
+!!! caution "One port per agent"
+    Each agent has its own web server: if you run several agents with the web interface, each one **must** have a
+    different port (or let SPADE choose a free one for each agent).
+
+## The pages of the agent
+
+The **index page** (`/spade`) shows the name and avatar of the agent, its behaviours and its contacts. The top menu
+bar has the last received messages and the profile menu of the agent, where you can stop it:
+
+![SPADE index page](../assets/images/spade_index.png)
+
+The behaviours box lists all the behaviours of the agent, both the active ones and the ended ones. Click the **kill**
+button to stop a behaviour, or the name of a behaviour to see its page:
+
+![SPADE behaviour page](../assets/images/spade_behaviour.png)
+
+The **behaviour page** shows its kind, its mailbox, the template with which it was registered, whether it is killed,
+its exit code, and the messages that it has sent and received. Each kind of behaviour shows its own information: e.g.
+a finite-state machine shows its current state and a picture of its states and transitions.
+
+Click on the text of a message to see all its details:
+
+![SPADE message detail](../assets/images/spade_msg.png){ width="50%" }
+
+The **contact page** (click a contact in the index page) shows the presence of the contact and the messages exchanged
+with it, and lets you unsubscribe from it or send it a message:
+
+![SPADE contact page](../assets/images/spade_friend.png)
+
+| Page | Path |
+| --- | --- |
+| Index: behaviours and contacts | `/spade` |
+| All the received messages | `/spade/messages/` |
+| A behaviour | `/spade/behaviour/<kind>/<name>/` (e.g. `/spade/behaviour/CyclicBehaviour/Working/`) |
+| A contact | `/spade/agent/<jid>/` |
+
+!!! note "Actions are POST requests"
+    The actions that change the agent (stopping it, killing a behaviour, unsubscribing from a contact) are `POST`
+    requests, sent by the buttons of the interface: a link, a crawler or a page of another site cannot run them with a
+    `GET` request. Custom templates that link to them (e.g. `/spade/behaviour/<kind>/<name>/kill/`) must use a form
+    with `method="post"`.
+
+## Your own pages
+
+The web interface can also serve the pages of your application, following the model-view-controller pattern: for each
+path, a **controller** (a coroutine) reads the data of the agent (the model) and returns it, and a **template** (the
+view) turns it into a web page.
+
+```mermaid
+flowchart LR
+    browser["Browser"] -- "GET /hello" --> controller["Controller<br/>hello_controller(request)"]
+    controller -- "{'number': 42, ...}" --> template["Template<br/>hello.html"]
+    template -- HTML --> browser
+    controller -. reads .-> agent[("Agent")]
+```
+
+This agent serves a page at `/hello`, with a template, and a JSON endpoint at `/status`, and adds the page to the menu
+of its interface. Save the template as `templates/hello.html`:
+
+```html
+<html>
+  <head>
+    <title>{{ agent.name }}</title>
+  </head>
+  <body>
+    <h1>Hello from {{ agent.jid }}</h1>
+    <p>My favourite number is {{ number }}</p>
+    <h2>My behaviours</h2>
+    <ul>
+    {% for b in behaviours %}
+      <li>{{ b }}</li>
+    {% endfor %}
+    </ul>
+  </body>
+</html>
+```
+
+and the agent as `web_agent.py`:
+
+```python
+import asyncio
+
+import spade
+from spade.agent import Agent
+from spade.behaviour import CyclicBehaviour
+
+
+class WebAgent(Agent):
+    class Working(CyclicBehaviour):
+        async def run(self):
+            await asyncio.sleep(1)
+
+    async def hello_controller(self, request):
+        return {
+            "number": 42,
+            "behaviours": [str(b) for b in self.behaviours],
+        }
+
+    async def status_controller(self, request):
+        return {"jid": str(self.jid), "behaviours": len(self.behaviours)}
+
+    async def setup(self):
+        self.add_behaviour(self.Working())
+        self.web.add_get("/hello", self.hello_controller, "hello.html")
+        self.web.add_get("/status", self.status_controller, template=None)  # JSON
+        self.web.add_menu_entry("Hello", "/hello", "fa fa-hand-paper")
+        self.web.start(port=10000, templates_path="templates")
+
+
+async def main():
+    agent = WebAgent("webagent@localhost", "password")
+    await agent.start()
+    print("Open http://localhost:10000/spade or http://localhost:10000/hello")
+    await spade.wait_until_finished(agent)
+
+
+if __name__ == "__main__":
+    spade.run(main(), embedded_xmpp_server=True)
+```
+
+Run it and open <http://localhost:10000/hello> (and <http://localhost:10000/status>):
+
+```console
+$ curl http://localhost:10000/status
+{"jid": "webagent@localhost", "behaviours": 1}
+```
+
+Let's see each part.
+
+### Routes: `add_get()` and `add_post()`
+
+`agent.web.add_get(path, controller, template)` registers a controller for the `GET` requests of a path, and
+`agent.web.add_post(path, controller, template)` for the `POST` requests (e.g. the forms that send data to the agent).
+Register them before starting the web server.
+
+!!! note
+    Do not use the `/spade` path for your pages, to avoid conflicts with the pages of the agent.
+
+Paths can have variable parts, with the [aiohttp syntax](https://docs.aiohttp.org/en/stable/web_quickstart.html#variable-resources):
+`/contacts/{jid}` matches `/contacts/friend@localhost`, and the controller gets the value from the request:
+
+```python
+async def contact_controller(request):
+    jid = request.match_info["jid"]
+    return {"jid": jid}
+
+agent.web.add_get("/contacts/{jid}", contact_controller, "contact.html")
+```
+
+### Controllers
+
+A controller is a coroutine (`async def`) that receives the request (an
+[aiohttp request](https://docs.aiohttp.org/en/stable/web_reference.html#request)) and returns a dict: the data that the
+template renders. It can be a method of the agent, as in the example (then it accesses the agent with `self`), or any
+coroutine (e.g. a function inside `setup()`). Inside a controller you can do anything with the agent: read its
+data, send messages, add or kill behaviours...
+
+!!! tip
+    A controller runs in the event loop of the agent: keep it short, and do not block it (as in behaviours).
+
+A controller of a `POST` route reads the data of the form with `await request.post()`, and can redirect the browser to
+another page by raising `HTTPFound`:
+
+```python
+from aiohttp import web
+
+async def send_controller(request):
+    form = await request.post()
+    await agent.send(Message(to=form["to"], body=form["message"]))
+    raise web.HTTPFound("/hello")  # redirect
+
+agent.web.add_post("/send", send_controller, None)
+```
+
+### JSON responses
+
+With `template=None`, the dict that the controller returns is sent as a JSON response, instead of rendering a
+template. It is the way to build an API for other programs (like `/status` in the example).
+
+With `raw=True` (`add_get(path, controller, None, raw=True)`), the controller returns the response itself, e.g. an
+`aiohttp.web.Response` with any content type: SPADE does not process it.
+
+### Templates
+
+Templates are HTML files in the [Jinja2](https://jinja.palletsprojects.com) format: variables are written with double
+curly brackets (`{{ number }}`) and control structures with `{% ... %}` (e.g. `{% for b in behaviours %}` and
+`{% if ... %}`). The values are escaped, so a message cannot inject HTML in your page.
+
+Besides the data of the controller, every template can use these variables:
+
+| Variable | Value |
+| --- | --- |
+| `agent` | The agent itself (e.g. `{{ agent.jid }}`, `{{ agent.name }}`). |
+| `request` | The request. |
+| `messages` | The last 5 received messages of the agent, as `(time ago, message)` pairs. |
+| `menu` | The entries of the menu. |
+
+SPADE looks for templates, in this order, in the directories given with `templates_path` (or added with
+`agent.web.add_template_path(path)`; the last one added is looked up first), in the templates of SPADE, and in the
+current directory.
+
+!!! tip "Using the look of the SPADE pages"
+    Your templates can extend the base template of the agent pages to get its menu bar and style, filling its
+    `content_title` and `content` blocks:
+
+    ```html
+    {% extends "internal_tpl_base.html" %}
+    {% block content_title %}Hello{% endblock %}
+    {% block content %}
+      <p>My favourite number is {{ number }}</p>
+    {% endblock %}
+    ```
+
+    The templates of SPADE (in the `spade/templates` folder) are examples of it.
+
+### Menu entries
+
+`agent.web.add_menu_entry(name, url, icon)` adds an entry to the menu bar of the agent pages. The icon is a
+[Font Awesome](https://fontawesome.com/v4/icons/) class (e.g. `"fa fa-user"`):
+
+```python
+agent.web.add_menu_entry("My entry", "/my_entry", "fa fa-user")
+```
+
+## How it is built
+
+The web interface is the `spade.web` package, built on [aiohttp](https://docs.aiohttp.org):
+
+- `agent.web` is a `WebApp`: the web server (`start()`, `stop()`), the routes of your application (`add_get()`,
+  `add_post()`) and `agent.web.app`, the `aiohttp.web.Application`, for anything else aiohttp can do (e.g. serving
+  static files with `agent.web.app.router.add_static("/static", "static")`).
+- `agent.web.dashboard` is the `AgentDashboard`: the pages of the agent under `/spade`.
+- `agent.web.renderer` is the `TemplateRenderer`: the Jinja2 templates (`agent.web.env` is its Jinja2 environment).
+
+See the [API reference](../reference/web.md).

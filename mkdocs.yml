@@ -1,0 +1,173 @@
+site_name: SPADE
+site_description: >-
+  SPADE (Smart Python Agent Development Environment): a multi-agent systems platform written in Python and based on
+  instant messaging (XMPP). Agents that chat with other agents and with humans.
+site_author: Javi Palanca
+# the develop docs are published at /docs/spade/develop/ (see .github/workflows/docs.yml)
+site_url: !ENV [DOCS_SITE_URL, "https://spadeagents.eu/docs/spade/"]
+
+repo_name: javipalanca/spade
+repo_url: https://github.com/javipalanca/spade
+edit_uri: edit/develop/docs/
+
+# broken links and anchors fail the --strict build
+validation:
+  links:
+    anchors: warn
+    unrecognized_links: warn
+
+copyright: Copyright &copy; 2017-2026 Javi Palanca and the SPADE contributors
+
+exclude_docs: |
+  overrides/
+
+theme:
+  name: material
+  custom_dir: docs/overrides
+  language: en
+  logo: assets/images/spade_icon.png
+  favicon: assets/images/spade_icon.png
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  font:
+    text: Inter
+    code: Fira Code
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.indexes
+    - navigation.instant
+    - navigation.instant.prefetch
+    - navigation.tracking
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.highlight
+    - search.share
+    - search.suggest
+    - content.action.edit
+    - content.code.copy
+    - content.code.select
+    - content.code.annotate
+    - content.tooltips
+    - content.tabs.link
+    - announce.dismiss
+  icon:
+    repo: fontawesome/brands/github
+
+plugins:
+  - search:
+      lang: en
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [.]
+          options:
+            docstring_style: google
+            docstring_section_style: table
+            members_order: source
+            filters: ["!^_"]
+            merge_init_into_class: true
+            separate_signature: true
+            show_signature_annotations: true
+            signature_crossrefs: true
+            show_root_heading: false
+            show_root_full_path: false
+            show_source: false
+            show_submodules: false
+            heading_level: 2
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.snippets:
+      check_paths: true
+      base_path: [docs, .]
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+nav:
+  - Home: index.md
+  - Getting Started:
+      - Installation: getting-started/installation.md
+      - The agent model: getting-started/agent-model.md
+      - The XMPP server: getting-started/xmpp-server.md
+      - Your first agent: getting-started/first-agent.md
+  - Guides:
+      - Behaviours: guides/behaviours.md
+      - Messages and templates: guides/messages.md
+      - FIPA-ACL messages: guides/fipa.md
+      - Presence notification: guides/presence.md
+      - Web interface: guides/web.md
+      - Sending files: guides/files.md
+      - Extending SPADE with plugins: guides/extending.md
+  - API Reference:
+      - reference/index.md
+      - spade: reference/spade.md
+      - spade.agent: reference/agent.md
+      - spade.behaviour: reference/behaviour.md
+      - spade.message: reference/message.md
+      - spade.template: reference/template.md
+      - spade.fipa_message: reference/fipa_message.md
+      - spade.presence: reference/presence.md
+      - spade.web: reference/web.md
+      - spade.container: reference/container.md
+      - spade.trace: reference/trace.md
+  - Examples: examples.md
+  - About:
+      - Foreword: about/foreword.md
+      - Upgrading to 4.2: about/upgrading.md
+      - Contributing: about/contributing.md
+      - Code of Conduct: about/code-of-conduct.md
+      - Credits: about/authors.md
+      - History: about/history.md
+
+extra:
+  # "develop" shows a banner that links to the stable docs (see docs/overrides/main.html)
+  docs_channel: !ENV [DOCS_DESTINATION_DIR, "stable"]
+  stable_docs_url: https://spadeagents.eu/docs/spade/
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/javipalanca/spade
+    - icon: fontawesome/brands/python
+      link: https://pypi.org/project/spade/
+    - icon: material/web
+      link: https://spadeagents.eu
+
+extra_css:
+  - stylesheets/extra.css
+  - stylesheets/custom.css
