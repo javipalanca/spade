@@ -35,7 +35,7 @@ class XMPPClient(ClientXMPP):
 
         # Ping / Keepalive connection
         self.register_plugin("xep_0199")
-        self["xep_0199"].enable_keepalive(interval=55)
+        self.plugin["xep_0199"].enable_keepalive(interval=55)
 
         # HTTP File Upload
         self.register_plugin("xep_0363")

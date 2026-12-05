@@ -576,7 +576,7 @@ class CyclicBehaviour(object, metaclass=ABCMeta):
             An url used to download the uploaded file (GET HTTP method)
         """
         try:
-            return await self.agent.client["xep_0363"].upload_file(
+            return await self.agent.client.plugin["xep_0363"].upload_file(
                 filename=filename, input_file=input_file
             )
         except UploadServiceNotFound:

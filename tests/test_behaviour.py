@@ -2010,7 +2010,7 @@ async def test_upload_file_errors_return_none(error, logged, caplog):
     agent = await started_agent()
     behaviour = Idle()
     behaviour.set_agent(agent)
-    agent.client["xep_0363"].upload_file = AsyncMock(side_effect=error)
+    agent.client.plugin["xep_0363"].upload_file = AsyncMock(side_effect=error)
 
     url = await behaviour.upload_file("f.txt", io.BytesIO(b"x"))
 
@@ -2024,7 +2024,7 @@ async def test_upload_file_returns_the_url_of_the_server():
     behaviour = Idle()
     behaviour.set_agent(agent)
     upload = AsyncMock(return_value="http://server/slot/f.txt")
-    agent.client["xep_0363"].upload_file = upload
+    agent.client.plugin["xep_0363"].upload_file = upload
     stream = io.BytesIO(b"x")
 
     assert await behaviour.upload_file("f.txt", stream) == "http://server/slot/f.txt"
