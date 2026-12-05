@@ -321,7 +321,8 @@ and then, after performing the action, with ``inform`` (the result) or ``failure
 In this example the ``ClientAgent`` (the initiator) asks the ``WeatherAgent`` (the participant) for the temperature of
 two cities. Each request is a conversation, waited for by its own behaviour, whose template matches the
 ``conversation-id`` of the request. The example runs the SPADE XMPP server itself (``embedded_xmpp_server=True``), so
-it needs no other server::
+it needs no other server. It is in the ``examples/fipa_request.py`` file of the SPADE repository
+(``python examples/fipa_request.py``)::
 
     import math
 
