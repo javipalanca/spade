@@ -219,7 +219,7 @@ Templates can be combined with the bitwise operators `&`, `|`, `^` and `~` to cr
 | Operator | Matches the messages that... |
 | --- | --- |
 | `t1 & t2` | match `t1` **and** `t2` |
-| `t1 \| t2` | match `t1` **or** `t2` |
+| `t1 | t2` | match `t1` **or** `t2` |
 | `t1 ^ t2` | match **only one** of `t1` and `t2` (xor) |
 | `~t1` | do **not** match `t1` |
 
