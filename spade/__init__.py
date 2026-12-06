@@ -8,21 +8,13 @@ from . import fipa_message
 from . import message
 from . import template
 from .agent import AgentType
-from .startup import StartupOptions
 from .container import run_container as run  # noqa: F401
 
 __author__ = """Javi Palanca"""
 __email__ = "jpalanca@gmail.com"
 __version__ = "4.2.0"
 
-__all__ = [
-    "agent",
-    "behaviour",
-    "fipa_message",
-    "message",
-    "template",
-    "StartupOptions",
-]
+__all__ = ["agent", "behaviour", "fipa_message", "message", "template"]
 
 logger = logging.getLogger("SPADE")
 

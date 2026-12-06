@@ -142,23 +142,18 @@ class Agent(object):
     async def _async_start(
         self, auto_register: bool = True, timeout: float | None = 10.0
     ) -> None:
-        """Connect the agent, run setup, and activate its behaviours.
+        """
+        Starts the agent from a coroutine. This fires some actions:
 
-        Wait for the container's shared connection slot before creating the XMPP
-        client. Release the slot before hooks after connection and setup, so those
-        methods can start other agents. Clean up a failed or cancelled startup
-        before propagating the original exception. Cleanup errors are logged.
+            * if auto_register: register the agent in the server
+            * runs the event loop
+            * connects the agent to the server
+            * runs the registered behaviours
 
         Args:
-            auto_register: Whether to register the account with the XMPP server.
-            timeout: Maximum connection time in seconds after acquiring a slot.
-                Queueing for that slot is excluded. None disables this deadline.
+          auto_register (bool, optional): register the agent in the server (Default value = True)
+          timeout (float, optional): seconds to wait for the connection (None: no limit)
 
-        Raises:
-            ConnectionFailure: If the connection deadline expires.
-            AuthenticationFailure: If the server rejects the credentials.
-            DisconnectedException: If the connection closes during startup.
-            asyncio.CancelledError: If startup is cancelled.
         """
         if self.is_alive():
             logger.warning(f"Agent {self.jid} is already started.")
@@ -166,42 +161,28 @@ class Agent(object):
         # a stopped agent leaves the container: it joins it again
         self.container.register(self)
 
-        try:
-            await self._hook_plugin_before_connection()
+        await self._hook_plugin_before_connection()
 
-            async with self.container.connection_slots:
-                self.client = XMPPClient(
-                    self.jid, self.password, self.verify_security, auto_register
-                )
-                # Presence service
-                self.presence = PresenceManager(agent=self, approve_all=False)
+        self.client = XMPPClient(
+            self.jid, self.password, self.verify_security, auto_register
+        )
+        # Presence service
+        self.presence = PresenceManager(agent=self, approve_all=False)
 
-                await self._async_connect(timeout=timeout)
+        await self._async_connect(timeout=timeout)
 
-            await self._hook_plugin_after_connection()
+        await self._hook_plugin_after_connection()
 
-            await self.setup()
-            self._alive.set()
-            self._stopped.clear()
-            for behaviour in self.behaviours:
-                if not behaviour.is_running:
-                    behaviour.set_agent(self)
-                    if isinstance(behaviour, FSMBehaviour):
-                        for _, state in behaviour.get_states().items():
-                            state.set_agent(self)
-                    behaviour.start()
-        except (Exception, asyncio.CancelledError):
-            try:
-                if self.client is not None:
-                    self.client.cancel_connection_attempt()
-                    self.client.abort()
-            except Exception:
-                logger.exception("Error aborting startup for %s", self.jid)
-            try:
-                await self.stop()
-            except Exception:
-                logger.exception("Error cleaning up startup for %s", self.jid)
-            raise
+        await self.setup()
+        self._alive.set()
+        self._stopped.clear()
+        for behaviour in self.behaviours:
+            if not behaviour.is_running:
+                behaviour.set_agent(self)
+                if isinstance(behaviour, FSMBehaviour):
+                    for _, state in behaviour.get_states().items():
+                        state.set_agent(self)
+                behaviour.start()
 
     async def _hook_plugin_before_connection(self, *args: Any, **kwargs: Any) -> None:
         """
