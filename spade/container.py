@@ -13,9 +13,7 @@ from pyjabber.server import Server
 from pyjabber.server_parameters import Parameters
 from slixmpp import JID
 
-from ._resources import ensure_file_descriptor_limit
 from .message import Message
-from .startup import StartupOptions
 
 if TYPE_CHECKING:
     from .agent import Agent
@@ -80,13 +78,7 @@ class Container(object):
     The container is a singleton: ``Container()`` always returns the same instance.
     """
 
-    __slots__ = (
-        "__agents",
-        "loop",
-        "is_running",
-        "_connection_slots",
-        "_startup_options",
-    )
+    __slots__ = ("__agents", "loop", "is_running")
     _instance: "Container | None" = None
     _instance_lock = threading.Lock()
 
@@ -100,47 +92,9 @@ class Container(object):
         return cls._instance
 
     def _setup(self, previous_loop: asyncio.AbstractEventLoop | None = None) -> None:
-        """Initialize the agent registry, connection slots, and event loop.
-
-        Resource preparation is deferred until the first connection attempt.
-        The semaphore is shared by all agents registered in this container.
-
-        Args:
-            previous_loop: Existing event loop to reuse if no loop is running and
-                this loop has not been closed. None creates a loop when needed.
-        """
-        self._startup_options: StartupOptions | None = None
-        self._connection_slots: asyncio.Semaphore | None = None
         self.__agents: dict[str, Agent] = {}
         self.loop = get_or_create_eventloop(previous_loop)
         self.is_running = True
-
-    def configure_startup(self, options: StartupOptions) -> None:
-        """Configure startup before the first connection attempt.
-
-        Args:
-            options: Validated settings shared by every agent in this container.
-
-        Raises:
-            RuntimeError: If connection admission has already been initialized.
-        """
-        if self._connection_slots is not None:
-            raise RuntimeError("Configure startup before starting agents")
-        self._startup_options = options
-
-    @property
-    def connection_slots(self) -> asyncio.Semaphore:
-        """Initialize process resources and return the shared admission semaphore.
-
-        Returns:
-            The semaphore used for connection attempts, excluding agent setup.
-        """
-        if self._connection_slots is None:
-            options = self._startup_options or StartupOptions()
-            ensure_file_descriptor_limit(options.fd_limit_target)
-            self._connection_slots = asyncio.Semaphore(options.max_concurrent_starts)
-            self._startup_options = options
-        return self._connection_slots
 
     def reset(self) -> None:
         """Empty the container by unregistering all the agents."""
@@ -241,7 +195,6 @@ def run_container(
     main_func: Coroutine[Any, Any, Any],
     embedded_xmpp_server: bool = False,
     xmpp_server_options: dict[str, Any] | None = None,
-    startup_options: StartupOptions | None = None,
 ) -> None:
     """
     Runs the main coroutine of a SPADE program, and then stops its agents.
@@ -258,8 +211,6 @@ def run_container(
             of the agents), ``server_port`` (5269), ``host`` (``"localhost"``, the
             XMPP domain), ``bind_addresses``, ``database_in_memory`` (True),
             ``database_path``... Example: ``{"client_port": 6222}``.
-        startup_options: Connection concurrency and file descriptor settings.
-            Omitted values use SPADE_* environment variables, then defaults.
     """
     if xmpp_server_options and not embedded_xmpp_server:
         main_func.close()
@@ -275,8 +226,6 @@ def run_container(
     error: Exception | None = None
 
     try:
-        if startup_options is not None:
-            container.configure_startup(startup_options)
         if embedded_xmpp_server:
             loguru.logger.remove()  # Silent server
             server_instance = Server(parameters)
