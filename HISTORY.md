@@ -1,12 +1,5 @@
 # History
 
-## Unreleased
-
-- Limit simultaneous agent connections to 100 and automatically request a 16384
-  soft file descriptor limit on Unix, configurable with `StartupOptions` and
-  environment variables. Queueing does not consume the connection timeout.
-- Clean up failed or cancelled agent starts, including incomplete XMPP clients.
-
 ## 4.2.0 (2026-12-05)
 
 - Requires Python 3.11+, official slixmpp again (uninstall slixmpp-multiplatform first) and PyJabber 0.5.0.
