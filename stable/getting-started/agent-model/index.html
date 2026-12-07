@@ -670,6 +670,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#starting-many-agents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Starting many agents
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1758,6 +1769,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#starting-many-agents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Starting many agents
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1876,6 +1898,41 @@ its main coroutine with <code>spade.run()</code>.</p>
 <p>Do not block the event loop in a behaviour: <code>time.sleep()</code> or a long computation stops all the agents of the
 program. Use <code>await asyncio.sleep()</code>, and run blocking code in a thread with <code>await asyncio.to_thread(...)</code>.</p>
 </div>
+<h2 id="starting-many-agents">Starting many agents<a class="headerlink" href="#starting-many-agents" title="Permanent link">&para;</a></h2>
+<p><code>await agent.start()</code> automatically shares a limit of <strong>100 simultaneous
+connection attempts</strong> with the other agents in the container. <code>asyncio.gather</code>
+and <code>spade.start_agents</code> use the same protection. Waiting for a turn does not
+consume the connection timeout (10 seconds by default); <code>setup()</code> and the
+post-connection hook run outside the limit, so they can start other agents.</p>
+<p>On Unix, the first connection attempt also requests a <strong>16384 soft file
+descriptor limit</strong> for the process. It never lowers an existing limit or raises
+the hard limit. If the OS refuses the increase, SPADE logs the effective limit.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">spade</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">spade</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">(),</span> <span class="n">startup_options</span><span class="o">=</span><span class="n">spade</span><span class="o">.</span><span class="n">StartupOptions</span><span class="p">(</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">max_concurrent_starts</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">fd_limit_target</span><span class="o">=</span><span class="mi">16384</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="p">))</span>
+</code></pre></div>
+<p>Explicit fields override the environment. Omitted fields read
+<code>SPADE_STARTUP_CONCURRENCY</code> (default <code>100</code>) and <code>SPADE_FD_LIMIT_TARGET</code> (default
+<code>16384</code>) once when constructing the options. Without explicit options, these
+are resolved at the first connection attempt. Concurrency must be a positive
+integer. Set the FD target to <code>None</code> in Python or <code>0</code> in either interface to
+leave the OS limit unchanged. When using an existing asyncio loop, call
+<code>Container().configure_startup(StartupOptions(...))</code> before any agent starts.
+Settings cannot be changed after connection admission has been initialized.</p>
+<p>The XMPP server is a separate process with its own limits. PyJabber's startup
+protection is configured with <code>PYJABBER_NEGOTIATION_CONCURRENCY</code>,
+<code>PYJABBER_NEGOTIATION_CAPACITY</code>, <code>PYJABBER_NEGOTIATION_TIMEOUT</code>, and
+<code>PYJABBER_FD_LIMIT_TARGET</code> (requires a PyJabber version providing these settings).
+For an embedded server, pass its <code>Parameters</code> fields in <code>xmpp_server_options</code>.</p>
+<p>Native Windows has no <code>resource.RLIMIT_NOFILE</code>; FD adjustment is skipped, while
+connection admission still applies. These settings do not guarantee a given
+agent capacity: each agent still uses a separate XMPP connection, and available
+sockets, memory, CPU and server capacity remain constraints. An agent
+startup is cleaned up when it fails or is cancelled; cancellation while waiting
+for a turn does not open a connection.</p>
 
 
 
