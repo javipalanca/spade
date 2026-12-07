@@ -521,3 +521,27 @@ def test_run_when_the_embedded_server_cannot_listen(tmp_path):
     assert "error: The embedded XMPP server could not start" in result.stdout
     assert "never retrieved" not in result.stderr
     assert "never awaited" not in result.stderr
+
+
+def test_run_configures_startup_for_precreated_agents(tmp_path):
+    """Explicit run options apply even when agents already created the container."""
+    result = _run_script(
+        tmp_path,
+        """
+        import spade
+        from unittest.mock import patch
+
+        agent = spade.agent.Agent("precreated@localhost", "test")
+
+        async def main():
+            with patch("spade.container.ensure_file_descriptor_limit") as adjust:
+                slots = agent.container.connection_slots
+                assert slots._value == 3
+                adjust.assert_called_once_with(0)
+
+        spade.run(main(), startup_options=spade.StartupOptions(
+            max_concurrent_starts=3, fd_limit_target=0,
+        ))
+        """,
+    )
+    assert result.returncode == 0, result.stderr

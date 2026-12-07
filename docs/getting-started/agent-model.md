@@ -87,3 +87,47 @@ its main coroutine with `spade.run()`.
 !!! warning
     Do not block the event loop in a behaviour: `time.sleep()` or a long computation stops all the agents of the
     program. Use `await asyncio.sleep()`, and run blocking code in a thread with `await asyncio.to_thread(...)`.
+
+
+## Starting many agents
+
+`await agent.start()` automatically shares a limit of **100 simultaneous
+connection attempts** with the other agents in the container. `asyncio.gather`
+and `spade.start_agents` use the same protection. Waiting for a turn does not
+consume the connection timeout (10 seconds by default); `setup()` and the
+post-connection hook run outside the limit, so they can start other agents.
+
+On Unix, the first connection attempt also requests a **16384 soft file
+descriptor limit** for the process. It never lowers an existing limit or raises
+the hard limit. If the OS refuses the increase, SPADE logs the effective limit.
+
+```python
+import spade
+
+spade.run(main(), startup_options=spade.StartupOptions(
+    max_concurrent_starts=100,
+    fd_limit_target=16384,
+))
+```
+
+Explicit fields override the environment. Omitted fields read
+`SPADE_STARTUP_CONCURRENCY` (default `100`) and `SPADE_FD_LIMIT_TARGET` (default
+`16384`) once when constructing the options. Without explicit options, these
+are resolved at the first connection attempt. Concurrency must be a positive
+integer. Set the FD target to `None` in Python or `0` in either interface to
+leave the OS limit unchanged. When using an existing asyncio loop, call
+`Container().configure_startup(StartupOptions(...))` before any agent starts.
+Settings cannot be changed after connection admission has been initialized.
+
+The XMPP server is a separate process with its own limits. PyJabber's startup
+protection is configured with `PYJABBER_NEGOTIATION_CONCURRENCY`,
+`PYJABBER_NEGOTIATION_CAPACITY`, `PYJABBER_NEGOTIATION_TIMEOUT`, and
+`PYJABBER_FD_LIMIT_TARGET` (requires a PyJabber version providing these settings).
+For an embedded server, pass its `Parameters` fields in `xmpp_server_options`.
+
+Native Windows has no `resource.RLIMIT_NOFILE`; FD adjustment is skipped, while
+connection admission still applies. These settings do not guarantee a given
+agent capacity: each agent still uses a separate XMPP connection, and available
+sockets, memory, CPU and server capacity remain constraints. An agent
+startup is cleaned up when it fails or is cancelled; cancellation while waiting
+for a turn does not open a connection.
