@@ -1,6 +1,6 @@
 # History
 
-## Unreleased
+## 4.2.1 (2026-12-07)
 
 - Limit simultaneous agent connections to 100 and automatically request a 16384
   soft file descriptor limit on Unix, configurable with `StartupOptions` and
