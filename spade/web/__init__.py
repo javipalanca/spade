@@ -5,6 +5,8 @@ The web interface of an agent.
   of the developer.
 * [`AgentDashboard`][spade.web.dashboard.AgentDashboard] (``agent.web.dashboard``):
   the pages of the agent.
+* [`WebExtension`][spade.web.extensions.WebExtension]: the pages, JSON API and
+  panels that a plugin adds (``agent.web.add_extension()``).
 * [`TemplateRenderer`][spade.web.rendering.TemplateRenderer] (``agent.web.renderer``):
   the Jinja2 templates.
 
@@ -15,6 +17,7 @@ They are imported here too (``from spade.web import WebApp``).
 from .app import WebApp as WebApp
 from .app import unused_port as unused_port
 from .dashboard import AgentDashboard as AgentDashboard
+from .extensions import WebExtension as WebExtension
 from .rendering import WEBAPP_KEY as WEBAPP_KEY
 from .rendering import Handler as Handler
 from .rendering import TemplateRenderer as TemplateRenderer

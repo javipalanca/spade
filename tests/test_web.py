@@ -1,3 +1,4 @@
+import json
 import asyncio
 from unittest.mock import Mock
 
@@ -127,9 +128,12 @@ async def test_check_server(aiohttp_client):
     sel = Selector(text=text)
 
     assert sel.css("title::text").get() == "fake agent"
-    assert sel.css("img::attr(src)").get() == agent.avatar
-
-    assert sel.css("ul.products-list > li").getall() == []
+    assert sel.css(".identity [data-avatar]::attr(data-avatar)").get() == agent.jid.bare
+    # the page is rendered in the browser with the data of the API
+    assert sel.css("#spade-app")
+    boot = json.loads(sel.css("#spade-boot::text").get())
+    assert boot["page"] == "index"
+    assert boot["agent"]["jid"] == str(agent.jid)
 
     await agent.stop()
 
@@ -147,9 +151,12 @@ async def test_request_home(aiohttp_client):
     sel = Selector(text=response)
 
     assert sel.css("title::text").get() == "jid agent"
-    assert sel.css("img::attr(src)").get() == agent.avatar
-
-    assert sel.css("ul.products-list > li").getall() == []
+    assert sel.css(".identity [data-avatar]::attr(data-avatar)").get() == "jid@server"
+    assert (
+        sel.css("script[type=module]::attr(src)")
+        .get()
+        .startswith("/spade/static/js/app.js")
+    )
 
     await agent.stop()
 
@@ -159,17 +166,20 @@ async def test_get_messages(aiohttp_client):
     agent.web.setup_routes()
     client = await aiohttp_client(agent.web.app)
 
-    # add messages to trace
+    # messages received (that no behaviour accepts)
     for i in range(5):
-        msg = Message(body=str(i), sender="{}@server".format(i), to="receiver@server")
-        agent.traces.append(msg)
+        msg = Message(body=str(i), sender="{}@server".format(i), to="jid@server")
+        agent.dispatch(msg)
 
     response = await client.get("/spade/messages/")
-    response = await response.text()
+    assert response.status == 200
+    sel = Selector(text=await response.text())
+    assert json.loads(sel.css("#spade-boot::text").get())["page"] == "messages"
 
-    sel = Selector(text=response)
-
-    assert len(sel.css("ul.timeline > li").getall()) == 6  # num messages + end clock
+    response = await client.get("/spade/api/messages")
+    events = (await response.json())["events"]
+    assert [e["data"]["message"]["body"] for e in events] == ["0", "1", "2", "3", "4"]
+    assert {e["kind"] for e in events} == {"message.unmatched"}
 
     await agent.stop()
 
@@ -186,17 +196,16 @@ async def test_get_behaviour(aiohttp_client):
 
     client = await aiohttp_client(agent.web.app)
 
+    # the old address of the page redirects to its new one (by id)
     response = await client.get(
         "/spade/behaviour/OneShotBehaviour/EmptyOneShotBehaviour/"
     )
+    assert str(response.url.relative()) == f"/spade/behaviours/{behaviour.id}/"
     response = await response.text()
 
     sel = Selector(text=response)
 
-    assert (
-        sel.css("section.content-header > h1::text").get().strip()
-        == "OneShotBehaviour/EmptyOneShotBehaviour"
-    )
+    assert sel.css("h1.content-title::text").get().strip() == "EmptyOneShotBehaviour"
     await agent.stop()
 
 
@@ -239,7 +248,14 @@ async def test_get_agent(aiohttp_client):
 
     sel = Selector(text=response)
 
-    assert sel.css("section.content-header > h1::text").get().strip() == jid.bare
+    assert sel.css("h1.content-title::text").get().strip() == jid.bare
+    boot = json.loads(sel.css("#spade-boot::text").get())
+    assert boot["data"] == {"jid": jid.bare}
+
+    response = await client.get(f"/spade/api/contacts/{jid.bare}")
+    contact = (await response.json())["contact"]
+    assert contact["presence"]["show"] == "chat"
+    assert contact["resources"][0]["resource"] == "work"
 
     await agent.stop()
 
@@ -484,6 +500,7 @@ async def test_add_menu_entry(aiohttp_client):
     agent.web.setup_routes()
 
     agent.web.add_menu_entry("Test", "/test", "fa fa-test")
+    agent.web.add_menu_entry("Star", "/star", "star")
 
     client = await aiohttp_client(agent.web.app)
     response = await client.get("/spade")
@@ -495,14 +512,33 @@ async def test_add_menu_entry(aiohttp_client):
     # look for menu entry
     sel = Selector(text=response)
 
-    assert len(sel.css("ul.sidebar-menu > li").getall()) == 2
-
-    # get second li element from sidebar-menu
-    menu_entry = sel.css("ul.sidebar-menu > li").getall()[1]
-    menu_entry = Selector(text=menu_entry)
-    assert menu_entry.css("li > a > span::text").get().strip() == "Test"
-    assert menu_entry.css("a > i::attr(class)").get().strip() == "fa fa-test"
+    entries = sel.css("nav.sidebar-menu > a")
+    # Dashboard, Messages, Presence and the entries of the application
+    assert len(entries) == 5
+    menu_entry = entries[3]
+    assert menu_entry.css("span::text").get().strip() == "Test"
+    assert menu_entry.css("i::attr(class)").get().strip() == "fa fa-test"
     assert menu_entry.css("a::attr(href)").get().strip() == "/test"
+    # a Font Awesome icon loads Font Awesome; the icons of SPADE are built in
+    assert sel.css('link[href*="font-awesome"]')
+    assert entries[4].css("use::attr(href)").get().endswith("icons.svg#star")
+
+    await agent.stop()
+
+
+async def test_font_awesome_is_only_loaded_for_its_icons(aiohttp_client):
+    agent = MockedAgentFactory()
+    await agent.start(auto_register=False)
+    agent.web.add_menu_entry("Default icon", "/default")
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+
+    sel = Selector(text=await (await client.get("/spade")).text())
+
+    # the pages of SPADE need nothing from the Internet
+    assert not sel.css('link[href^="http"], script[src^="http"]')
+    assert sel.css('nav.sidebar-menu use[href$="#dot"]')
+    await agent.stop()
 
 
 async def test_index_with_a_contact_without_presence(aiohttp_client):
@@ -522,9 +558,14 @@ async def test_index_with_a_contact_without_presence(aiohttp_client):
     client = await aiohttp_client(agent.web.app)
 
     response = await client.get("/spade")
-
     assert response.status == 200  # it was a 500 error
-    assert "friend@server" in await response.text()
+
+    response = await client.get("/spade/api/contacts")
+    assert response.status == 200
+    (contact,) = (await response.json())["contacts"]
+    assert contact["jid"] == "friend@server"
+    assert contact["available"] is False
+    assert contact["presence"]["type"] == "unavailable"
     await agent.stop()
 
 
@@ -627,46 +668,37 @@ async def test_internal_templates_post_the_actions(aiohttp_client):
     sel = Selector(text=await (await client.get("/spade/")).text())
     actions = sel.css("form[method=post]::attr(action)").getall()
     assert "/spade/stop" in actions
-    assert "/spade/behaviour/CyclicBehaviour/Looping/kill/" in actions
     assert not sel.css('a[href$="/kill/"], a[href="/spade/stop"]')
     await agent.stop()
 
 
-async def test_get_agent_whose_presence_has_no_show(aiohttp_client):
+async def test_get_agent_that_is_not_a_contact(aiohttp_client):
     agent = MockedPresenceAgentFactory()
     await agent.start(auto_register=False)
     agent.web.setup_routes()
     client = await aiohttp_client(agent.web.app)
-    contact = Mock()
-    contact.get_presence.return_value.show = None
-    agent.presence.contacts["friend@localhost"] = contact
 
+    # the page of any agent: e.g. one that only sent messages
     response = await client.get("/spade/agent/friend@localhost/")
-
     assert response.status == 200
     sel = Selector(text=await response.text())
-    assert sel.css("section.content-header > h1::text").get().strip() == (
-        "friend@localhost"
-    )
+    assert sel.css("h1.content-title::text").get().strip() == "friend@localhost"
+
+    response = await client.get("/spade/api/contacts/friend@localhost")
+    assert response.status == 404
 
     await agent.stop()
 
 
-async def test_get_agent_with_an_unexpected_error(aiohttp_client):
+async def test_get_agent_is_not_a_jid_without_node(aiohttp_client):
     agent = MockedPresenceAgentFactory()
     await agent.start(auto_register=False)
     agent.web.setup_routes()
     client = await aiohttp_client(agent.web.app)
-    contact = Mock()
-    contact.get_presence.side_effect = RuntimeError("boom")
-    agent.presence.contacts["friend@localhost"] = contact
 
-    with LogCapture("spade.Web") as log:
-        response = await client.get("/spade/agent/friend@localhost/")
+    response = await client.get("/spade/agent/server.com/")
 
-    assert response.status == 500
-    log.check_present(("spade.Web", "ERROR", "boom"))
-
+    assert response.status == 404
     await agent.stop()
 
 

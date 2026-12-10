@@ -147,6 +147,7 @@ nav:
       - spade.web: reference/web.md
       - spade.container: reference/container.md
       - spade.trace: reference/trace.md
+      - spade.events: reference/events.md
   - Examples: examples.md
   - About:
       - Foreword: about/foreword.md

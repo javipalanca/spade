@@ -1,6 +1,7 @@
 import asyncio
 import collections
 import contextvars
+import itertools
 import logging
 import math
 import os
@@ -22,6 +23,7 @@ from slixmpp.plugins.xep_0363.http_upload import (
     HTTPError,
 )
 
+from .events import EventKind, behaviour_ref
 from .message import Message
 from .template import Template
 
@@ -44,6 +46,9 @@ _busy_loop_warned: set[type] = set()  # behaviour classes already warned about
 
 _KILLED = object()  # result of a wait interrupted by kill()
 
+# the ids of the behaviours: unique in the process (e.g. to find one in the web)
+_behaviour_ids = itertools.count(1)
+
 # str() of each behaviour class (weak keys: classes created at runtime are freed)
 _behaviour_names: "weakref.WeakKeyDictionary[type, str]" = weakref.WeakKeyDictionary()
 
@@ -53,6 +58,15 @@ _behaviour_names: "weakref.WeakKeyDictionary[type, str]" = weakref.WeakKeyDictio
 running_behaviour: "contextvars.ContextVar[Behaviour | None]" = contextvars.ContextVar(
     "spade_running_behaviour", default=None
 )
+
+
+def _describe(value: Any) -> Any:
+    """A value (e.g. an exit code) as it can be sent as JSON."""
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, BaseException):
+        return f"{type(value).__name__}: {value}"
+    return repr(value)
 
 
 def _resolve(waiter: asyncio.Future[Any], result: Any) -> None:
@@ -104,6 +118,9 @@ class Behaviour(object, metaclass=ABCMeta):
     """
 
     __slots__ = (
+        "id",
+        "started_at",
+        "ended_at",
         "agent",
         "template",
         "_force_kill",
@@ -123,6 +140,11 @@ class Behaviour(object, metaclass=ABCMeta):
     )
 
     def __init__(self) -> None:
+        # unique in the process: it tells apart two behaviours of the same class
+        self.id: int = next(_behaviour_ids)
+        # when its last run started and ended (None until then)
+        self.started_at: datetime | None = None
+        self.ended_at: datetime | None = None
         # set when the behaviour is added to an agent (None until then)
         self.agent: Agent = None  # type: ignore[assignment]
         self.presence: PresenceManager = None  # type: ignore[assignment]
@@ -242,6 +264,9 @@ class Behaviour(object, metaclass=ABCMeta):
             await asyncio.wait([previous])
         running_behaviour.set(self)
         await self.agent._alive.wait()
+        self.started_at = now()
+        self.ended_at = None
+        self.agent.events.behaviour_event(EventKind.BEHAVIOUR_STARTED, self)
         try:
             await self.on_start()
         except Exception as e:
@@ -468,6 +493,13 @@ class Behaviour(object, metaclass=ABCMeta):
             self.kill(exit_code=e)
         if self._is_current_run():
             self.is_running = False
+            self.ended_at = now()
+            self.agent.events.behaviour_event(
+                EventKind.BEHAVIOUR_ENDED,
+                self,
+                killed=self.is_killed(),
+                exit_code=_describe(self._exit_code),
+            )
             self.agent._behaviour_finished(self)
 
     async def enqueue(self, message: Message) -> None:
@@ -506,6 +538,13 @@ class Behaviour(object, metaclass=ABCMeta):
         await self.agent.container.send(msg, self)
         msg.sent = True
         self.agent.traces.append(msg, category=str(self))
+        self.agent.events.publish(
+            EventKind.MESSAGE_SENT, message=msg, behaviour=self._event_ref()
+        )
+
+    def _event_ref(self) -> dict[str, Any]:
+        """How the events name this behaviour (e.g. the ones of its messages)."""
+        return behaviour_ref(self)
 
     async def _xmpp_send(self, msg: Message) -> None:
         slixmpp_msg = msg.prepare(self.agent.client)
@@ -838,12 +877,21 @@ class TimeoutBehaviour(OneShotBehaviour, metaclass=ABCMeta):
 class State(OneShotBehaviour, metaclass=ABCMeta):
     """A state of a FSMBehaviour is a OneShotBehaviour"""
 
-    __slots__ = ("next_state", "receive")
+    __slots__ = ("next_state", "receive", "_fsm", "_state_name")
 
     def __init__(self) -> None:
         super().__init__()
         self.next_state: str | None = None
         self.receive = None  # type: ignore[assignment]  # the receive() of its FSM
+        # the FSM it belongs to, and its name there (set by add_state())
+        self._fsm: FSMBehaviour | None = None
+        self._state_name: str | None = None
+
+    def _event_ref(self) -> dict[str, Any]:
+        """A state is part of its FSM: the events name the FSM and the state."""
+        if self._fsm is None:
+            return behaviour_ref(self)
+        return {**behaviour_ref(self._fsm), "state": self._state_name}
 
     def set_next_state(self, state_name: str) -> None:
         """
@@ -861,7 +909,7 @@ class State(OneShotBehaviour, metaclass=ABCMeta):
 class FSMBehaviour(CyclicBehaviour):
     """A behaviour composed of states (oneshotbehaviours) that may transition from one state to another."""
 
-    __slots__ = ("_states", "_transitions", "current_state", "setup")
+    __slots__ = ("_states", "_transitions", "current_state", "initial_state", "setup")
 
     def __init__(self) -> None:
         super().__init__()
@@ -870,6 +918,7 @@ class FSMBehaviour(CyclicBehaviour):
             collections.defaultdict(list)
         )
         self.current_state: str | None = None
+        self.initial_state: str | None = None
 
         # run when the FSM is created, to add its states and transitions
         self.setup: Callable[[], None]
@@ -894,8 +943,11 @@ class FSMBehaviour(CyclicBehaviour):
         if not issubclass(state.__class__, State):
             raise AttributeError("state must be subclass of spade.behaviour.State")
         self._states[name] = state
+        state._fsm = self
+        state._state_name = name
         if initial:
             self.current_state = name
+            self.initial_state = name
 
     def get_state(self, name: str) -> State:
         return self._states[name]
@@ -943,6 +995,7 @@ class FSMBehaviour(CyclicBehaviour):
         # the states receive the messages of the FSM
         behaviour.receive = self.receive  # type: ignore[method-assign]
         logger.info("FSM running state %s", self.current_state)
+        self.agent.events.behaviour_event(EventKind.FSM_STATE, self, state=current)
         try:
             await behaviour.on_start()
         except Exception as e:
@@ -984,6 +1037,9 @@ class FSMBehaviour(CyclicBehaviour):
                         "FSM transiting from %s to %s.", self.current_state, dest
                     )
                     self.current_state = dest
+                    self.agent.events.behaviour_event(
+                        EventKind.FSM_TRANSITION, self, source=current, dest=dest
+                    )
             except NotValidState as e:
                 logger.error(
                     f"FSM could not transitate to state {dest}. That state does not exist."

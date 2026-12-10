@@ -1,4 +1,5 @@
 import asyncio
+import datetime
 import logging
 from asyncio import Task
 from hashlib import md5
@@ -12,6 +13,7 @@ from slixmpp import Message as slixmppMessage
 from .behaviour import Behaviour, FSMBehaviour, running_behaviour
 from .behaviour import BehaviourType  # noqa: F401  (it was imported from here)
 from .container import Container
+from .events import EventBus, EventKind, behaviour_ref
 from .message import Message
 from .presence import PresenceManager
 from .template import Template
@@ -57,6 +59,8 @@ class Agent(object):
         "container",
         "web",
         "traces",
+        "events",
+        "started_at",
         "_alive",
         "_stopped",
         "_tasks",
@@ -98,6 +102,9 @@ class Agent(object):
         self.web = WebApp(agent=self)
 
         self.traces = TraceStore(size=1000)
+        # what happens in the agent: messages, behaviours, presence...
+        self.events = EventBus()
+        self.started_at: datetime.datetime | None = None
 
         self._alive = asyncio.Event()
         self._stopped = asyncio.Event()  # set while the agent is not alive
@@ -183,6 +190,8 @@ class Agent(object):
             await self.setup()
             self._alive.set()
             self._stopped.clear()
+            self.started_at = datetime.datetime.now()
+            self.events.publish(EventKind.AGENT_STARTED, jid=str(self.jid))
             for behaviour in self.behaviours:
                 if not behaviour.is_running:
                     behaviour.set_agent(self)
@@ -365,6 +374,7 @@ class Agent(object):
                 state.set_agent(self)
         behaviour.set_template(template)
         self.behaviours.append(behaviour)
+        self.events.behaviour_event(EventKind.BEHAVIOUR_ADDED, behaviour)
         if self.is_alive():
             behaviour.start()
 
@@ -381,6 +391,7 @@ class Agent(object):
             raise ValueError("This behaviour is not registered")
         self.behaviours.remove(behaviour)
         behaviour.kill()
+        self.events.behaviour_event(EventKind.BEHAVIOUR_REMOVED, behaviour)
 
     def _behaviour_finished(self, behaviour: Behaviour) -> None:
         """Run by a behaviour when it ends: it is unregistered if it still is."""
@@ -423,6 +434,8 @@ class Agent(object):
         for behav in behaviours:
             behav.kill()
         await self._wait_behaviours(behaviours, timeout)
+        if self.is_alive():
+            self.events.publish(EventKind.AGENT_STOPPED, jid=str(self.jid))
         await self.web.stop()
 
         if self.is_alive():
@@ -514,6 +527,7 @@ class Agent(object):
         await self.container.send(msg, self)
         msg.sent = True
         self.traces.append(msg)
+        self.events.publish(EventKind.MESSAGE_SENT, message=msg, behaviour=None)
 
     async def _xmpp_send(self, msg: Message) -> None:
         msg.prepare(self.client).send()
@@ -590,7 +604,7 @@ class Agent(object):
         """
         logger.debug("Got message: %s", msg)
         tasks: list[asyncio.Future[Any]] = []
-        matched = False
+        matched: list[dict[str, Any]] = []
         for behaviour in (x for x in self.behaviours if x.match(msg)):
             if getattr(behaviour.enqueue, "__func__", None) is Behaviour.enqueue:
                 # straight to the mailbox: no task per message and behaviour
@@ -602,8 +616,13 @@ class Agent(object):
                 tasks.append(self.submit(behaviour.enqueue(msg)))
             logger.debug("Message enqueued to behaviour: %s", behaviour)
             self.traces.append(msg, category=str(behaviour))
-            matched = True
-        if not matched:
+            matched.append(behaviour_ref(behaviour))
+        if matched:
+            self.events.publish(
+                EventKind.MESSAGE_RECEIVED, message=msg, behaviours=matched
+            )
+        else:
             logger.warning(f"No behaviour matched for message: {msg}")
             self.traces.append(msg)
+            self.events.publish(EventKind.MESSAGE_UNMATCHED, message=msg, behaviours=[])
         return tasks

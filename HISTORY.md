@@ -1,5 +1,18 @@
 # History
 
+## Unreleased
+
+- New web interface: live dashboard, message timeline and conversations (sequence diagrams), behaviour pages with
+  their templates and FSM diagrams, contact chat and a presence page. Light and dark themes, no CDN and no build step
+  (Preact and htm are included).
+- Event bus `agent.events` (`spade.events`): messages, unmatched messages, behaviours, FSM states and transitions and
+  presence, with custom events.
+- JSON API under `/spade/api`, with Server-Sent Events and JSON Lines export.
+- Presence: `presence.reject_subscription()` and `presence.pending_subscriptions`.
+- Web extensions (`WebExtension`, `agent.web.add_extension()`): plugins add their pages, JSON API, dashboard cards,
+  behaviour panels and event descriptions (used by the BDI inspector of SPADE-BDI).
+- The event bus keeps the last events of each family, so that many events of one kind do not hide the others.
+
 ## 4.2.1 (2026-12-07)
 
 - Limit simultaneous agent connections to 100 and automatically request a 16384

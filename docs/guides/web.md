@@ -33,41 +33,122 @@ Then open <http://127.0.0.1:10000/spade> in your browser. The web server is stop
 
 ## The pages of the agent
 
-The **index page** (`/spade`) shows the name and avatar of the agent, its behaviours and its contacts. The top menu
-bar has the last received messages and the profile menu of the agent, where you can stop it:
+The pages of the agent are updated live: they receive the [events](#events-of-the-agent) of the agent as they happen,
+without reloading. They work offline (they load nothing from the Internet), have a light and a dark theme (the button
+at the top right) and adapt to small screens.
 
-![SPADE index page](../assets/images/spade_index.png)
+The **dashboard** (`/spade`) shows the identity and presence of the agent, counters of messages and behaviours with
+their recent activity, the behaviours, the contacts, the live activity of the agent and its last messages:
 
-The behaviours box lists all the behaviours of the agent, both the active ones and the ended ones. Click the **kill**
-button to stop a behaviour, or the name of a behaviour to see its page:
+![SPADE dashboard](../assets/images/spade_index.png)
+
+Click the **kill** button of a behaviour to stop it, or its name to see its page:
 
 ![SPADE behaviour page](../assets/images/spade_behaviour.png)
 
-The **behaviour page** shows its kind, its mailbox, the template with which it was registered, whether it is killed,
-its exit code, and the messages that it has sent and received. Each kind of behaviour shows its own information: e.g.
-a finite-state machine shows its current state and a picture of its states and transitions.
+The **behaviour page** shows its kind and status, its mailbox, the template with which it was registered (in a readable
+form, e.g. `performative=inform AND sender=seller@server`), when it started and ended, its exit code, the messages that
+it has sent and received, and its lifecycle. A finite-state machine shows a diagram of its states and transitions, with
+the current state and the transitions it has taken; the messages sent from a state show that state.
 
-Click on the text of a message to see all its details:
+The **messages page** (`/spade/messages/`) is the trace of the messages of the agent, sent and received, with the
+behaviours that received each one, or a warning if no behaviour matched it. Filter them by contact, thread, behaviour,
+performative or text, pause the live view, or export them. Click a message to see all its details and its
+conversation:
 
 ![SPADE message detail](../assets/images/spade_msg.png){ width="50%" }
 
-The **contact page** (click a contact in the index page) shows the presence of the contact and the messages exchanged
-with it, and lets you unsubscribe from it or send it a message:
+The **Conversations** tab groups the messages by thread (or by contact) and draws each conversation as a sequence
+diagram:
+
+![SPADE conversations](../assets/images/spade_conversations.png)
+
+The **contact page** (click a contact) shows its presence and resources, its subscription (subscribe, unsubscribe,
+approve or reject its requests), the chat with it, where you can send it a message, and its presence history:
 
 ![SPADE contact page](../assets/images/spade_friend.png)
 
+The **presence page** (`/spade/presence/`) manages the presence of the agent: change its availability, show and status,
+accept or reject the subscription requests, add contacts and follow the presence changes of the roster:
+
+![SPADE presence page](../assets/images/spade_presence.png)
+
 | Page | Path |
 | --- | --- |
-| Index: behaviours and contacts | `/spade` |
-| All the received messages | `/spade/messages/` |
-| A behaviour | `/spade/behaviour/<kind>/<name>/` (e.g. `/spade/behaviour/CyclicBehaviour/Working/`) |
+| Dashboard | `/spade` |
+| Messages and conversations | `/spade/messages/` |
+| Presence and contacts | `/spade/presence/` |
+| A behaviour | `/spade/behaviours/<id>/` (the old `/spade/behaviour/<kind>/<name>/` redirects to it) |
 | A contact | `/spade/agent/<jid>/` |
 
 !!! note "Actions are POST requests"
-    The actions that change the agent (stopping it, killing a behaviour, unsubscribing from a contact) are `POST`
-    requests, sent by the buttons of the interface: a link, a crawler or a page of another site cannot run them with a
-    `GET` request. Custom templates that link to them (e.g. `/spade/behaviour/<kind>/<name>/kill/`) must use a form
-    with `method="post"`.
+    The actions that change the agent (stopping it, killing a behaviour, sending a message, changing the presence...)
+    are `POST` requests with a JSON body, sent by the interface: a link, a crawler or a page of another site cannot run
+    them. The web interface has no authentication: anyone who reaches its port can use it, so keep the default
+    `hostname="localhost"` unless the network is trusted.
+
+## Events of the agent
+
+Everything the agent does is published in its **event bus**, `agent.events`: the messages it sends and receives
+(and the ones no behaviour matched), the behaviours that are added, start, end and are removed, the states and
+transitions of finite-state machines, and the presence of the agent and its contacts. The web pages are built on it,
+and your code can use it too:
+
+```python
+# The last events (newest last), optionally of some kinds
+for event in agent.events.list(kinds=["message", "behaviour.ended"]):
+    print(event.id, event.kind, event.data)
+
+# Wait for new events
+with agent.events.subscribe(kinds=["presence"]) as subscription:
+    async for event in subscription:
+        print(event.to_dict())
+```
+
+A kind matches its sub-kinds: `"message"` matches `message.sent`, `message.received` and `message.unmatched`. The bus
+keeps the last 5000 events of each family (the first part of the kind: `message`, `behaviour`, `bdi`...), so that a
+family with many events does not make the agent forget the others. Publish your own events, which the dashboard shows in its live activity, with
+`agent.events.publish(kind, **data)`:
+
+```python
+agent.events.publish("negotiation.decision", winner="seller1@localhost", price=42)
+```
+
+| Kind | When |
+| --- | --- |
+| `agent.started`, `agent.stopped` | The agent starts or stops. |
+| `message.sent`, `message.received`, `message.unmatched` | A message is sent, received by some behaviours, or received but no behaviour matched it. |
+| `behaviour.added`, `behaviour.started`, `behaviour.ended`, `behaviour.removed` | The life of a behaviour. |
+| `behaviour.fsm.state`, `behaviour.fsm.transition` | A finite-state machine runs a state or changes of state. |
+| `presence.changed`, `presence.own`, `presence.subscription`, `presence.roster` | The presence of a contact or of the agent, a subscription request or answer, a change in the roster. |
+
+`agent.traces` (the messages of the agent) works as before.
+
+## JSON API
+
+The pages of the agent use a JSON API, under `/spade/api`, that other programs can use too:
+
+| Method and path | Meaning |
+| --- | --- |
+| `GET /spade/api/agent` | The agent: JID, presence, counters, behaviours and contacts. |
+| `GET /spade/api/events?since=&kind=&limit=&each=` | The events of the agent (`each`: the last ones of each family). |
+| `GET /spade/api/events/stream?kind=` | The events as they happen ([Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)), resuming after `Last-Event-ID`. |
+| `GET /spade/api/events/export` | All the events, in [JSON Lines](https://jsonlines.org). |
+| `GET /spade/api/messages?with=&thread=&behaviour=&since=&limit=` | The messages sent and received. |
+| `POST /spade/api/messages` | Send a message: `{"to": ..., "body": ..., "thread": ..., "metadata": {...}}`. |
+| `GET /spade/api/behaviours`, `GET /spade/api/behaviours/<id>` | The behaviours, with their template, status, FSM... |
+| `POST /spade/api/behaviours/<id>/kill` | Kill a behaviour. |
+| `GET /spade/api/contacts`, `GET /spade/api/contacts/<jid>` | The contacts and their presence. |
+| `POST /spade/api/contacts/<jid>/<action>` | `subscribe`, `unsubscribe`, `approve` or `reject`. |
+| `POST /spade/api/presence` | Change the presence: `{"available": true, "show": "dnd", "status": ..., "priority": 0}`. |
+| `POST /spade/api/agent/stop` | Stop the agent. |
+
+```console
+$ curl -N http://localhost:10000/spade/api/events/stream?kind=message
+```
+
+The `POST` requests must have a JSON body (`Content-Type: application/json`), and are rejected if they come from a page
+of another site.
 
 ## Your own pages
 
@@ -244,11 +325,84 @@ current directory.
 
 ### Menu entries
 
-`agent.web.add_menu_entry(name, url, icon)` adds an entry to the menu bar of the agent pages. The icon is a
-[Font Awesome](https://fontawesome.com/v4/icons/) class (e.g. `"fa fa-user"`):
+`agent.web.add_menu_entry(name, url, icon)` adds an entry to the side menu of the agent pages, under
+**Application**. The icon is the name of an icon of SPADE (`dashboard`, `messages`, `presence`, `behaviour`, `send`,
+`list`, `activity`, `star`, `user-plus`, `code`, `zap`...) or, as before, a
+[Font Awesome](https://fontawesome.com/v4/icons/) class (e.g. `"fa fa-user"`, which loads Font Awesome from its CDN):
 
 ```python
-agent.web.add_menu_entry("My entry", "/my_entry", "fa fa-user")
+agent.web.add_menu_entry("My entry", "/my_entry", "star")
+agent.web.add_menu_entry("Old entry", "/old_entry", "fa fa-user")
+```
+
+## Extensions
+
+A plugin (e.g. [SPADE-BDI](https://github.com/javipalanca/spade_bdi)) adds its own page, JSON API and panels to
+the web interface of the agent with a `WebExtension`, added with `agent.web.add_extension()` before the web server
+starts. Its page is in the side menu, under **Extensions**:
+
+```python
+from pathlib import Path
+
+from spade.web import WebExtension
+from spade.web.api import action, json_body, json_response
+
+
+class CounterExtension(WebExtension):
+    def __init__(self):
+        super().__init__(
+            "counter",                      # the page is /spade/ext/counter/
+            "Counter",                      # its title in the menu
+            icon="activity",                # an icon of SPADE
+            static_path=Path(__file__).parent / "static",  # served at /spade/ext/counter/static/
+            module="counter.js",            # the JavaScript module of the extension
+            version="1.0",
+        )
+        self.value = 0
+
+    def routes(self, router):
+        router.add_get("/spade/api/counter", self.get)
+        router.add_post("/spade/api/counter", self.add)
+
+    async def get(self, request):
+        return json_response({"value": self.value})
+
+    @action  # a JSON request from a page of the agent
+    async def add(self, request):
+        data = await json_body(request)
+        self.value += data.get("by", 1)
+        self.agent.events.publish("counter.added", value=self.value)
+        return json_response({"value": self.value})
+
+
+agent.web.add_extension(CounterExtension())
+```
+
+Every page of the agent imports the module of each extension. It imports the interface of SPADE from `spade/` (its
+[Preact](https://preactjs.com) components and its helpers), exports `Page`, the component of its page, and can export
+`setup(spade)`, to describe its events and add panels to the pages of SPADE:
+
+```javascript
+import { html, useResource, api } from "spade/lib.js";
+import { Card, Stat, run } from "spade/ui.js";
+
+export function Page() {
+  // loaded again when an event "counter.*" arrives
+  const counter = useResource("/spade/api/counter", ["counter"]);
+  if (!counter.data) return null;
+  return html`<${Card} title="Counter" icon="activity">
+    <${Stat} label="Value" value=${counter.data.value} />
+    <button class="btn" onClick=${() => run(api.post("/spade/api/counter", { by: 1 }))}>Add one</button>
+  <//>`;
+}
+
+export function setup(spade) {
+  // how its events are shown in the activity of the agent
+  spade.registerEventKind("counter.", (event) => ({ icon: "plus", tone: "teal", text: `Counter: ${event.data.value}` }));
+  // a card in the dashboard, and a panel in the page of some behaviours
+  spade.registerDashboardCard(() => html`<${Card} title="Counter">…<//>`);
+  spade.registerBehaviourPanel((behaviour) => behaviour.class === "Counting", ({ behaviour }) => html`…`);
+}
 ```
 
 ## How it is built
@@ -260,5 +414,13 @@ The web interface is the `spade.web` package, built on [aiohttp](https://docs.ai
   static files with `agent.web.app.router.add_static("/static", "static")`).
 - `agent.web.dashboard` is the `AgentDashboard`: the pages of the agent under `/spade`.
 - `agent.web.renderer` is the `TemplateRenderer`: the Jinja2 templates (`agent.web.env` is its Jinja2 environment).
+- `agent.web.dashboard.api` is the `AgentAPI`: the [JSON API](#json-api), and `agent.web.dashboard.inspector` the
+  `AgentInspector`, which describes the behaviours (with their templates and state machines) and the contacts.
+- `agent.events` is the `EventBus` of the agent (`spade.events`).
+- `agent.web.dashboard.extensions` are the [extensions](#extensions) (`WebExtension`) of plugins.
+
+The pages are small JavaScript modules (in `spade/static/js`) built with [Preact](https://preactjs.com) and
+[htm](https://github.com/developit/htm), included in SPADE (13 KB): there is nothing to build or install, and no request
+leaves the computer.
 
 See the [API reference](../reference/web.md).
