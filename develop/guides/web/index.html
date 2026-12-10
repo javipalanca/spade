@@ -903,6 +903,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#events-of-the-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Events of the agent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#json-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        JSON API
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#your-own-pages" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -971,6 +993,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extensions
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1068,6 +1101,8 @@
       
         
           
+        
+      
         
       
         
@@ -1424,6 +1459,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1748,6 +1811,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#events-of-the-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Events of the agent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#json-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        JSON API
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#your-own-pages" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1816,6 +1901,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extensions
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1904,20 +2000,32 @@
 different port (or let SPADE choose a free one for each agent).</p>
 </div>
 <h2 id="the-pages-of-the-agent">The pages of the agent<a class="headerlink" href="#the-pages-of-the-agent" title="Permanent link">&para;</a></h2>
-<p>The <strong>index page</strong> (<code>/spade</code>) shows the name and avatar of the agent, its behaviours and its contacts. The top menu
-bar has the last received messages and the profile menu of the agent, where you can stop it:</p>
-<p><img alt="SPADE index page" src="../../assets/images/spade_index.png" /></p>
-<p>The behaviours box lists all the behaviours of the agent, both the active ones and the ended ones. Click the <strong>kill</strong>
-button to stop a behaviour, or the name of a behaviour to see its page:</p>
+<p>The pages of the agent are updated live: they receive the <a href="#events-of-the-agent">events</a> of the agent as they happen,
+without reloading. They work offline (they load nothing from the Internet), have a light and a dark theme (the button
+at the top right) and adapt to small screens.</p>
+<p>The <strong>dashboard</strong> (<code>/spade</code>) shows the identity and presence of the agent, counters of messages and behaviours with
+their recent activity, the behaviours, the contacts, the live activity of the agent and its last messages:</p>
+<p><img alt="SPADE dashboard" src="../../assets/images/spade_index.png" /></p>
+<p>Click the <strong>kill</strong> button of a behaviour to stop it, or its name to see its page:</p>
 <p><img alt="SPADE behaviour page" src="../../assets/images/spade_behaviour.png" /></p>
-<p>The <strong>behaviour page</strong> shows its kind, its mailbox, the template with which it was registered, whether it is killed,
-its exit code, and the messages that it has sent and received. Each kind of behaviour shows its own information: e.g.
-a finite-state machine shows its current state and a picture of its states and transitions.</p>
-<p>Click on the text of a message to see all its details:</p>
+<p>The <strong>behaviour page</strong> shows its kind and status, its mailbox, the template with which it was registered (in a readable
+form, e.g. <code>performative=inform AND sender=seller@server</code>), when it started and ended, its exit code, the messages that
+it has sent and received, and its lifecycle. A finite-state machine shows a diagram of its states and transitions, with
+the current state and the transitions it has taken; the messages sent from a state show that state.</p>
+<p>The <strong>messages page</strong> (<code>/spade/messages/</code>) is the trace of the messages of the agent, sent and received, with the
+behaviours that received each one, or a warning if no behaviour matched it. Filter them by contact, thread, behaviour,
+performative or text, pause the live view, or export them. Click a message to see all its details and its
+conversation:</p>
 <p><img alt="SPADE message detail" src="../../assets/images/spade_msg.png" width="50%" /></p>
-<p>The <strong>contact page</strong> (click a contact in the index page) shows the presence of the contact and the messages exchanged
-with it, and lets you unsubscribe from it or send it a message:</p>
+<p>The <strong>Conversations</strong> tab groups the messages by thread (or by contact) and draws each conversation as a sequence
+diagram:</p>
+<p><img alt="SPADE conversations" src="../../assets/images/spade_conversations.png" /></p>
+<p>The <strong>contact page</strong> (click a contact) shows its presence and resources, its subscription (subscribe, unsubscribe,
+approve or reject its requests), the chat with it, where you can send it a message, and its presence history:</p>
 <p><img alt="SPADE contact page" src="../../assets/images/spade_friend.png" /></p>
+<p>The <strong>presence page</strong> (<code>/spade/presence/</code>) manages the presence of the agent: change its availability, show and status,
+accept or reject the subscription requests, add contacts and follow the presence changes of the roster:</p>
+<p><img alt="SPADE presence page" src="../../assets/images/spade_presence.png" /></p>
 <table>
 <thead>
 <tr>
@@ -1927,16 +2035,20 @@ with it, and lets you unsubscribe from it or send it a message:</p>
 </thead>
 <tbody>
 <tr>
-<td>Index: behaviours and contacts</td>
+<td>Dashboard</td>
 <td><code>/spade</code></td>
 </tr>
 <tr>
-<td>All the received messages</td>
+<td>Messages and conversations</td>
 <td><code>/spade/messages/</code></td>
 </tr>
 <tr>
+<td>Presence and contacts</td>
+<td><code>/spade/presence/</code></td>
+</tr>
+<tr>
 <td>A behaviour</td>
-<td><code>/spade/behaviour/&lt;kind&gt;/&lt;name&gt;/</code> (e.g. <code>/spade/behaviour/CyclicBehaviour/Working/</code>)</td>
+<td><code>/spade/behaviours/&lt;id&gt;/</code> (the old <code>/spade/behaviour/&lt;kind&gt;/&lt;name&gt;/</code> redirects to it)</td>
 </tr>
 <tr>
 <td>A contact</td>
@@ -1946,11 +2058,126 @@ with it, and lets you unsubscribe from it or send it a message:</p>
 </table>
 <div class="admonition note">
 <p class="admonition-title">Actions are POST requests</p>
-<p>The actions that change the agent (stopping it, killing a behaviour, unsubscribing from a contact) are <code>POST</code>
-requests, sent by the buttons of the interface: a link, a crawler or a page of another site cannot run them with a
-<code>GET</code> request. Custom templates that link to them (e.g. <code>/spade/behaviour/&lt;kind&gt;/&lt;name&gt;/kill/</code>) must use a form
-with <code>method="post"</code>.</p>
+<p>The actions that change the agent (stopping it, killing a behaviour, sending a message, changing the presence...)
+are <code>POST</code> requests with a JSON body, sent by the interface: a link, a crawler or a page of another site cannot run
+them. The web interface has no authentication: anyone who reaches its port can use it, so keep the default
+<code>hostname="localhost"</code> unless the network is trusted.</p>
 </div>
+<h2 id="events-of-the-agent">Events of the agent<a class="headerlink" href="#events-of-the-agent" title="Permanent link">&para;</a></h2>
+<p>Everything the agent does is published in its <strong>event bus</strong>, <code>agent.events</code>: the messages it sends and receives
+(and the ones no behaviour matched), the behaviours that are added, start, end and are removed, the states and
+transitions of finite-state machines, and the presence of the agent and its contacts. The web pages are built on it,
+and your code can use it too:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># The last events (newest last), optionally of some kinds</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">agent</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">list</span><span class="p">(</span><span class="n">kinds</span><span class="o">=</span><span class="p">[</span><span class="s2">"message"</span><span class="p">,</span> <span class="s2">"behaviour.ended"</span><span class="p">]):</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="c1"># Wait for new events</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="k">with</span> <span class="n">agent</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">subscribe</span><span class="p">(</span><span class="n">kinds</span><span class="o">=</span><span class="p">[</span><span class="s2">"presence"</span><span class="p">])</span> <span class="k">as</span> <span class="n">subscription</span><span class="p">:</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="k">async</span> <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">subscription</span><span class="p">:</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>        <span class="nb">print</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
+</code></pre></div>
+<p>A kind matches its sub-kinds: <code>"message"</code> matches <code>message.sent</code>, <code>message.received</code> and <code>message.unmatched</code>. The bus
+keeps the last 5000 events of each family (the first part of the kind: <code>message</code>, <code>behaviour</code>, <code>bdi</code>...), so that a
+family with many events does not make the agent forget the others. Publish your own events, which the dashboard shows in its live activity, with
+<code>agent.events.publish(kind, **data)</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">agent</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">publish</span><span class="p">(</span><span class="s2">"negotiation.decision"</span><span class="p">,</span> <span class="n">winner</span><span class="o">=</span><span class="s2">"seller1@localhost"</span><span class="p">,</span> <span class="n">price</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>agent.started</code>, <code>agent.stopped</code></td>
+<td>The agent starts or stops.</td>
+</tr>
+<tr>
+<td><code>message.sent</code>, <code>message.received</code>, <code>message.unmatched</code></td>
+<td>A message is sent, received by some behaviours, or received but no behaviour matched it.</td>
+</tr>
+<tr>
+<td><code>behaviour.added</code>, <code>behaviour.started</code>, <code>behaviour.ended</code>, <code>behaviour.removed</code></td>
+<td>The life of a behaviour.</td>
+</tr>
+<tr>
+<td><code>behaviour.fsm.state</code>, <code>behaviour.fsm.transition</code></td>
+<td>A finite-state machine runs a state or changes of state.</td>
+</tr>
+<tr>
+<td><code>presence.changed</code>, <code>presence.own</code>, <code>presence.subscription</code>, <code>presence.roster</code></td>
+<td>The presence of a contact or of the agent, a subscription request or answer, a change in the roster.</td>
+</tr>
+</tbody>
+</table>
+<p><code>agent.traces</code> (the messages of the agent) works as before.</p>
+<h2 id="json-api">JSON API<a class="headerlink" href="#json-api" title="Permanent link">&para;</a></h2>
+<p>The pages of the agent use a JSON API, under <code>/spade/api</code>, that other programs can use too:</p>
+<table>
+<thead>
+<tr>
+<th>Method and path</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /spade/api/agent</code></td>
+<td>The agent: JID, presence, counters, behaviours and contacts.</td>
+</tr>
+<tr>
+<td><code>GET /spade/api/events?since=&amp;kind=&amp;limit=&amp;each=</code></td>
+<td>The events of the agent (<code>each</code>: the last ones of each family).</td>
+</tr>
+<tr>
+<td><code>GET /spade/api/events/stream?kind=</code></td>
+<td>The events as they happen (<a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events">Server-Sent Events</a>), resuming after <code>Last-Event-ID</code>.</td>
+</tr>
+<tr>
+<td><code>GET /spade/api/events/export</code></td>
+<td>All the events, in <a href="https://jsonlines.org">JSON Lines</a>.</td>
+</tr>
+<tr>
+<td><code>GET /spade/api/messages?with=&amp;thread=&amp;behaviour=&amp;since=&amp;limit=</code></td>
+<td>The messages sent and received.</td>
+</tr>
+<tr>
+<td><code>POST /spade/api/messages</code></td>
+<td>Send a message: <code>{"to": ..., "body": ..., "thread": ..., "metadata": {...}}</code>.</td>
+</tr>
+<tr>
+<td><code>GET /spade/api/behaviours</code>, <code>GET /spade/api/behaviours/&lt;id&gt;</code></td>
+<td>The behaviours, with their template, status, FSM...</td>
+</tr>
+<tr>
+<td><code>POST /spade/api/behaviours/&lt;id&gt;/kill</code></td>
+<td>Kill a behaviour.</td>
+</tr>
+<tr>
+<td><code>GET /spade/api/contacts</code>, <code>GET /spade/api/contacts/&lt;jid&gt;</code></td>
+<td>The contacts and their presence.</td>
+</tr>
+<tr>
+<td><code>POST /spade/api/contacts/&lt;jid&gt;/&lt;action&gt;</code></td>
+<td><code>subscribe</code>, <code>unsubscribe</code>, <code>approve</code> or <code>reject</code>.</td>
+</tr>
+<tr>
+<td><code>POST /spade/api/presence</code></td>
+<td>Change the presence: <code>{"available": true, "show": "dnd", "status": ..., "priority": 0}</code>.</td>
+</tr>
+<tr>
+<td><code>POST /spade/api/agent/stop</code></td>
+<td>Stop the agent.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="gp">$ </span>curl<span class="w"> </span>-N<span class="w"> </span>http://localhost:10000/spade/api/events/stream?kind<span class="o">=</span>message
+</code></pre></div>
+<p>The <code>POST</code> requests must have a JSON body (<code>Content-Type: application/json</code>), and are rejected if they come from a page
+of another site.</p>
 <h2 id="your-own-pages">Your own pages<a class="headerlink" href="#your-own-pages" title="Permanent link">&para;</a></h2>
 <p>The web interface can also serve the pages of your application, following the model-view-controller pattern: for each
 path, a <strong>controller</strong> (a coroutine) reads the data of the agent (the model) and returns it, and a <strong>template</strong> (the
@@ -1962,65 +2189,65 @@ view) turns it into a web page.</p>
     controller -. reads .-&gt; agent[("Agent")]</code></pre>
 <p>This agent serves a page at <code>/hello</code>, with a template, and a JSON endpoint at <code>/status</code>, and adds the page to the menu
 of its interface. Save the template as <code>templates/hello.html</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">&lt;</span><span class="nt">html</span><span class="p">&gt;</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>  <span class="p">&lt;</span><span class="nt">head</span><span class="p">&gt;</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="p">&lt;</span><span class="nt">title</span><span class="p">&gt;</span>{{ agent.name }}<span class="p">&lt;/</span><span class="nt">title</span><span class="p">&gt;</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>  <span class="p">&lt;/</span><span class="nt">head</span><span class="p">&gt;</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>  <span class="p">&lt;</span><span class="nt">body</span><span class="p">&gt;</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Hello from {{ agent.jid }}<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>My favourite number is {{ number }}<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="p">&lt;</span><span class="nt">h2</span><span class="p">&gt;</span>My behaviours<span class="p">&lt;/</span><span class="nt">h2</span><span class="p">&gt;</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="p">&lt;</span><span class="nt">ul</span><span class="p">&gt;</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    {% for b in behaviours %}
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>      <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>{{ b }}<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>    {% endfor %}
-<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>    <span class="p">&lt;/</span><span class="nt">ul</span><span class="p">&gt;</span>
-<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>  <span class="p">&lt;/</span><span class="nt">body</span><span class="p">&gt;</span>
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="p">&lt;/</span><span class="nt">html</span><span class="p">&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">&lt;</span><span class="nt">html</span><span class="p">&gt;</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>  <span class="p">&lt;</span><span class="nt">head</span><span class="p">&gt;</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="p">&lt;</span><span class="nt">title</span><span class="p">&gt;</span>{{ agent.name }}<span class="p">&lt;/</span><span class="nt">title</span><span class="p">&gt;</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>  <span class="p">&lt;/</span><span class="nt">head</span><span class="p">&gt;</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>  <span class="p">&lt;</span><span class="nt">body</span><span class="p">&gt;</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Hello from {{ agent.jid }}<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>My favourite number is {{ number }}<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="p">&lt;</span><span class="nt">h2</span><span class="p">&gt;</span>My behaviours<span class="p">&lt;/</span><span class="nt">h2</span><span class="p">&gt;</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="p">&lt;</span><span class="nt">ul</span><span class="p">&gt;</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>    {% for b in behaviours %}
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>      <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>{{ b }}<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>    {% endfor %}
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>    <span class="p">&lt;/</span><span class="nt">ul</span><span class="p">&gt;</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>  <span class="p">&lt;/</span><span class="nt">body</span><span class="p">&gt;</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="p">&lt;/</span><span class="nt">html</span><span class="p">&gt;</span>
 </code></pre></div>
 <p>and the agent as <code>web_agent.py</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">spade</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">spade.agent</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">spade.behaviour</span><span class="w"> </span><span class="kn">import</span> <span class="n">CyclicBehaviour</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="k">class</span><span class="w"> </span><span class="nc">WebAgent</span><span class="p">(</span><span class="n">Agent</span><span class="p">):</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="k">class</span><span class="w"> </span><span class="nc">Working</span><span class="p">(</span><span class="n">CyclicBehaviour</span><span class="p">):</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">hello_controller</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>        <span class="k">return</span> <span class="p">{</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>            <span class="s2">"number"</span><span class="p">:</span> <span class="mi">42</span><span class="p">,</span>
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>            <span class="s2">"behaviours"</span><span class="p">:</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">behaviours</span><span class="p">],</span>
-<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>        <span class="p">}</span>
-<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>
-<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">status_controller</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
-<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>        <span class="k">return</span> <span class="p">{</span><span class="s2">"jid"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">jid</span><span class="p">),</span> <span class="s2">"behaviours"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">behaviours</span><span class="p">)}</span>
-<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>
-<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">setup</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">Working</span><span class="p">())</span>
-<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/hello"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hello_controller</span><span class="p">,</span> <span class="s2">"hello.html"</span><span class="p">)</span>
-<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/status"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">status_controller</span><span class="p">,</span> <span class="n">template</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>  <span class="c1"># JSON</span>
-<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_menu_entry</span><span class="p">(</span><span class="s2">"Hello"</span><span class="p">,</span> <span class="s2">"/hello"</span><span class="p">,</span> <span class="s2">"fa fa-hand-paper"</span><span class="p">)</span>
-<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">port</span><span class="o">=</span><span class="mi">10000</span><span class="p">,</span> <span class="n">templates_path</span><span class="o">=</span><span class="s2">"templates"</span><span class="p">)</span>
-<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>
-<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a>
-<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
-<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a>    <span class="n">agent</span> <span class="o">=</span> <span class="n">WebAgent</span><span class="p">(</span><span class="s2">"webagent@localhost"</span><span class="p">,</span> <span class="s2">"password"</span><span class="p">)</span>
-<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a>    <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Open http://localhost:10000/spade or http://localhost:10000/hello"</span><span class="p">)</span>
-<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a>    <span class="k">await</span> <span class="n">spade</span><span class="o">.</span><span class="n">wait_until_finished</span><span class="p">(</span><span class="n">agent</span><span class="p">)</span>
-<a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a>
-<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a>
-<a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
-<a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a>    <span class="n">spade</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">(),</span> <span class="n">embedded_xmpp_server</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">spade</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">spade.agent</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">spade.behaviour</span><span class="w"> </span><span class="kn">import</span> <span class="n">CyclicBehaviour</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="k">class</span><span class="w"> </span><span class="nc">WebAgent</span><span class="p">(</span><span class="n">Agent</span><span class="p">):</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>    <span class="k">class</span><span class="w"> </span><span class="nc">Working</span><span class="p">(</span><span class="n">CyclicBehaviour</span><span class="p">):</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">hello_controller</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>        <span class="k">return</span> <span class="p">{</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>            <span class="s2">"number"</span><span class="p">:</span> <span class="mi">42</span><span class="p">,</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>            <span class="s2">"behaviours"</span><span class="p">:</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">behaviours</span><span class="p">],</span>
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>        <span class="p">}</span>
+<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a>
+<a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">status_controller</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+<a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a>        <span class="k">return</span> <span class="p">{</span><span class="s2">"jid"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">jid</span><span class="p">),</span> <span class="s2">"behaviours"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">behaviours</span><span class="p">)}</span>
+<a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a>
+<a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">setup</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_behaviour</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">Working</span><span class="p">())</span>
+<a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/hello"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hello_controller</span><span class="p">,</span> <span class="s2">"hello.html"</span><span class="p">)</span>
+<a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/status"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">status_controller</span><span class="p">,</span> <span class="n">template</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>  <span class="c1"># JSON</span>
+<a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_menu_entry</span><span class="p">(</span><span class="s2">"Hello"</span><span class="p">,</span> <span class="s2">"/hello"</span><span class="p">,</span> <span class="s2">"fa fa-hand-paper"</span><span class="p">)</span>
+<a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">port</span><span class="o">=</span><span class="mi">10000</span><span class="p">,</span> <span class="n">templates_path</span><span class="o">=</span><span class="s2">"templates"</span><span class="p">)</span>
+<a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a>
+<a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a>
+<a id="__codelineno-5-30" name="__codelineno-5-30" href="#__codelineno-5-30"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+<a id="__codelineno-5-31" name="__codelineno-5-31" href="#__codelineno-5-31"></a>    <span class="n">agent</span> <span class="o">=</span> <span class="n">WebAgent</span><span class="p">(</span><span class="s2">"webagent@localhost"</span><span class="p">,</span> <span class="s2">"password"</span><span class="p">)</span>
+<a id="__codelineno-5-32" name="__codelineno-5-32" href="#__codelineno-5-32"></a>    <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+<a id="__codelineno-5-33" name="__codelineno-5-33" href="#__codelineno-5-33"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Open http://localhost:10000/spade or http://localhost:10000/hello"</span><span class="p">)</span>
+<a id="__codelineno-5-34" name="__codelineno-5-34" href="#__codelineno-5-34"></a>    <span class="k">await</span> <span class="n">spade</span><span class="o">.</span><span class="n">wait_until_finished</span><span class="p">(</span><span class="n">agent</span><span class="p">)</span>
+<a id="__codelineno-5-35" name="__codelineno-5-35" href="#__codelineno-5-35"></a>
+<a id="__codelineno-5-36" name="__codelineno-5-36" href="#__codelineno-5-36"></a>
+<a id="__codelineno-5-37" name="__codelineno-5-37" href="#__codelineno-5-37"></a><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+<a id="__codelineno-5-38" name="__codelineno-5-38" href="#__codelineno-5-38"></a>    <span class="n">spade</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">(),</span> <span class="n">embedded_xmpp_server</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </code></pre></div>
 <p>Run it and open <a href="http://localhost:10000/hello">http://localhost:10000/hello</a> (and <a href="http://localhost:10000/status">http://localhost:10000/status</a>):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="gp">$ </span>curl<span class="w"> </span>http://localhost:10000/status
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="go">{"jid": "webagent@localhost", "behaviours": 1}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp">$ </span>curl<span class="w"> </span>http://localhost:10000/status
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="go">{"jid": "webagent@localhost", "behaviours": 1}</span>
 </code></pre></div>
 <p>Let's see each part.</p>
 <h3 id="routes-add_get-and-add_post">Routes: <code>add_get()</code> and <code>add_post()</code><a class="headerlink" href="#routes-add_get-and-add_post" title="Permanent link">&para;</a></h3>
@@ -2033,11 +2260,11 @@ Register them before starting the web server.</p>
 </div>
 <p>Paths can have variable parts, with the <a href="https://docs.aiohttp.org/en/stable/web_quickstart.html#variable-resources">aiohttp syntax</a>:
 <code>/contacts/{jid}</code> matches <code>/contacts/friend@localhost</code>, and the controller gets the value from the request:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">contact_controller</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    <span class="n">jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s2">"jid"</span><span class="p">]</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="k">return</span> <span class="p">{</span><span class="s2">"jid"</span><span class="p">:</span> <span class="n">jid</span><span class="p">}</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/contacts/</span><span class="si">{jid}</span><span class="s2">"</span><span class="p">,</span> <span class="n">contact_controller</span><span class="p">,</span> <span class="s2">"contact.html"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">contact_controller</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    <span class="n">jid</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s2">"jid"</span><span class="p">]</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>    <span class="k">return</span> <span class="p">{</span><span class="s2">"jid"</span><span class="p">:</span> <span class="n">jid</span><span class="p">}</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/contacts/</span><span class="si">{jid}</span><span class="s2">"</span><span class="p">,</span> <span class="n">contact_controller</span><span class="p">,</span> <span class="s2">"contact.html"</span><span class="p">)</span>
 </code></pre></div>
 <h3 id="controllers">Controllers<a class="headerlink" href="#controllers" title="Permanent link">&para;</a></h3>
 <p>A controller is a coroutine (<code>async def</code>) that receives the request (an
@@ -2051,14 +2278,14 @@ data, send messages, add or kill behaviours...</p>
 </div>
 <p>A controller of a <code>POST</code> route reads the data of the form with <code>await request.post()</code>, and can redirect the browser to
 another page by raising <code>HTTPFound</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aiohttp</span><span class="w"> </span><span class="kn">import</span> <span class="n">web</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_controller</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    <span class="n">form</span> <span class="o">=</span> <span class="k">await</span> <span class="n">request</span><span class="o">.</span><span class="n">post</span><span class="p">()</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">Message</span><span class="p">(</span><span class="n">to</span><span class="o">=</span><span class="n">form</span><span class="p">[</span><span class="s2">"to"</span><span class="p">],</span> <span class="n">body</span><span class="o">=</span><span class="n">form</span><span class="p">[</span><span class="s2">"message"</span><span class="p">]))</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>    <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">"/hello"</span><span class="p">)</span>  <span class="c1"># redirect</span>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span><span class="s2">"/send"</span><span class="p">,</span> <span class="n">send_controller</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aiohttp</span><span class="w"> </span><span class="kn">import</span> <span class="n">web</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_controller</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>    <span class="n">form</span> <span class="o">=</span> <span class="k">await</span> <span class="n">request</span><span class="o">.</span><span class="n">post</span><span class="p">()</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>    <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">Message</span><span class="p">(</span><span class="n">to</span><span class="o">=</span><span class="n">form</span><span class="p">[</span><span class="s2">"to"</span><span class="p">],</span> <span class="n">body</span><span class="o">=</span><span class="n">form</span><span class="p">[</span><span class="s2">"message"</span><span class="p">]))</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>    <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="s2">"/hello"</span><span class="p">)</span>  <span class="c1"># redirect</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span><span class="s2">"/send"</span><span class="p">,</span> <span class="n">send_controller</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 </code></pre></div>
 <h3 id="json-responses">JSON responses<a class="headerlink" href="#json-responses" title="Permanent link">&para;</a></h3>
 <p>With <code>template=None</code>, the dict that the controller returns is sent as a JSON response, instead of rendering a
@@ -2103,18 +2330,84 @@ current directory.</p>
 <p class="admonition-title">Using the look of the SPADE pages</p>
 <p>Your templates can extend the base template of the agent pages to get its menu bar and style, filling its
 <code>content_title</code> and <code>content</code> blocks:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>{% extends "internal_tpl_base.html" %}
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>{% block content_title %}Hello{% endblock %}
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>{% block content %}
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>  <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>My favourite number is {{ number }}<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>{% endblock %}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>{% extends "internal_tpl_base.html" %}
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>{% block content_title %}Hello{% endblock %}
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>{% block content %}
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>  <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>My favourite number is {{ number }}<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>{% endblock %}
 </code></pre></div>
 <p>The templates of SPADE (in the <code>spade/templates</code> folder) are examples of it.</p>
 </div>
 <h3 id="menu-entries">Menu entries<a class="headerlink" href="#menu-entries" title="Permanent link">&para;</a></h3>
-<p><code>agent.web.add_menu_entry(name, url, icon)</code> adds an entry to the menu bar of the agent pages. The icon is a
-<a href="https://fontawesome.com/v4/icons/">Font Awesome</a> class (e.g. <code>"fa fa-user"</code>):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_menu_entry</span><span class="p">(</span><span class="s2">"My entry"</span><span class="p">,</span> <span class="s2">"/my_entry"</span><span class="p">,</span> <span class="s2">"fa fa-user"</span><span class="p">)</span>
+<p><code>agent.web.add_menu_entry(name, url, icon)</code> adds an entry to the side menu of the agent pages, under
+<strong>Application</strong>. The icon is the name of an icon of SPADE (<code>dashboard</code>, <code>messages</code>, <code>presence</code>, <code>behaviour</code>, <code>send</code>,
+<code>list</code>, <code>activity</code>, <code>star</code>, <code>user-plus</code>, <code>code</code>, <code>zap</code>...) or, as before, a
+<a href="https://fontawesome.com/v4/icons/">Font Awesome</a> class (e.g. <code>"fa fa-user"</code>, which loads Font Awesome from its CDN):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_menu_entry</span><span class="p">(</span><span class="s2">"My entry"</span><span class="p">,</span> <span class="s2">"/my_entry"</span><span class="p">,</span> <span class="s2">"star"</span><span class="p">)</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_menu_entry</span><span class="p">(</span><span class="s2">"Old entry"</span><span class="p">,</span> <span class="s2">"/old_entry"</span><span class="p">,</span> <span class="s2">"fa fa-user"</span><span class="p">)</span>
+</code></pre></div>
+<h2 id="extensions">Extensions<a class="headerlink" href="#extensions" title="Permanent link">&para;</a></h2>
+<p>A plugin (e.g. <a href="https://github.com/javipalanca/spade_bdi">SPADE-BDI</a>) adds its own page, JSON API and panels to
+the web interface of the agent with a <code>WebExtension</code>, added with <code>agent.web.add_extension()</code> before the web server
+starts. Its page is in the side menu, under <strong>Extensions</strong>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">spade.web</span><span class="w"> </span><span class="kn">import</span> <span class="n">WebExtension</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">spade.web.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">action</span><span class="p">,</span> <span class="n">json_body</span><span class="p">,</span> <span class="n">json_response</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="k">class</span><span class="w"> </span><span class="nc">CounterExtension</span><span class="p">(</span><span class="n">WebExtension</span><span class="p">):</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>            <span class="s2">"counter"</span><span class="p">,</span>                      <span class="c1"># the page is /spade/ext/counter/</span>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>            <span class="s2">"Counter"</span><span class="p">,</span>                      <span class="c1"># its title in the menu</span>
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>            <span class="n">icon</span><span class="o">=</span><span class="s2">"activity"</span><span class="p">,</span>                <span class="c1"># an icon of SPADE</span>
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a>            <span class="n">static_path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">"static"</span><span class="p">,</span>  <span class="c1"># served at /spade/ext/counter/static/</span>
+<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>            <span class="n">module</span><span class="o">=</span><span class="s2">"counter.js"</span><span class="p">,</span>            <span class="c1"># the JavaScript module of the extension</span>
+<a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>            <span class="n">version</span><span class="o">=</span><span class="s2">"1.0"</span><span class="p">,</span>
+<a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a>        <span class="p">)</span>
+<a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="mi">0</span>
+<a id="__codelineno-11-18" name="__codelineno-11-18" href="#__codelineno-11-18"></a>
+<a id="__codelineno-11-19" name="__codelineno-11-19" href="#__codelineno-11-19"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">routes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">router</span><span class="p">):</span>
+<a id="__codelineno-11-20" name="__codelineno-11-20" href="#__codelineno-11-20"></a>        <span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="s2">"/spade/api/counter"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">get</span><span class="p">)</span>
+<a id="__codelineno-11-21" name="__codelineno-11-21" href="#__codelineno-11-21"></a>        <span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span><span class="s2">"/spade/api/counter"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">)</span>
+<a id="__codelineno-11-22" name="__codelineno-11-22" href="#__codelineno-11-22"></a>
+<a id="__codelineno-11-23" name="__codelineno-11-23" href="#__codelineno-11-23"></a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+<a id="__codelineno-11-24" name="__codelineno-11-24" href="#__codelineno-11-24"></a>        <span class="k">return</span> <span class="n">json_response</span><span class="p">({</span><span class="s2">"value"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">})</span>
+<a id="__codelineno-11-25" name="__codelineno-11-25" href="#__codelineno-11-25"></a>
+<a id="__codelineno-11-26" name="__codelineno-11-26" href="#__codelineno-11-26"></a>    <span class="nd">@action</span>  <span class="c1"># a JSON request from a page of the agent</span>
+<a id="__codelineno-11-27" name="__codelineno-11-27" href="#__codelineno-11-27"></a>    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+<a id="__codelineno-11-28" name="__codelineno-11-28" href="#__codelineno-11-28"></a>        <span class="n">data</span> <span class="o">=</span> <span class="k">await</span> <span class="n">json_body</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+<a id="__codelineno-11-29" name="__codelineno-11-29" href="#__codelineno-11-29"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">value</span> <span class="o">+=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"by"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-11-30" name="__codelineno-11-30" href="#__codelineno-11-30"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">agent</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">publish</span><span class="p">(</span><span class="s2">"counter.added"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
+<a id="__codelineno-11-31" name="__codelineno-11-31" href="#__codelineno-11-31"></a>        <span class="k">return</span> <span class="n">json_response</span><span class="p">({</span><span class="s2">"value"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">})</span>
+<a id="__codelineno-11-32" name="__codelineno-11-32" href="#__codelineno-11-32"></a>
+<a id="__codelineno-11-33" name="__codelineno-11-33" href="#__codelineno-11-33"></a>
+<a id="__codelineno-11-34" name="__codelineno-11-34" href="#__codelineno-11-34"></a><span class="n">agent</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">add_extension</span><span class="p">(</span><span class="n">CounterExtension</span><span class="p">())</span>
+</code></pre></div>
+<p>Every page of the agent imports the module of each extension. It imports the interface of SPADE from <code>spade/</code> (its
+<a href="https://preactjs.com">Preact</a> components and its helpers), exports <code>Page</code>, the component of its page, and can export
+<code>setup(spade)</code>, to describe its events and add panels to the pages of SPADE:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">html</span><span class="p">,</span><span class="w"> </span><span class="nx">useResource</span><span class="p">,</span><span class="w"> </span><span class="nx">api</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"spade/lib.js"</span><span class="p">;</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Card</span><span class="p">,</span><span class="w"> </span><span class="nx">Stat</span><span class="p">,</span><span class="w"> </span><span class="nx">run</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"spade/ui.js"</span><span class="p">;</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">Page</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">  </span><span class="c1">// loaded again when an event "counter.*" arrives</span>
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">counter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useResource</span><span class="p">(</span><span class="s2">"/spade/api/counter"</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s2">"counter"</span><span class="p">]);</span>
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">counter</span><span class="p">.</span><span class="nx">data</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nx">html</span><span class="sb">`&lt;</span><span class="si">${</span><span class="nx">Card</span><span class="si">}</span><span class="sb"> title="Counter" icon="activity"&gt;</span>
+<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="sb">    &lt;</span><span class="si">${</span><span class="nx">Stat</span><span class="si">}</span><span class="sb"> label="Value" value=</span><span class="si">${</span><span class="nx">counter</span><span class="p">.</span><span class="nx">data</span><span class="p">.</span><span class="nx">value</span><span class="si">}</span><span class="sb"> /&gt;</span>
+<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a><span class="sb">    &lt;button class="btn" onClick=</span><span class="si">${</span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">run</span><span class="p">(</span><span class="nx">api</span><span class="p">.</span><span class="nx">post</span><span class="p">(</span><span class="s2">"/spade/api/counter"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">by</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="si">}</span><span class="sb">))}&gt;Add one&lt;/button&gt;</span>
+<a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a><span class="sb">  &lt;//&gt;`</span><span class="p">;</span>
+<a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a><span class="p">}</span>
+<a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a>
+<a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a><span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">setup</span><span class="p">(</span><span class="nx">spade</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a><span class="w">  </span><span class="c1">// how its events are shown in the activity of the agent</span>
+<a id="__codelineno-12-16" name="__codelineno-12-16" href="#__codelineno-12-16"></a><span class="w">  </span><span class="nx">spade</span><span class="p">.</span><span class="nx">registerEventKind</span><span class="p">(</span><span class="s2">"counter."</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">icon</span><span class="o">:</span><span class="w"> </span><span class="s2">"plus"</span><span class="p">,</span><span class="w"> </span><span class="nx">tone</span><span class="o">:</span><span class="w"> </span><span class="s2">"teal"</span><span class="p">,</span><span class="w"> </span><span class="nx">text</span><span class="o">:</span><span class="w"> </span><span class="sb">`Counter: </span><span class="si">${</span><span class="nx">event</span><span class="p">.</span><span class="nx">data</span><span class="p">.</span><span class="nx">value</span><span class="si">}</span><span class="sb">`</span><span class="w"> </span><span class="p">}));</span>
+<a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a><span class="w">  </span><span class="c1">// a card in the dashboard, and a panel in the page of some behaviours</span>
+<a id="__codelineno-12-18" name="__codelineno-12-18" href="#__codelineno-12-18"></a><span class="w">  </span><span class="nx">spade</span><span class="p">.</span><span class="nx">registerDashboardCard</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">html</span><span class="sb">`&lt;</span><span class="si">${</span><span class="nx">Card</span><span class="si">}</span><span class="sb"> title="Counter"&gt;…&lt;//&gt;`</span><span class="p">);</span>
+<a id="__codelineno-12-19" name="__codelineno-12-19" href="#__codelineno-12-19"></a><span class="w">  </span><span class="nx">spade</span><span class="p">.</span><span class="nx">registerBehaviourPanel</span><span class="p">((</span><span class="nx">behaviour</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">behaviour</span><span class="p">.</span><span class="kd">class</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"Counting"</span><span class="p">,</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">behaviour</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">html</span><span class="sb">`…`</span><span class="p">);</span>
+<a id="__codelineno-12-20" name="__codelineno-12-20" href="#__codelineno-12-20"></a><span class="p">}</span>
 </code></pre></div>
 <h2 id="how-it-is-built">How it is built<a class="headerlink" href="#how-it-is-built" title="Permanent link">&para;</a></h2>
 <p>The web interface is the <code>spade.web</code> package, built on <a href="https://docs.aiohttp.org">aiohttp</a>:</p>
@@ -2124,7 +2417,14 @@ current directory.</p>
   static files with <code>agent.web.app.router.add_static("/static", "static")</code>).</li>
 <li><code>agent.web.dashboard</code> is the <code>AgentDashboard</code>: the pages of the agent under <code>/spade</code>.</li>
 <li><code>agent.web.renderer</code> is the <code>TemplateRenderer</code>: the Jinja2 templates (<code>agent.web.env</code> is its Jinja2 environment).</li>
+<li><code>agent.web.dashboard.api</code> is the <code>AgentAPI</code>: the <a href="#json-api">JSON API</a>, and <code>agent.web.dashboard.inspector</code> the
+  <code>AgentInspector</code>, which describes the behaviours (with their templates and state machines) and the contacts.</li>
+<li><code>agent.events</code> is the <code>EventBus</code> of the agent (<code>spade.events</code>).</li>
+<li><code>agent.web.dashboard.extensions</code> are the <a href="#extensions">extensions</a> (<code>WebExtension</code>) of plugins.</li>
 </ul>
+<p>The pages are small JavaScript modules (in <code>spade/static/js</code>) built with <a href="https://preactjs.com">Preact</a> and
+<a href="https://github.com/developit/htm">htm</a>, included in SPADE (13 KB): there is nothing to build or install, and no request
+leaves the computer.</p>
 <p>See the <a href="../../reference/web/">API reference</a>.</p>
 
 

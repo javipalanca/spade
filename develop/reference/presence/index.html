@@ -935,6 +935,8 @@
       
         
       
+        
+      
     
     
     
@@ -1271,6 +1273,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#spade.presence.PresenceManager.reject_subscription" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        reject_subscription
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1356,6 +1369,34 @@
     
   
     spade.trace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.events
   
 
     
@@ -1715,6 +1756,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#spade.presence.PresenceManager.reject_subscription" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        reject_subscription
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1847,6 +1899,27 @@
         <p>The contact cancelled (or denied) our subscription to its presence: we no
 longer receive its presence (RFC 6121, 3.2). Its subscription to our presence
 does not change.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.presence.PresenceManager.reject_subscription" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">reject_subscription</span>
+
+
+<a href="#spade.presence.PresenceManager.reject_subscription" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">reject_subscription</span><span class="p">(</span><span class="n">jid</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Rejects a request to subscribe to our presence (or cancels a subscription
+already approved): the contact no longer receives our presence.</p>
 
 
     </div>
