@@ -7,13 +7,14 @@ Every agent has an ``EventBus`` in ``agent.events``. SPADE publishes its own eve
 
     self.agent.events.publish("myapp.decision", choice="left", score=0.8)
 
-The last events are kept (``agent.events.size``, 5000 by default) and can be read
-with ``agent.events.list()``; the new ones can be followed with
-``agent.events.subscribe()``.
+The last events of each family (``message``, ``behaviour``...: ``agent.events.size``,
+5000 by default) are kept and can be read with ``agent.events.list()``; the new ones
+can be followed with ``agent.events.subscribe()``.
 """
 
 import asyncio
 import datetime
+import heapq
 import itertools
 import logging
 from collections import Counter, deque
@@ -206,14 +207,25 @@ class Subscription:
 
 class EventBus:
     """
-    The events of an agent: the last ``size`` ones are kept, and they are sent to the
-    subscriptions as they are published.
+    The events of an agent: the last ``size`` events of each family (the first part of
+    their kind, e.g. ``message`` or ``bdi``) are kept, so that a family with many events
+    does not make the agent forget the others. They are sent to the subscriptions as
+    they are published.
     """
 
-    __slots__ = ("_store", "_ids", "_subscriptions", "_listeners", "counts", "last_id")
+    __slots__ = (
+        "_store",
+        "_size",
+        "_ids",
+        "_subscriptions",
+        "_listeners",
+        "counts",
+        "last_id",
+    )
 
     def __init__(self, size: int = 5000) -> None:
-        self._store: deque[Event] = deque(maxlen=size)
+        self._size = size
+        self._store: dict[str, deque[Event]] = {}
         self._ids = itertools.count(1)
         self._subscriptions: set[Subscription] = set()
         self._listeners: list[Callable[[Event], None]] = []
@@ -223,15 +235,19 @@ class EventBus:
 
     @property
     def size(self) -> int:
-        """The maximum number of events kept (the oldest ones are dropped)."""
-        return cast(int, self._store.maxlen)
+        """The maximum number of events kept of each family (the oldest are dropped)."""
+        return self._size
 
     @size.setter
     def size(self, value: int) -> None:
-        self._store = deque(self._store, maxlen=value)
+        self._size = value
+        self._store = {
+            family: deque(events, maxlen=value)
+            for family, events in self._store.items()
+        }
 
     def __len__(self) -> int:
-        return len(self._store)
+        return sum(len(events) for events in self._store.values())
 
     def publish(self, kind: str, message: Message | None = None, **data: Any) -> Event:
         """
@@ -249,7 +265,11 @@ class EventBus:
         """
         self.last_id = next(self._ids)
         event = Event(self.last_id, kind, data, message=message)
-        self._store.append(event)
+        family = kind.split(".", 1)[0]
+        store = self._store.get(family)
+        if store is None:
+            store = self._store[family] = deque(maxlen=self._size)
+        store.append(event)
         self.counts[kind] += 1
         for subscription in tuple(self._subscriptions):
             subscription._push(event)
@@ -266,6 +286,7 @@ class EventBus:
         kinds: Iterable[str] | None = None,
         limit: int | None = None,
         where: Callable[[Event], bool] | None = None,
+        each: int | None = None,
     ) -> list[Event]:
         """
         The events kept, oldest first.
@@ -276,15 +297,35 @@ class EventBus:
                 is any ``message.*`` event)
             limit (int, optional): only the last ``limit`` events
             where (callable, optional): only the events for which it returns True
+            each (int, optional): only the last ``each`` events of each family
         """
-        events: Iterable[Event] = self._store
-        if since:
-            events = (e for e in events if e.id > since)
+        stores: Iterable[deque[Event]] = self._store.values()
         if kinds:
             kinds = tuple(kinds)
-            events = (e for e in events if e.matches(kinds))
-        if where is not None:
-            events = filter(where, events)
+            families = {kind.split(".", 1)[0] for kind in kinds}
+            stores = [self._store[f] for f in families if f in self._store]
+
+        def select(events: Iterable[Event]) -> Iterable[Event]:
+            if since:
+                events = (e for e in events if e.id > since)
+            if kinds:
+                events = (e for e in events if e.matches(kinds))
+            if where is not None:
+                events = filter(where, events)
+            return events
+
+        events: Iterable[Event]
+        if each is not None:
+            parts = [
+                list(select(store))[-each:] if each > 0 else [] for store in stores
+            ]
+            events = heapq.merge(*parts, key=lambda e: e.id)
+        else:
+            stores = list(stores)
+            if len(stores) == 1:
+                events = select(stores[0])
+            else:
+                events = select(heapq.merge(*stores, key=lambda e: e.id))
         result = list(events)
         if limit is not None:
             result = result[-limit:] if limit > 0 else []

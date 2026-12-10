@@ -9,6 +9,9 @@
   presence, with custom events.
 - JSON API under `/spade/api`, with Server-Sent Events and JSON Lines export.
 - Presence: `presence.reject_subscription()` and `presence.pending_subscriptions`.
+- Web extensions (`WebExtension`, `agent.web.add_extension()`): plugins add their pages, JSON API, dashboard cards,
+  behaviour panels and event descriptions (used by the BDI inspector of SPADE-BDI).
+- The event bus keeps the last events of each family, so that many events of one kind do not hide the others.
 
 ## 4.2.1 (2026-12-07)
 

@@ -12,6 +12,7 @@ from aiohttp.web_runner import AppRunner
 
 from ..behaviour import Behaviour
 from .dashboard import AgentDashboard
+from .extensions import WebExtension
 from .rendering import WEBAPP_KEY, Handler, TemplateRenderer, with_json, with_template
 
 if TYPE_CHECKING:
@@ -142,6 +143,13 @@ class WebApp(object):
 
         """
         self.dashboard.add_menu_entry(name, url, icon)
+
+    def add_extension(self, extension: WebExtension) -> None:
+        """
+        Adds an extension (e.g. of a plugin) to the web interface: its page, its menu
+        entry, its JSON API and its panels. Add it before starting the web server.
+        """
+        self.dashboard.add_extension(extension)
 
     def find_behaviour(self, behaviour_str: str) -> Behaviour | None:
         """The behaviour of the agent whose ``str()`` is ``behaviour_str`` (if any)."""

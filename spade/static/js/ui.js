@@ -5,6 +5,7 @@ import {
   truncate, prettyBody, direction, peerOf, performative, behavioursOf, useTick,
   PERFORMATIVES, newThread, behaviourUrl, contactUrl, store, useStore,
 } from "./lib.js";
+import { describeExtensionEvent } from "./extensions.js";
 
 export function Icon({ name, size = "", class: cls = "" }) {
   return html`<svg class=${`icon ${size} ${cls}`} aria-hidden="true"><use href=${`${STATIC}/icons.svg#${name}`} /></svg>`;
@@ -370,6 +371,8 @@ function b(text) {
 
 /** How an event is shown: its icon, color and text. */
 export function describeEvent(event) {
+  const extension = describeExtensionEvent(event);
+  if (extension) return extension;
   const data = event.data || {};
   const behaviour = data.behaviour || {};
   const message = data.message || {};

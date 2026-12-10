@@ -47,7 +47,8 @@ export const api = {
 
 // The events of the agent, live (Server-Sent Events)
 
-const MAX_EVENTS = 5000;
+// the last events of each family (the first part of their kind: message, bdi...)
+const MAX_EVENTS = 3000;
 export const store = {
   events: [],
   lastId: 0,
@@ -79,15 +80,39 @@ function flush() {
   const batch = pending;
   pending = [];
   store.events.push(...batch);
-  if (store.events.length > MAX_EVENTS) store.events.splice(0, store.events.length - MAX_EVENTS);
+  trim();
   notify(batch);
+}
+
+function family(kind) {
+  const dot = kind.indexOf(".");
+  return dot < 0 ? kind : kind.slice(0, dot);
+}
+
+/** Forgets the oldest events of the families with too many (keeping the others). */
+function trim() {
+  if (store.events.length <= MAX_EVENTS) return;
+  const counts = new Map();
+  for (const event of store.events) {
+    const name = family(event.kind);
+    counts.set(name, (counts.get(name) || 0) + 1);
+  }
+  const excess = new Map([...counts].filter(([, count]) => count > MAX_EVENTS).map(([name, count]) => [name, count - MAX_EVENTS]));
+  if (!excess.size) return;
+  store.events = store.events.filter((event) => {
+    const name = family(event.kind);
+    const left = excess.get(name);
+    if (!left) return true;
+    excess.set(name, left - 1);
+    return false;
+  });
 }
 
 export async function startStore() {
   if (store.started) return;
   store.started = true;
   try {
-    const result = await api.get("/spade/api/events?limit=2000");
+    const result = await api.get("/spade/api/events?each=1000");
     store.events = result.events;
     store.lastId = result.last_id;
     const batch = result.events.slice();
@@ -159,9 +184,12 @@ export function useResource(url, kinds = null, interval = 0) {
     let timer = null;
     const listener = (batch) => {
       if (!batch.length || batch.initial) return;
-      if (batch.some((event) => matches(event, kinds))) {
-        clearTimeout(timer);
-        timer = setTimeout(load, 200);
+      // at most one load every 200 ms, even if events never stop arriving
+      if (!timer && batch.some((event) => matches(event, kinds))) {
+        timer = setTimeout(() => {
+          timer = null;
+          load();
+        }, 200);
       }
     };
     store.listeners.add(listener);

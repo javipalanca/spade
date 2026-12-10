@@ -106,7 +106,8 @@ with agent.events.subscribe(kinds=["presence"]) as subscription:
 ```
 
 A kind matches its sub-kinds: `"message"` matches `message.sent`, `message.received` and `message.unmatched`. The bus
-keeps the last 5000 events. Publish your own events, which the dashboard shows in its live activity, with
+keeps the last 5000 events of each family (the first part of the kind: `message`, `behaviour`, `bdi`...), so that a
+family with many events does not make the agent forget the others. Publish your own events, which the dashboard shows in its live activity, with
 `agent.events.publish(kind, **data)`:
 
 ```python
@@ -130,7 +131,7 @@ The pages of the agent use a JSON API, under `/spade/api`, that other programs c
 | Method and path | Meaning |
 | --- | --- |
 | `GET /spade/api/agent` | The agent: JID, presence, counters, behaviours and contacts. |
-| `GET /spade/api/events?since=&kind=&limit=` | The events of the agent. |
+| `GET /spade/api/events?since=&kind=&limit=&each=` | The events of the agent (`each`: the last ones of each family). |
 | `GET /spade/api/events/stream?kind=` | The events as they happen ([Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)), resuming after `Last-Event-ID`. |
 | `GET /spade/api/events/export` | All the events, in [JSON Lines](https://jsonlines.org). |
 | `GET /spade/api/messages?with=&thread=&behaviour=&since=&limit=` | The messages sent and received. |
@@ -334,6 +335,76 @@ agent.web.add_menu_entry("My entry", "/my_entry", "star")
 agent.web.add_menu_entry("Old entry", "/old_entry", "fa fa-user")
 ```
 
+## Extensions
+
+A plugin (e.g. [SPADE-BDI](https://github.com/javipalanca/spade_bdi)) adds its own page, JSON API and panels to
+the web interface of the agent with a `WebExtension`, added with `agent.web.add_extension()` before the web server
+starts. Its page is in the side menu, under **Extensions**:
+
+```python
+from pathlib import Path
+
+from spade.web import WebExtension
+from spade.web.api import action, json_body, json_response
+
+
+class CounterExtension(WebExtension):
+    def __init__(self):
+        super().__init__(
+            "counter",                      # the page is /spade/ext/counter/
+            "Counter",                      # its title in the menu
+            icon="activity",                # an icon of SPADE
+            static_path=Path(__file__).parent / "static",  # served at /spade/ext/counter/static/
+            module="counter.js",            # the JavaScript module of the extension
+            version="1.0",
+        )
+        self.value = 0
+
+    def routes(self, router):
+        router.add_get("/spade/api/counter", self.get)
+        router.add_post("/spade/api/counter", self.add)
+
+    async def get(self, request):
+        return json_response({"value": self.value})
+
+    @action  # a JSON request from a page of the agent
+    async def add(self, request):
+        data = await json_body(request)
+        self.value += data.get("by", 1)
+        self.agent.events.publish("counter.added", value=self.value)
+        return json_response({"value": self.value})
+
+
+agent.web.add_extension(CounterExtension())
+```
+
+Every page of the agent imports the module of each extension. It imports the interface of SPADE from `spade/` (its
+[Preact](https://preactjs.com) components and its helpers), exports `Page`, the component of its page, and can export
+`setup(spade)`, to describe its events and add panels to the pages of SPADE:
+
+```javascript
+import { html, useResource, api } from "spade/lib.js";
+import { Card, Stat, run } from "spade/ui.js";
+
+export function Page() {
+  // loaded again when an event "counter.*" arrives
+  const counter = useResource("/spade/api/counter", ["counter"]);
+  if (!counter.data) return null;
+  return html`<${Card} title="Counter" icon="activity">
+    <${Stat} label="Value" value=${counter.data.value} />
+    <button class="btn" onClick=${() => run(api.post("/spade/api/counter", { by: 1 }))}>Add one</button>
+  <//>`;
+}
+
+export function setup(spade) {
+  // how its events are shown in the activity of the agent
+  spade.registerEventKind("counter.", (event) => ({ icon: "plus", tone: "teal", text: `Counter: ${event.data.value}` }));
+  // a card in the dashboard, and a panel in the page of some behaviours
+  spade.registerDashboardCard(() => html`<${Card} title="Counter">…<//>`);
+  spade.registerBehaviourPanel((behaviour) => behaviour.class === "Counting", ({ behaviour }) => html`…`);
+}
+```
+
 ## How it is built
 
 The web interface is the `spade.web` package, built on [aiohttp](https://docs.aiohttp.org):
@@ -346,6 +417,7 @@ The web interface is the `spade.web` package, built on [aiohttp](https://docs.ai
 - `agent.web.dashboard.api` is the `AgentAPI`: the [JSON API](#json-api), and `agent.web.dashboard.inspector` the
   `AgentInspector`, which describes the behaviours (with their templates and state machines) and the contacts.
 - `agent.events` is the `EventBus` of the agent (`spade.events`).
+- `agent.web.dashboard.extensions` are the [extensions](#extensions) (`WebExtension`) of plugins.
 
 The pages are small JavaScript modules (in `spade/static/js`) built with [Preact](https://preactjs.com) and
 [htm](https://github.com/developit/htm), included in SPADE (13 KB): there is nothing to build or install, and no request

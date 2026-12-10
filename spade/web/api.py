@@ -38,10 +38,12 @@ def _dumps(value: Any) -> str:
 
 
 def json_response(data: Any, status: int = 200) -> aioweb.Response:
+    """A JSON response (any value that is not JSON is written as a string)."""
     return aioweb.json_response(data, status=status, dumps=_dumps)
 
 
-def _error(status: type[aioweb.HTTPException], text: str) -> aioweb.HTTPException:
+def json_error(status: type[aioweb.HTTPException], text: str) -> aioweb.HTTPException:
+    """An HTTP error whose body is ``{"error": text}``, to raise from a controller."""
     return status(text=_dumps({"error": text}), content_type="application/json")
 
 
@@ -55,22 +57,29 @@ def action(controller: Controller) -> Controller:
     @functools.wraps(controller)
     async def wrapper(self: Any, request: aioweb.Request) -> aioweb.StreamResponse:
         if request.content_type != "application/json":
-            raise _error(aioweb.HTTPUnsupportedMediaType, "JSON expected")
+            raise json_error(aioweb.HTTPUnsupportedMediaType, "JSON expected")
         origin = request.headers.get("Origin")
         if origin and urlsplit(origin).netloc != request.host:
-            raise _error(aioweb.HTTPForbidden, "Request from another site")
+            raise json_error(aioweb.HTTPForbidden, "Request from another site")
         return await controller(self, request)
 
     return wrapper
 
 
-async def _json_body(request: aioweb.Request) -> dict[str, Any]:
+def require_alive(agent: "Agent") -> None:
+    """Raises an error 409 (as JSON) if the agent is not started."""
+    if not agent.is_alive() or agent.presence is None:
+        raise json_error(aioweb.HTTPConflict, "The agent is not started")
+
+
+async def json_body(request: aioweb.Request) -> dict[str, Any]:
+    """The JSON object of the body of a request (an error 400 if it is not one)."""
     try:
         data = await request.json()
     except ValueError:
-        raise _error(aioweb.HTTPBadRequest, "Invalid JSON") from None
+        raise json_error(aioweb.HTTPBadRequest, "Invalid JSON") from None
     if not isinstance(data, dict):
-        raise _error(aioweb.HTTPBadRequest, "A JSON object is expected")
+        raise json_error(aioweb.HTTPBadRequest, "A JSON object is expected")
     return data
 
 
@@ -80,7 +89,7 @@ def _int(value: str | None, name: str) -> int | None:
     try:
         return int(value)  # type: ignore[arg-type,unused-ignore]
     except ValueError:
-        raise _error(aioweb.HTTPBadRequest, f"{name} must be a number") from None
+        raise json_error(aioweb.HTTPBadRequest, f"{name} must be a number") from None
 
 
 def _kinds(value: str | None) -> list[str] | None:
@@ -149,8 +158,7 @@ class AgentAPI:
             subscription.close()
 
     def _require_alive(self) -> None:
-        if not self.agent.is_alive() or self.agent.presence is None:
-            raise _error(aioweb.HTTPConflict, "The agent is not started")
+        require_alive(self.agent)
 
     # Agent
 
@@ -172,10 +180,14 @@ class AgentAPI:
         query = request.query
         since = _int(query.get("since"), "since")
         limit = _int(query.get("limit"), "limit")
+        each = _int(query.get("each"), "each")
+        if each is not None and limit is None:
+            default_limit = None
         return self.agent.events.list(
             since=since,
             kinds=_kinds(query.get("kind")),
             limit=limit if limit is not None else default_limit,
+            each=each,
         )
 
     async def get_events(self, request: aioweb.Request) -> aioweb.Response:
@@ -286,13 +298,15 @@ class AgentAPI:
     async def send_message(self, request: aioweb.Request) -> aioweb.Response:
         """Sends a message: ``{"to", "body", "thread", "metadata"}``."""
         self._require_alive()
-        data = await _json_body(request)
+        data = await json_body(request)
         to = str(data.get("to") or "").strip()
         if not to or "@" not in to:
-            raise _error(aioweb.HTTPBadRequest, "A valid recipient (to) is required")
+            raise json_error(
+                aioweb.HTTPBadRequest, "A valid recipient (to) is required"
+            )
         metadata = data.get("metadata") or {}
         if not isinstance(metadata, dict):
-            raise _error(aioweb.HTTPBadRequest, "metadata must be an object")
+            raise json_error(aioweb.HTTPBadRequest, "metadata must be an object")
         try:
             msg = Message(
                 to=to,
@@ -301,7 +315,7 @@ class AgentAPI:
                 metadata={str(k): str(v) for k, v in metadata.items() if k},
             )
         except Exception as e:
-            raise _error(aioweb.HTTPBadRequest, str(e)) from None
+            raise json_error(aioweb.HTTPBadRequest, str(e)) from None
         await self.agent.send(msg)
         return json_response({"sent": True, "event": self.agent.events.last_id})
 
@@ -317,7 +331,7 @@ class AgentAPI:
         behaviour_id = self._behaviour_id(request)
         info = self.inspector.behaviour(behaviour_id)
         if info is None:
-            raise _error(aioweb.HTTPNotFound, f"Behaviour {behaviour_id} not found")
+            raise json_error(aioweb.HTTPNotFound, f"Behaviour {behaviour_id} not found")
         events = self.agent.events.list(
             where=lambda e: _of_behaviour(e, behaviour_id), limit=DEFAULT_LIMIT
         )
@@ -330,7 +344,7 @@ class AgentAPI:
         behaviour_id = self._behaviour_id(request)
         behaviour = self.inspector.find_behaviour(behaviour_id)
         if behaviour is None:
-            raise _error(aioweb.HTTPNotFound, f"Behaviour {behaviour_id} not found")
+            raise json_error(aioweb.HTTPNotFound, f"Behaviour {behaviour_id} not found")
         behaviour.kill()
         return json_response({"killed": True})
 
@@ -351,14 +365,14 @@ class AgentAPI:
         for contact in self.inspector.contacts():
             if contact["jid"] == jid:
                 return json_response({"contact": contact})
-        raise _error(aioweb.HTTPNotFound, f"Contact {jid} not found")
+        raise json_error(aioweb.HTTPNotFound, f"Contact {jid} not found")
 
     @action
     async def contact_action(self, request: aioweb.Request) -> aioweb.Response:
         self._require_alive()
         jid = str(JID(request.match_info["jid"]).bare)
         if "@" not in jid:
-            raise _error(aioweb.HTTPBadRequest, f"Invalid JID: {jid}")
+            raise json_error(aioweb.HTTPBadRequest, f"Invalid JID: {jid}")
         presence = self.agent.presence
         actions = {
             "subscribe": presence.subscribe,
@@ -373,13 +387,13 @@ class AgentAPI:
     async def set_presence(self, request: aioweb.Request) -> aioweb.Response:
         """Changes the presence of the agent: ``{"available", "show", "status", "priority"}``."""
         self._require_alive()
-        data = await _json_body(request)
+        data = await json_body(request)
         try:
             available = bool(data.get("available", True))
             show = PresenceShow(data.get("show") or "chat")
             priority = int(data.get("priority") or 0)
         except ValueError as e:
-            raise _error(aioweb.HTTPBadRequest, str(e)) from None
+            raise json_error(aioweb.HTTPBadRequest, str(e)) from None
         status = data.get("status")
         if available:
             self.agent.presence.set_presence(

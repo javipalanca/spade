@@ -53,6 +53,24 @@ def test_size_drops_the_oldest_but_counts_every_event():
     assert bus.publish("app.tick").id == 6  # the ids keep increasing
 
 
+def test_each_family_keeps_its_last_events():
+    bus = EventBus(size=2)
+    bus.publish("message.sent", i=0)
+    for i in range(1, 6):
+        bus.publish("bdi.action", i=i)
+    bus.publish("message.received", i=6)
+
+    # many bdi events do not make the bus forget the messages
+    assert [e.data["i"] for e in bus.list()] == [0, 4, 5, 6]
+    assert [e.data["i"] for e in bus.list(kinds=["message"])] == [0, 6]
+    assert [e.data["i"] for e in bus.list(kinds=["bdi", "message.sent"])] == [0, 4, 5]
+    assert [e.data["i"] for e in bus.list(since=4, limit=1)] == [6]
+    assert bus.list(kinds=["presence"]) == []
+    assert len(bus) == 4
+    assert [e.data["i"] for e in bus.list(each=1)] == [5, 6]
+    assert [e.data["i"] for e in bus.list(each=1, kinds=["message.sent"])] == [0]
+
+
 def test_event_to_dict_serializes_its_message():
     msg = Message(to="a@x", sender="b@x", body="hi", thread="t", metadata={"k": "v"})
     event = EventBus().publish(EventKind.MESSAGE_SENT, message=msg, behaviour=None)

@@ -49,6 +49,13 @@
             {{ navlink('/spade/', 'Dashboard', 'dashboard', exact=True) }}
             {{ navlink('/spade/messages/', 'Messages', 'messages') }}
             {{ navlink('/spade/presence/', 'Presence', 'presence') }}
+            {% set pages = (extensions|default([]))|selectattr('url')|list %}
+            {% if pages %}
+            <div class="section">Extensions</div>
+            {% for extension in pages %}
+            {{ navlink(extension.url, extension.title, extension.icon) }}
+            {% endfor %}
+            {% endif %}
             {% if menu_items %}
             <div class="section">Application</div>
             {% for entry in menu_items %}
@@ -91,8 +98,10 @@
     "static": static,
     "version": spade_version|default(none),
     "agent": summary,
+    "extensions": extensions|default([]),
     "data": boot|default({}),
 }|tojson }}</script>
+<script type="importmap">{{ {"imports": {"spade/": static ~ "/js/"}}|tojson }}</script>
 <script type="module" src="{{ static }}/js/app.js?v={{ spade_version }}"></script>
 {% block scripts %}{% endblock %}
 </body>

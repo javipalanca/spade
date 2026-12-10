@@ -5,6 +5,7 @@ import {
   KeyValues, MessageRow, MessageDetail, EventRow, EventDetail, Composer, useKnownJids, run,
 } from "../ui.js";
 import { FsmGraph } from "../diagrams.js";
+import { BehaviourPanels } from "../extensions.js";
 
 function Countdown({ iso }) {
   useTick(500);
@@ -83,6 +84,7 @@ export default function BehaviourPage({ data }) {
     </div>
 
     ${b.fsm && html`<${Fsm} fsm=${b.fsm} events=${lifecycle} />`}
+    <${BehaviourPanels} behaviour=${b} />
 
     <div class="grid main-side">
       <${Card} title="Messages" icon="messages" flush actions=${html`<${Badge}>${messages.length}<//>`}>

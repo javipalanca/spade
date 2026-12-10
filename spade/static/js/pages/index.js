@@ -8,6 +8,7 @@ import {
   KindBadge, Sparkline, EventRow, EventDetail, MessageRow, MessageDetail, Composer,
   useKnownJids, run, PresenceDot,
 } from "../ui.js";
+import { DashboardCards } from "../extensions.js";
 
 const BUCKETS = 30;
 const BUCKET_SECONDS = 10;
@@ -183,6 +184,7 @@ export default function Dashboard({ data }) {
     <div class="grid main-side">
       <div class="stack">
         <${Behaviours} resource=${behaviours} />
+        <${DashboardCards} />
         <${Activity} events=${store.events} />
       </div>
       <div class="stack">

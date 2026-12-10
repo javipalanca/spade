@@ -26,3 +26,8 @@ The web interface of an agent (`agent.web`). See the [Web interface](../guides/w
     options:
       show_root_heading: true
       show_root_full_path: true
+
+::: spade.web.extensions
+    options:
+      show_root_heading: true
+      show_root_full_path: true

@@ -12,6 +12,7 @@ from slixmpp import JID
 from ..behaviour import Behaviour
 from ..message import Message
 from .api import AgentAPI
+from .extensions import WebExtension
 from .introspection import AgentInspector
 from .rendering import with_template
 
@@ -34,13 +35,15 @@ class AgentDashboard:
     (``page_context()``).
     """
 
-    __slots__ = ("agent", "menu_entries", "inspector", "api")
+    __slots__ = ("agent", "menu_entries", "inspector", "api", "extensions", "_routed")
 
     def __init__(self, agent: "Agent") -> None:
         self.agent = agent
         self.menu_entries: dict[str, tuple[str, str]] = {}  # name: (url, icon)
         self.inspector = AgentInspector(agent)
         self.api = AgentAPI(agent, self.inspector)
+        self.extensions: dict[str, WebExtension] = {}
+        self._routed = False
 
     def register(self, router: aioweb.UrlDispatcher) -> None:
         """Adds the routes of the pages of the agent to an aiohttp router."""
@@ -56,7 +59,11 @@ class AgentDashboard:
             self.get_behaviour_by_name,
         )
         router.add_get("/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/", self.get_agent)
+        router.add_get("/spade/ext/{name}/", self.get_extension)
         self.api.register(router)
+        for extension in self.extensions.values():
+            self._register_extension(router, extension)
+        self._routed = True
         # the actions that change the agent are POST requests: a link, a crawler
         # or a page of another site cannot run them with a GET
         router.add_post("/spade/stop", self.stop_agent)
@@ -72,6 +79,32 @@ class AgentDashboard:
         router.add_post(
             "/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/send/", self.send_agent
         )
+
+    def add_extension(self, extension: WebExtension) -> None:
+        """
+        Adds an extension (e.g. of a plugin) to the pages of the agent. Add it before
+        the web server starts.
+        """
+        if self._routed:
+            raise RuntimeError(
+                f"Add the extension {extension.name!r} before starting the web server"
+            )
+        if extension.name in self.extensions:
+            raise ValueError(f"There is already an extension named {extension.name!r}")
+        extension.attach(self.agent)
+        self.extensions[extension.name] = extension
+
+    @staticmethod
+    def _register_extension(
+        router: aioweb.UrlDispatcher, extension: WebExtension
+    ) -> None:
+        if extension.static_path is not None:
+            router.add_static(
+                extension.static_url,
+                extension.static_path,
+                name=f"spade_ext_{extension.name.replace('-', '_')}",
+            )
+        extension.routes(router)
 
     def add_menu_entry(
         self, name: str, url: str, icon: str = DEFAULT_MENU_ICON
@@ -126,6 +159,9 @@ class AgentDashboard:
             "static": STATIC_URL,
             "spade_version": __version__,
             "agent_summary": self.inspector.summary(),
+            "extensions": [
+                extension.describe() for extension in self.extensions.values()
+            ],
         }
 
     def find_behaviour(self, behaviour_str: str) -> Behaviour | None:
@@ -142,6 +178,17 @@ class AgentDashboard:
         return behaviour
 
     # Pages: each one is rendered in the browser with the data of the API
+
+    @with_template("internal_tpl_extension.html")
+    async def get_extension(self, request: aioweb.Request) -> dict[str, Any]:
+        extension = self.extensions.get(request.match_info["name"])
+        if extension is None or not extension.page:
+            raise aioweb.HTTPNotFound(text="Extension not found")
+        return {
+            "page": "extension",
+            "extension": extension,
+            "boot": {"extension": extension.name},
+        }
 
     @with_template("internal_tpl_index.html")
     async def index(self, request: aioweb.Request) -> dict[str, Any]:
