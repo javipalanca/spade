@@ -2,6 +2,7 @@
 
 import datetime
 import logging
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, NoReturn
 
 import timeago
@@ -10,7 +11,8 @@ from slixmpp import JID
 
 from ..behaviour import Behaviour
 from ..message import Message
-from ..presence import ContactNotFound, PresenceNotFound, PresenceShow
+from .api import AgentAPI
+from .introspection import AgentInspector
 from .rendering import with_template
 
 if TYPE_CHECKING:
@@ -18,36 +20,51 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("spade.Web")
 
+STATIC_PATH = Path(__file__).resolve().parent.parent / "static"
+STATIC_URL = "/spade/static"
+
+# the icons of the menu that are not Font Awesome classes are names of SPADE icons
+DEFAULT_MENU_ICON = "fa fa-circle"
+
 
 class AgentDashboard:
     """
-    The pages of the web interface of an agent (its contacts, behaviours and
-    messages), its menu, and the context of every page (``page_context()``).
+    The pages of the web interface of an agent (its behaviours, messages and
+    presence), its JSON API, its menu, and the context of every page
+    (``page_context()``).
     """
 
-    __slots__ = ("agent", "menu_entries")
+    __slots__ = ("agent", "menu_entries", "inspector", "api")
 
     def __init__(self, agent: "Agent") -> None:
         self.agent = agent
         self.menu_entries: dict[str, tuple[str, str]] = {}  # name: (url, icon)
+        self.inspector = AgentInspector(agent)
+        self.api = AgentAPI(agent, self.inspector)
 
     def register(self, router: aioweb.UrlDispatcher) -> None:
         """Adds the routes of the pages of the agent to an aiohttp router."""
+        self.inspector.listen()
+        router.add_static(STATIC_URL, STATIC_PATH, name="spade_static")
         router.add_get("/spade", self.index)
         router.add_get("/spade/", self.index)
+        router.add_get("/spade/messages/", self.get_messages)
+        router.add_get("/spade/presence/", self.get_presence)
+        router.add_get("/spade/behaviours/{id:\\d+}/", self.get_behaviour)
+        router.add_get(
+            "/spade/behaviour/{behaviour_type}/{behaviour_class}/",
+            self.get_behaviour_by_name,
+        )
+        router.add_get("/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/", self.get_agent)
+        self.api.register(router)
         # the actions that change the agent are POST requests: a link, a crawler
         # or a page of another site cannot run them with a GET
         router.add_post("/spade/stop", self.stop_agent)
         router.add_post("/spade/stop/now/", self.stop_now)
-        router.add_get("/spade/messages/", self.get_messages)
-        router.add_get(
-            "/spade/behaviour/{behaviour_type}/{behaviour_class}/", self.get_behaviour
-        )
         router.add_post(
             "/spade/behaviour/{behaviour_type}/{behaviour_class}/kill/",
             self.kill_behaviour,
         )
-        router.add_get("/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/", self.get_agent)
         router.add_post(
             "/spade/agent/unsubscribe/{agentjid:[^/]+(?:/[^/]+)?}/",
             self.unsubscribe_agent,
@@ -56,24 +73,59 @@ class AgentDashboard:
             "/spade/agent/{agentjid:[^/]+(?:/[^/]+)?}/send/", self.send_agent
         )
 
-    def add_menu_entry(self, name: str, url: str, icon: str = "fa fa-circle") -> None:
-        """Adds a new entry to the menu (or changes the one with that name)."""
+    def add_menu_entry(
+        self, name: str, url: str, icon: str = DEFAULT_MENU_ICON
+    ) -> None:
+        """
+        Adds a new entry to the menu (or changes the one with that name).
+
+        The icon is the name of an icon of SPADE (e.g. ``"star"``) or a Font Awesome
+        class (e.g. ``"fa fa-user"``, which needs Internet to be shown).
+        """
         self.menu_entries[name] = (url, icon)
 
     @staticmethod
     def timeago(date: datetime.datetime) -> str:
         return timeago.format(date, datetime.datetime.now())
 
+    def _menu(self) -> list[dict[str, Any]]:
+        menu = []
+        for name, (url, icon) in self.menu_entries.items():
+            fontawesome = icon != DEFAULT_MENU_ICON and (
+                icon.startswith("fa") or " fa-" in icon
+            )
+            menu.append(
+                {
+                    "name": name,
+                    "url": url,
+                    "icon": icon,
+                    "fontawesome": fontawesome,
+                    "sprite": "dot" if icon == DEFAULT_MENU_ICON else icon,
+                }
+            )
+        return menu
+
     async def page_context(self, request: aioweb.Request) -> dict[str, Any]:
-        """The variables of every page: the agent, its menu and its last messages."""
+        """
+        The variables of every page: the agent, its menu and its last messages, and
+        what the base template needs.
+        """
+        from .. import __version__  # spade is still being imported at import time
+
         messages = [
             (self.timeago(m[0]), m[1]) for m in self.agent.traces.received(limit=5)
         ]
+        menu = self._menu()
         return {
             "agent": self.agent,
             "messages": messages,
             "menu": self.menu_entries,
+            "menu_items": menu,
+            "fontawesome": any(entry["fontawesome"] for entry in menu),
             "active": request.path,
+            "static": STATIC_URL,
+            "spade_version": __version__,
+            "agent_summary": self.inspector.summary(),
         }
 
     def find_behaviour(self, behaviour_str: str) -> Behaviour | None:
@@ -89,34 +141,46 @@ class AgentDashboard:
             raise aioweb.HTTPNotFound(text=f"Behaviour {behaviour_str} not found")
         return behaviour
 
-    # Controllers
+    # Pages: each one is rendered in the browser with the data of the API
 
     @with_template("internal_tpl_index.html")
     async def index(self, request: aioweb.Request) -> dict[str, Any]:
-        contacts: list[dict[str, Any]] = []
-        for jid, c in self.agent.presence.get_contacts().items():
-            # a contact may have sent no presence yet (e.g. it is offline)
-            presence = c.current_presence
-            first = next(iter(c.resources.values()), None)
-            contacts.append(
-                {
-                    "jid": jid,
-                    "avatar": self.agent.build_avatar_url(jid),
-                    "available": c.is_available(),
-                    "show": presence.show if presence else PresenceShow.NONE,
-                    "resources": c.resources,
-                    "resource0": (
-                        (first.show, first.status, first.priority)
-                        if first
-                        else (PresenceShow.NONE, None, 0)
-                    ),
-                }
-            )
-        return {"contacts": contacts}
+        return {"page": "index", "boot": {}}
+
+    @with_template("internal_tpl_messages.html")
+    async def get_messages(self, request: aioweb.Request) -> dict[str, Any]:
+        return {"page": "messages", "boot": {}}
+
+    @with_template("internal_tpl_presence.html")
+    async def get_presence(self, request: aioweb.Request) -> dict[str, Any]:
+        return {"page": "presence", "boot": {}}
+
+    @with_template("internal_tpl_behaviour.html")
+    async def get_behaviour(self, request: aioweb.Request) -> dict[str, Any]:
+        behaviour_id = int(request.match_info["id"])
+        info = self.inspector.behaviour(behaviour_id)
+        if info is None:
+            raise aioweb.HTTPNotFound(text=f"Behaviour {behaviour_id} not found")
+        return {"page": "behaviour", "boot": {"id": behaviour_id}, "behaviour": info}
+
+    async def get_behaviour_by_name(self, request: aioweb.Request) -> NoReturn:
+        """The old address of the page of a behaviour (its kind and class)."""
+        behaviour_str = f"{request.match_info['behaviour_type']}/{request.match_info['behaviour_class']}"
+        behaviour = self._get_behaviour(behaviour_str)
+        raise aioweb.HTTPFound(f"/spade/behaviours/{behaviour.id}/")
+
+    @with_template("internal_tpl_agent.html")
+    async def get_agent(self, request: aioweb.Request) -> dict[str, Any]:
+        agent_jid = str(JID(request.match_info["agentjid"]).bare)
+        if "@" not in agent_jid:  # agents have a name: e.g. a GET of an action
+            raise aioweb.HTTPNotFound(text=f"Agent {agent_jid} not found")
+        return {"page": "contact", "boot": {"jid": agent_jid}, "ajid": agent_jid}
+
+    # Actions of the forms (the pages use the API)
 
     @with_template("internal_tpl_index.html")
     async def stop_agent(self, request: aioweb.Request) -> dict[str, Any]:
-        return {"stopping": True}
+        return {"page": "index", "boot": {"stopping": True}, "stopping": True}
 
     async def stop_now(self, request: aioweb.Request) -> aioweb.Response:
         logger.warning("Stopping agent from web interface.")
@@ -125,50 +189,11 @@ class AgentDashboard:
         self.agent.submit(self.agent.stop())
         return aioweb.json_response({})
 
-    @with_template("internal_tpl_messages.html")
-    async def get_messages(self, request: aioweb.Request) -> dict[str, Any]:
-        messages = [(self.timeago(m[0]), m[1]) for m in self.agent.traces.received()]
-        return {"messages": messages}
-
-    @with_template("internal_tpl_behaviour.html")
-    async def get_behaviour(self, request: aioweb.Request) -> dict[str, Any]:
-        behaviour_str = f"{request.match_info['behaviour_type']}/{request.match_info['behaviour_class']}"
-        behaviour = self._get_behaviour(behaviour_str)
-        messages = [
-            (self.timeago(m[0]), m[1])
-            for m in self.agent.traces.filter(category=behaviour_str)
-        ]
-        return {"behaviour": behaviour, "bmessages": messages}
-
     async def kill_behaviour(self, request: aioweb.Request) -> NoReturn:
         behaviour_str = f"{request.match_info['behaviour_type']}/{request.match_info['behaviour_class']}"
         behaviour = self._get_behaviour(behaviour_str)
         behaviour.kill()
         raise aioweb.HTTPFound("/spade")
-
-    @with_template("internal_tpl_agent.html")
-    async def get_agent(self, request: aioweb.Request) -> dict[str, Any]:
-        agent_jid = request.match_info["agentjid"]
-        agent_messages = [
-            (self.timeago(m[0]), m[1]) for m in self.agent.traces.filter(to=agent_jid)
-        ]
-        try:
-            c = self.agent.presence.get_contact(JID(agent_jid))
-            if c.get_presence().show is not None:
-                contact = {"show": c.get_presence().show.value}
-            else:
-                contact = {"show": PresenceShow.NONE.value}
-        except ContactNotFound:
-            # raise 404
-            raise aioweb.HTTPNotFound()
-        except PresenceNotFound:
-            contact = {"show": PresenceShow.NONE.value}
-
-        except Exception as e:
-            logger.error(e)
-            raise e
-
-        return {"amessages": agent_messages, "ajid": agent_jid, "contact": contact}
 
     async def unsubscribe_agent(self, request: aioweb.Request) -> NoReturn:
         try:
@@ -184,8 +209,5 @@ class AgentDashboard:
         body = str(form["message"])
         logger.info("Sending message to {}: {}".format(agent_jid, body))
         msg = Message(to=agent_jid, sender=str(self.agent.jid), body=body)
-        slixmpp_msg = msg.prepare(self.agent.client)
-        self.agent.client.send(slixmpp_msg)
-        msg.sent = True
-        self.agent.traces.append(msg)
+        await self.agent.send(msg)
         raise aioweb.HTTPFound("/spade/agent/{agentjid}/".format(agentjid=agent_jid))

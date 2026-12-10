@@ -108,6 +108,8 @@ class WebApp(object):
             return
         # stopped right after start(): the server must not start later
         await self._wait_started()
+        # the streams of events would keep their requests open
+        self.dashboard.api.close_streams()
         await runner.cleanup()
 
     async def _wait_started(self, timeout: float = 5.0) -> None:

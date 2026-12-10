@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Any
 from slixmpp import JID
 from slixmpp.stanza import Presence
 
+from .events import EventBus, EventKind
+
 if TYPE_CHECKING:
     from .agent import Agent
 
@@ -148,6 +150,15 @@ class Contact:
         return str(self)
 
 
+def _presence_dict(presence: PresenceInfo) -> dict[str, Any]:
+    return {
+        "type": presence.type.value,
+        "show": presence.show.value,
+        "status": presence.status,
+        "priority": presence.priority,
+    }
+
+
 # a user callback of the presence manager may be a function or a coroutine function
 SubscriptionCallback = Callable[[str], Awaitable[None] | None]
 PresenceChangeCallback = Callable[
@@ -162,6 +173,7 @@ class PresenceManager:
         "agent",
         "current_presence",
         "approve_all",
+        "pending_subscriptions",
         "on_subscribe",
         "on_subscribed",
         "on_unsubscribe",
@@ -184,6 +196,8 @@ class PresenceManager:
         self.agent = agent
         self.current_presence: PresenceInfo | None = None
         self.approve_all = approve_all
+        # the JIDs that asked to subscribe to our presence and are not yet answered
+        self.pending_subscriptions: set[str] = set()
 
         callbacks = (
             "on_subscribe",
@@ -217,6 +231,12 @@ class PresenceManager:
             "presence_unsubscribed", self.handle_subscription
         )
         self.agent.client.add_event_handler("roster_update", self.handle_roster_update)
+
+    def _publish(self, kind: str, **data: Any) -> None:
+        """Publishes an event of the presence in the events of the agent."""
+        events = getattr(self.agent, "events", None)
+        if isinstance(events, EventBus):
+            events.publish(kind, **data)
 
     def _call(self, callback: Callable[..., Any], *args: Any) -> None:
         """Runs a user callback: a coroutine function is run as a task of the agent."""
@@ -262,6 +282,11 @@ class PresenceManager:
 
         name = presence.name if presence.name else peer_jid
         presence_info = PresenceInfo(presence_type, show, status, priority)
+        previous = (
+            self.contacts[bare_jid].resources.get(resource)
+            if bare_jid in self.contacts
+            else None
+        )
         if bare_jid not in self.contacts:
             # Create a new contact if it doesn't exist
             self.contacts[bare_jid] = Contact(
@@ -269,6 +294,13 @@ class PresenceManager:
             )
         # Update the presence of the contact
         self.contacts[bare_jid].update_presence(resource, presence_info)
+        if presence_info != previous:
+            self._publish(
+                EventKind.PRESENCE_CHANGED,
+                jid=bare_jid,
+                resource=resource,
+                **_presence_dict(presence_info),
+            )
         # Call user-defined handler
         if presence_type == PresenceType.AVAILABLE:
             self._call(
@@ -301,7 +333,17 @@ class PresenceManager:
                 groups=[],
             )
 
+        self._publish(
+            EventKind.SUBSCRIPTION, jid=peer_jid, type=subscription_type, direction="in"
+        )
         # Call user-defined handler or automatically approve if approve_all is True
+        already_shared = self.contacts[peer_jid].subscription in ("from", "both")
+        if subscription_type == "subscribe" and not (
+            self.approve_all or already_shared
+        ):
+            self.pending_subscriptions.add(peer_jid)
+        elif subscription_type == "unsubscribe":
+            self.pending_subscriptions.discard(peer_jid)
         if subscription_type == "subscribe" and self.approve_all:
             self.approve_subscription(peer_jid)
             self._call(self.on_subscribe, peer_jid)
@@ -341,6 +383,9 @@ class PresenceManager:
                 self.contacts[bare_jid].subscription = subscription
                 self.contacts[bare_jid].ask = ask
                 self.contacts[bare_jid].groups = groups
+            if subscription in ("from", "both"):  # it already sees our presence
+                self.pending_subscriptions.discard(bare_jid)
+        self._publish(EventKind.ROSTER, contacts=len(self.contacts))
 
     def get_contact_presence(
         self, jid: str | JID, resource: str | None = None
@@ -376,6 +421,7 @@ class PresenceManager:
     ) -> None:
         # This method could be used to set the presence for the local user
         self.current_presence = PresenceInfo(presence_type, show, status, priority)
+        self._publish(EventKind.PRESENCE_OWN, **_presence_dict(self.current_presence))
         # Send the presence stanza to the server
         self.agent.client.send_presence(
             ptype=presence_type.value,  # type: ignore[arg-type]  # "available" too
@@ -405,6 +451,9 @@ class PresenceManager:
                 self.contacts[jid].update_subscription("to", "subscribe")
         # Send the subscription stanza to the server
         self.agent.client.send_presence(pto=jid, ptype="subscribe")
+        self._publish(
+            EventKind.SUBSCRIPTION, jid=jid, type="subscribe", direction="out"
+        )
 
     def subscribed(self, jid: str) -> None:
         # Logic to update contact subscription with subscribe
@@ -433,6 +482,9 @@ class PresenceManager:
                 self.contacts[jid].update_subscription("none", "")
         # Send the unsubscription stanza to the server
         self.agent.client.send_presence(pto=jid, ptype="unsubscribe")
+        self._publish(
+            EventKind.SUBSCRIPTION, jid=jid, type="unsubscribe", direction="out"
+        )
 
     def unsubscribed(self, jid: str) -> None:
         """
@@ -460,8 +512,29 @@ class PresenceManager:
                 self.contacts[jid].update_subscription("both", "")
             else:
                 self.contacts[jid].update_subscription("from", "")
+        self.pending_subscriptions.discard(jid)
         # Send the subscribed stanza to the server
         self.agent.client.send_presence(pto=jid, ptype="subscribed")
+        self._publish(
+            EventKind.SUBSCRIPTION, jid=jid, type="subscribed", direction="out"
+        )
+
+    def reject_subscription(self, jid: str) -> None:
+        """
+        Rejects a request to subscribe to our presence (or cancels a subscription
+        already approved): the contact no longer receives our presence.
+        """
+        self.pending_subscriptions.discard(jid)
+        if jid in self.contacts:
+            contact = self.contacts[jid]
+            if contact.subscription == "both":
+                contact.update_subscription("to", contact.ask)
+            elif contact.subscription == "from":
+                contact.update_subscription("none", contact.ask)
+        self.agent.client.send_presence(pto=jid, ptype="unsubscribed")
+        self._publish(
+            EventKind.SUBSCRIPTION, jid=jid, type="unsubscribed", direction="out"
+        )
 
     # User-overridable methods
     def _default_on_subscribe(self, peer_jid: str) -> None:

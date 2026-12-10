@@ -8,6 +8,7 @@ include README.md
 include requirements.txt
 
 recursive-include spade/templates *
+recursive-include spade/static *
 
 recursive-include tests *
 recursive-exclude * __pycache__

@@ -70,7 +70,7 @@ version = {attr = "spade.__version__"}
 dependencies = {file = ["requirements.txt"]}
 
 [tool.setuptools.package-data]
-spade = ["templates/*", "py.typed"]
+spade = ["templates/*", "static/*", "static/**/*", "py.typed"]
 
 [tool.ruff]
 # ANN: every function of spade must have type hints (Any is allowed)
