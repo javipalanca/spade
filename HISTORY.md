@@ -12,6 +12,8 @@
 - Web extensions (`WebExtension`, `agent.web.add_extension()`): plugins add their pages, JSON API, dashboard cards,
   behaviour panels and event descriptions (used by the BDI inspector of SPADE-BDI).
 - The event bus keeps the last events of each family, so that many events of one kind do not hide the others.
+- Ctrl+C with the embedded XMPP server stops the agents and ends the program cleanly: PyJabber no longer turns it into
+  `SystemExit(1)`, and its worker processes no longer print `KeyboardInterrupt` tracebacks (macOS, Windows).
 
 ## 4.2.1 (2026-12-07)
 

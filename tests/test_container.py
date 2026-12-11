@@ -1,4 +1,6 @@
 import asyncio
+import sys
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock, Mock
 
@@ -455,6 +457,73 @@ def _embedded_server_script(tmp_path, client_port, server_port):
             print("done")
         """,
     )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C of a terminal")
+@pytest.mark.parametrize("start_method", ["fork", "spawn"])
+def test_ctrl_c_with_the_embedded_server_stops_spade_quietly(tmp_path, start_method):
+    """
+    Ctrl+C (SIGINT to every process of the terminal) stops the agents: PyJabber does
+    not turn it into SystemExit(1) and its processes do not print tracebacks.
+    """
+    import os
+    import signal
+    import subprocess
+    import textwrap
+    import time
+
+    if start_method == "fork" and sys.platform == "darwin":
+        pytest.skip("fork is not safe on macOS")
+    client_port, server_port = _free_port(), _free_port()
+    script = tmp_path / "main.py"
+    script.write_text(
+        textwrap.dedent(
+            f"""
+            import multiprocessing
+
+            import spade
+            from spade.agent import Agent
+
+            async def main():
+                agents = [Agent(f"{{n}}@localhost", "x", port={client_port}) for n in "ab"]
+                for agent in agents:
+                    await agent.start()  # SASL runs in the processes of the server
+                print("ready", flush=True)
+                await spade.wait_until_finished(agents)
+
+            if __name__ == "__main__":
+                multiprocessing.set_start_method("{start_method}", force=True)
+                spade.run(
+                    main(),
+                    embedded_xmpp_server=True,
+                    xmpp_server_options={{
+                        "client_port": {client_port}, "server_port": {server_port}
+                    }},
+                )
+                print("stopped", flush=True)
+            """
+        )
+    )
+    process = subprocess.Popen(
+        [sys.executable, str(script)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,  # its own process group, as in a terminal
+    )
+    try:
+        assert process.stdout.readline().strip() == "ready", process.stderr.read()
+        time.sleep(0.5)
+        os.killpg(process.pid, signal.SIGINT)
+        stdout, stderr = process.communicate(timeout=30)
+    finally:
+        if process.poll() is None:  # pragma: no cover (only if it hangs)
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+    assert process.returncode == 0, stderr
+    assert stdout.split() == ["stopped"]
+    assert "Traceback" not in stderr
+    assert "Keyboard interrupt received" in stderr
 
 
 def test_run_with_the_embedded_server_in_a_port_in_use():

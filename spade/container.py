@@ -1,14 +1,17 @@
 import asyncio
 import errno
 import logging
+import signal
 import socket
 import sys
 import threading
+from concurrent.futures import ProcessPoolExecutor
 from contextlib import suppress
 from collections.abc import Coroutine, Awaitable
 from typing import TYPE_CHECKING, Any, Protocol
 
 import loguru
+from pyjabber import AppConfig as pyjabber_config
 from pyjabber.server import Server
 from pyjabber.server_parameters import Parameters
 from slixmpp import JID
@@ -237,6 +240,54 @@ def _embedded_server_parameters(options: dict[str, Any] | None) -> Parameters:
     return parameters
 
 
+def _ignore_interrupt() -> None:  # pragma: no cover (runs in the worker processes)
+    """Ctrl+C is for the main process: it stops the processes of the server."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
+def _quiet_server_processes() -> ProcessPoolExecutor | None:
+    """
+    Gives the embedded server (PyJabber uses processes for SASL) processes that
+    ignore Ctrl+C. Otherwise each of them prints a ``KeyboardInterrupt`` traceback
+    when Ctrl+C is pressed (it is sent to every process of the terminal), at least
+    where processes are spawned (macOS, Windows).
+
+    Returns:
+        The new pool of processes (shut down when the server stops), or None if the
+        server has none.
+    """
+    config = pyjabber_config.app_config
+    old = getattr(config, "process_pool_exe", None)
+    if config is None or not isinstance(old, ProcessPoolExecutor):
+        return None
+    import attrs  # a dependency of PyJabber, whose configuration is an attrs class
+
+    workers = getattr(old, "_max_workers", None)  # the same number of processes
+    pool = ProcessPoolExecutor(workers, initializer=_ignore_interrupt)
+    pyjabber_config.app_config = attrs.evolve(config, process_pool_exe=pool)
+    old.shutdown(wait=False)  # no process was started yet
+    return pool
+
+
+def _signal_handlers() -> dict[signal.Signals, Any]:
+    """The handlers of the signals that the embedded server replaces."""
+    if threading.current_thread() is not threading.main_thread():
+        return {}  # pragma: no cover (signals are handled in the main thread)
+    names = ("SIGINT", "SIGTERM", "SIGABRT")
+    return {sig: signal.getsignal(sig) for sig in (getattr(signal, n) for n in names)}
+
+
+def _restore_signal_handlers(handlers: dict[signal.Signals, Any]) -> None:
+    """
+    PyJabber handles Ctrl+C (and SIGTERM) by raising ``SystemExit(1)`` anywhere:
+    the agents would not be stopped and the program would end with an error. With
+    the handlers of the program, Ctrl+C is a ``KeyboardInterrupt``, which stops SPADE.
+    """
+    for sig, handler in handlers.items():
+        if handler is not None:
+            signal.signal(sig, handler)
+
+
 def run_container(
     main_func: Coroutine[Any, Any, Any],
     embedded_xmpp_server: bool = False,
@@ -272,6 +323,7 @@ def run_container(
             raise
     container = Container()
     server: asyncio.Task[Any] | None = None
+    server_processes: ProcessPoolExecutor | None = None
     error: Exception | None = None
 
     try:
@@ -280,6 +332,8 @@ def run_container(
         if embedded_xmpp_server:
             loguru.logger.remove()  # Silent server
             server_instance = Server(parameters)
+            server_processes = _quiet_server_processes()
+            handlers = _signal_handlers()
             server = container.loop.create_task(server_instance.start())
             try:
                 container.run(server_instance.ready.wait())
@@ -288,6 +342,8 @@ def run_container(
                 with suppress(SystemExit):
                     container.run(server)
                 raise RuntimeError("The embedded XMPP server could not start") from None
+            finally:
+                _restore_signal_handlers(handlers)
             logger.info(
                 "SPADE XMPP server running on %s:%s",
                 parameters.host,
@@ -311,6 +367,8 @@ def run_container(
         container.run(server)
     elif server is not None and not server.cancelled():
         server.exception()  # retrieved: it is the cause of the RuntimeError above
+    if server_processes is not None:
+        server_processes.shutdown(wait=True, cancel_futures=True)
 
     # Cancel all pending tasks
     tasks = asyncio.all_tasks(loop=container.loop)
