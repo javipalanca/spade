@@ -652,6 +652,8 @@
       
         
       
+        
+      
     
     
     
@@ -844,6 +846,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/opentelemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracing with OpenTelemetry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/files/" class="md-nav__link">
         
   
@@ -911,6 +941,10 @@
       
         
           
+        
+      
+        
+      
         
       
         
@@ -1284,6 +1318,62 @@
     
   
     spade.events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/logs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.logs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/otel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.otel
   
 
     
@@ -1991,6 +2081,11 @@ default) it raises <code>spade.agent.ConnectionFailure</code>. Use <code>start(t
   <code>content_title</code> and <code>content</code> blocks keep working, with the new look.</li>
 <li>The behaviour page is <code>/spade/behaviours/&lt;id&gt;/</code>; the old <code>/spade/behaviour/&lt;kind&gt;/&lt;name&gt;/</code> redirects to it.</li>
 <li>Menu entries use the icons of SPADE (Font Awesome classes still work, loading it from its CDN).</li>
+<li>Starting a web interface shows the logs of the agents: if your program does not configure <code>logging</code> (the root
+  logger has no handlers), SPADE lowers the root logger to <code>INFO</code>. Nothing new is printed (without handlers only
+  warnings are printed), but call <code>logging.basicConfig(...)</code> with its <code>level</code> if you configure <code>logging</code> later.</li>
+<li>The listeners of the container (<code>Container.add_listener()</code>) are told about an agent when it is created: its
+  event bus (<code>agent.events</code>) exists before it registers.</li>
 </ul>
 </div>
 <h3 id="event-loop">Event loop<a class="headerlink" href="#event-loop" title="Permanent link">&para;</a></h3>

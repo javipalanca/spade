@@ -650,6 +650,8 @@
       
         
       
+        
+      
     
     
     
@@ -842,6 +844,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/opentelemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracing with OpenTelemetry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/files/" class="md-nav__link">
         
   
@@ -909,6 +939,10 @@
       
         
           
+        
+      
+        
+      
         
       
         
@@ -1282,6 +1316,62 @@
     
   
     spade.events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/logs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.logs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/otel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.otel
   
 
     
@@ -2544,6 +2634,18 @@
 <li>Web extensions (<code>WebExtension</code>, <code>agent.web.add_extension()</code>): plugins add their pages, JSON API, dashboard cards,
   behaviour panels and event descriptions (used by the BDI inspector of SPADE-BDI).</li>
 <li>The event bus keeps the last events of each family, so that many events of one kind do not hide the others.</li>
+<li>View of the whole process (<code>spade.run(main(), web=9000)</code>, <code>spade run --web</code>, <code>spade.web.system.SystemWeb</code>): every
+  agent of the process, a live graph of who talks to whom, the events, conversations (sequence diagrams between every
+  agent) and logs of all of them, and the clients of the XMPP server.</li>
+<li>Live logs: the records of <code>logging</code> are <code>log</code> events of the agent (and of its behaviour) that wrote them
+  (<code>spade.logs</code>), with a Logs page in the web interface and <code>GET /spade/api/logs</code>.</li>
+<li>Optional access token for the web interfaces (<code>agent.web.start(token=...)</code>, <code>SPADE_WEB_TOKEN</code>): a login page, a
+  cookie per server, or <code>Authorization: Bearer</code>.</li>
+<li>OpenTelemetry (<code>pip install spade[otel]</code>, <code>spade.otel.instrument()</code>): messages and FSM states as spans, with the
+  trace context in the metadata of the messages (<code>traceparent</code>), and links from the web interface to the traces
+  (<code>trace_url</code>, <code>SPADE_TRACE_URL</code>).</li>
+<li><code>Container</code>: <code>agents</code>, <code>add_listener()</code> (agents that join and leave), <code>add_message_hook()</code> (messages sent and
+  received) and <code>events</code> (the events of the process).</li>
 <li>Ctrl+C with the embedded XMPP server stops the agents and ends the program cleanly: PyJabber no longer turns it into
   <code>SystemExit(1)</code>, and its worker processes no longer print <code>KeyboardInterrupt</code> tracebacks (macOS, Windows).</li>
 </ul>

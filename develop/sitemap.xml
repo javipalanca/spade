@@ -69,6 +69,10 @@
          <lastmod>2026-12-11</lastmod>
     </url>
     <url>
+         <loc>https://spadeagents.eu/docs/spade/develop/guides/opentelemetry/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
          <loc>https://spadeagents.eu/docs/spade/develop/guides/presence/</loc>
          <lastmod>2026-12-11</lastmod>
     </url>
@@ -101,7 +105,15 @@
          <lastmod>2026-12-11</lastmod>
     </url>
     <url>
+         <loc>https://spadeagents.eu/docs/spade/develop/reference/logs/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
          <loc>https://spadeagents.eu/docs/spade/develop/reference/message/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://spadeagents.eu/docs/spade/develop/reference/otel/</loc>
          <lastmod>2026-12-11</lastmod>
     </url>
     <url>
