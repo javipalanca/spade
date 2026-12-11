@@ -654,6 +654,8 @@
       
         
       
+        
+      
     
     
     
@@ -854,6 +856,34 @@
     
   
     Web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/web-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own web application
   
 
     
@@ -2684,6 +2714,7 @@
 <h1 id="history">History<a class="headerlink" href="#history" title="Permanent link">&para;</a></h1>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <ul>
+<li><code>agent.web.add_static(prefix, directory)</code> serves the static files (styles, scripts, images) of the web application of an agent. New guide, <em>Your own web application</em>, and example <code>examples/web_app</code>: an agent that serves its own application at <code>/</code>, next to its pages at <code>/spade</code>.</li>
 <li>Barriers to start agents together: <code>spade.start_agents(agents, barrier=True)</code> and, for agents of several
   programs or machines, <code>agent.start(barrier=spade.Barrier(name, jids))</code>. The behaviours wait until all the agents
   have started and then begin at once; the agents meet with directed presence (no subscriptions). <code>barrier.*</code> events
@@ -2705,7 +2736,9 @@
 <li>Live logs: the records of <code>logging</code> are <code>log</code> events of the agent (and of its behaviour) that wrote them
   (<code>spade.logs</code>), with a Logs page in the web interface and <code>GET /spade/api/logs</code>.</li>
 <li>Optional access token for the web interfaces (<code>agent.web.start(token=...)</code>, <code>SPADE_WEB_TOKEN</code>): a login page, a
-  cookie per server, or <code>Authorization: Bearer</code>.</li>
+  cookie per server, or <code>Authorization: Bearer</code>. In the web interface of an agent it protects its pages, under
+  <code>/spade</code>, and the application of the agent (its own routes) stays public (<code>agent.web.auth.allowed(request)</code> checks
+  it in a controller); in the view of the whole process, every page.</li>
 <li>OpenTelemetry (<code>pip install spade[otel]</code>, <code>spade.otel.instrument()</code>): messages and FSM states as spans, with the
   trace context in the metadata of the messages (<code>traceparent</code>), and links from the web interface to the traces
   (<code>trace_url</code>, <code>SPADE_TRACE_URL</code>).</li>

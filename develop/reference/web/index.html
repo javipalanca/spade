@@ -656,6 +656,8 @@
       
         
       
+        
+      
     
     
     
@@ -856,6 +858,34 @@
     
   
     Web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/web-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own web application
   
 
     
@@ -1495,6 +1525,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#spade.web.app.WebApp.add_static" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        add_static
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2094,6 +2135,17 @@
   
     <nav class="md-nav" aria-label="TokenAuth">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.TokenAuth.protects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        protects
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#spade.web.auth.TokenAuth.configure" class="md-nav__link">
@@ -2850,6 +2902,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#spade.web.app.WebApp.add_static" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        add_static
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3451,6 +3514,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#spade.web.auth.TokenAuth.protects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        protects
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#spade.web.auth.TokenAuth.configure" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3823,10 +3897,11 @@ developer (<code>add_get()</code>, <code>add_post()</code>).</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>the access token that every request needs
-(<code>True</code>: a random one, printed in the log with the address of the web
-interface). By default, the variable of the environment
-<code>SPADE_WEB_TOKEN</code>, or none.</p>
+                <p>the access token of the pages of the agent,
+under <code>/spade</code> (<code>True</code>: a random one, printed in the log with the
+address of the web interface). The routes of the application of the agent
+(outside <code>/spade</code>) stay public. By default, the variable of the
+environment <code>SPADE_WEB_TOKEN</code>, or none.</p>
               </div>
             </td>
             <td>
@@ -4279,6 +4354,75 @@ context of every page (the agent, its menu and its last messages, the request).<
             </td>
             <td>
                   <code>False</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.app.WebApp.add_static" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">add_static</span>
+
+
+<a href="#spade.web.app.WebApp.add_static" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">add_static</span><span class="p">(</span><span class="n">prefix</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><span title="os.PathLike">PathLike</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Serves the files of a directory (styles, scripts, images...) under a path.</p>
+<p><code>add_static("/static", "static")</code> serves <code>static/app.css</code> at
+<code>/static/app.css</code>. Like the routes, add it before starting the web server.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>prefix</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the path where the files are served (not under <code>/spade</code>)</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>path</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span> or <span title="os.PathLike">PathLike</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the directory of the files</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
             </td>
           </tr>
       </tbody>
@@ -5645,8 +5789,11 @@ events that a plugin (e.g. BDI or LLM agents) adds to the pages of the agent.</p
 
     <div class="doc doc-contents first">
 
-        <p>The optional access token of a web interface: with a token, every request (pages,
-API, static files and the routes of the developer) needs it.</p>
+        <p>The optional access token of a web interface. With a token, the pages of SPADE need
+it: in the web interface of an agent, every request under <code>/spade</code> (pages, API and
+extensions); in the view of the whole process, every request. The pages of the
+application of the agent (its own routes, outside <code>/spade</code>) stay public: a
+controller that wants the token too checks it with <code>agent.web.auth.allowed(request)</code>.</p>
 <p>The browser sends it in a cookie, set by the login page (or by opening the address
 with <code>?token=...</code>, which the server prints when it starts). Other programs send it
 in the header <code>Authorization: Bearer &lt;token&gt;</code>.</p>
@@ -5679,7 +5826,7 @@ in the header <code>Authorization: Bearer &lt;token&gt;</code>.</p>
 
 
 <a href="#spade.web.auth.TokenAuth" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">TokenAuth</span><span class="p">(</span><span class="n">title</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'This web interface'</span><span class="p">)</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">TokenAuth</span><span class="p">(</span><span class="n">title</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'This web interface'</span><span class="p">,</span> <span class="n">prefix</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -5688,6 +5835,8 @@ in the header <code>Authorization: Bearer &lt;token&gt;</code>.</p>
 
         <p>The middleware that checks the token of a web interface (if it has one), and its
 login page (<code>/spade/login</code>).</p>
+<p>With <code>prefix</code> (e.g. <code>"/spade"</code>), only the paths under it need the token; without
+it, every path.</p>
 
 
 
@@ -5709,6 +5858,26 @@ login page (<code>/spade/login</code>).</p>
 
 
 
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.auth.TokenAuth.protects" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">protects</span>
+
+
+<a href="#spade.web.auth.TokenAuth.protects" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">protects</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="bool">bool</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Whether the requests to <code>path</code> need the token (if there is one).</p>
+
+
+    </div>
+
+</div>
 
 <div class="doc doc-object doc-function">
 
