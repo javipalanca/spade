@@ -116,14 +116,19 @@ async def test_the_weather_station_example(aiohttp_client, station_module):
         pass
 
     station = Station("station@server", "x", owner="owner@server")
+    assert station.threshold == 24.0
     await station.start(auto_register=False)
     station.web.add_template_path(str(EXAMPLE.parent / "templates"))
     client = await _client(aiohttp_client, station)
 
-    # it measures every second; here, one measure at a time
+    # it measures every second; here, one measure at a time, from a known state
+    # (the behaviour may have measured once already, maybe above the threshold)
     measure = next(b for b in station.behaviours if isinstance(b, Station.Measure))
     measure.kill()
     station.readings.clear()
+    station.alerts.clear()
+    station.too_hot = False
+    station.threshold = 100.0  # never reached by the simulated thermometer
     measure.send = AsyncMock()
     await measure.run()
     [(_, first)] = station.readings
@@ -137,8 +142,9 @@ async def test_the_weather_station_example(aiohttp_client, station_module):
         assert (await client.get(path)).status == 200
 
     data = await (await client.get("/api/readings")).json()
-    assert data["temperature"] == first and data["threshold"] == 24.0
-    assert len(data["readings"]) == 1
+    assert data["temperature"] == first and data["threshold"] == 100.0
+    assert len(data["readings"]) == 1 and not data["too_hot"]
+    assert data["alerts"] == [] and measure.send.await_count == 0
 
     # the form: a new threshold, and back to the page
     response = await client.post(
