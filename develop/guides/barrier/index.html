@@ -1981,8 +1981,16 @@ again every <code>retry</code> seconds, and answers once to each agent that tell
 so the rosters of the agents do not change, and it works with any XMPP server. An agent that arrives late hears the
 others, as they answer it. The agents of the same program that share a <code>Barrier</code> see each other at once, so they
 begin at the same time.</p>
+<p>The agents of several programs are released a moment apart, as each one hears the others: an agent may receive a
+message while it still waits. The message is not lost: it waits in the mailbox of its behaviour, which reads it when
+it begins.</p>
 <h2 id="in-the-web-interface">In the web interface<a class="headerlink" href="#in-the-web-interface" title="Permanent link">&para;</a></h2>
-<p>The page of an agent that waits shows <em>waiting at market (2 missing)</em>, and its events say who arrives:</p>
+<p>The page of an agent that waits shows <em>waiting at market (2 missing)</em>. The
+<a href="../web/#the-view-of-the-whole-process">view of the whole process</a> has a <strong>Barriers</strong> tab with every barrier of the
+process: each agent, whether it is of this process or another one, when it arrived and which agents it is still waiting
+for. A barrier that timed out stays there, with the agents that did not arrive.</p>
+<p><img alt="Barriers in the view of the whole process" src="../../assets/images/spade_barriers.png" /></p>
+<p>The events of the agents say who arrives:</p>
 <table>
 <thead>
 <tr>

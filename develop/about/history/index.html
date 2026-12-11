@@ -2687,7 +2687,8 @@
 <li>Barriers to start agents together: <code>spade.start_agents(agents, barrier=True)</code> and, for agents of several
   programs or machines, <code>agent.start(barrier=spade.Barrier(name, jids))</code>. The behaviours wait until all the agents
   have started and then begin at once; the agents meet with directed presence (no subscriptions). <code>barrier.*</code> events
-  and a <em>waiting at barrier</em> state in the web interface.</li>
+  and a <em>waiting at barrier</em> state in the web interface. The view of the whole process has a Barriers tab, with who
+  waits for whom.</li>
 <li>New web interface: live dashboard, message timeline and conversations (sequence diagrams), behaviour pages with
   their templates and FSM diagrams, contact chat and a presence page. Light and dark themes, no CDN and no build step
   (Preact and htm are included).</li>
