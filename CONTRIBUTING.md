@@ -136,8 +136,9 @@ git push origin master --tags
 ```
 
 The tag runs the `publish.yml` workflow, which checks that the tag is the version of the package, builds it with
-`uv build` and publishes it on PyPI with `uv publish` (PyPI Trusted Publishing, no token). `make release` publishes
-from a local copy instead (with a token in `UV_PUBLISH_TOKEN`).
+`uv build`, publishes it on PyPI with `uv publish` (PyPI Trusted Publishing, no token) and creates the GitHub release
+of the tag, with the notes of the version in `HISTORY.md` and the distributions (a pre-release for versions like
+`5.0.0b1`). `make release` publishes from a local copy instead (with a token in `UV_PUBLISH_TOKEN`).
 
 The documentation is published by the `docs.yml` workflow: each push to `develop` publishes
 <https://spadeagents.eu/docs/spade/develop/> and each push to `master` publishes <https://spadeagents.eu/docs/spade/>.
