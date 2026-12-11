@@ -166,6 +166,8 @@ Open <http://localhost:9000/>. It shows:
 - **Conversations**: the messages between the agents grouped by thread, as sequence diagrams with every agent that
   took part (e.g. a whole contract net).
 - **Logs**: the [logs](#logs-of-the-agent) of every agent and of the process, with a filter by agent.
+- **Barriers**: with agents started at a [barrier](barrier.md), who has arrived, who is still missing and **who
+  waits for whom**, until they are released (or the timeout expires). The tab appears when there is a barrier.
 - **XMPP server**: with the embedded server (`embedded_xmpp_server=True`), the clients connected to it, from this
   process or others.
 

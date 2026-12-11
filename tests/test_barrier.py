@@ -1,6 +1,6 @@
 import asyncio
 import xml.etree.ElementTree as ET
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from slixmpp import Presence
@@ -8,6 +8,7 @@ from slixmpp import Presence
 import spade
 from spade.barrier import NAMESPACE, Barrier, BarrierTimeout, _Participant
 from spade.behaviour import OneShotBehaviour
+from spade.message import Message
 
 from .factories import MockedConnectedAgent
 
@@ -195,4 +196,93 @@ async def test_an_agent_at_a_barrier_is_not_a_contact(sent):
     await a.start(barrier=barrier)
     a.presence.handle_presence(barrier_presence("b@localhost"))
     assert "b@localhost" not in a.presence.get_contacts()
+    await a.stop()
+
+
+async def test_the_presence_that_tells_it_is_at_the_barrier():
+    barrier = Barrier("market", ["a@localhost", "b@localhost"])
+    a = Talker("a@localhost", "x")
+    made = []
+
+    def make_presence(pto):
+        presence = Presence(sto=pto)
+        made.append(presence)
+        return presence
+
+    a.client = Mock(make_presence=make_presence)
+    participant = _Participant(barrier, a)
+
+    with patch.object(Presence, "send") as send:
+        participant.send("b@localhost")  # not started yet: nothing is sent
+        assert made == []
+        with patch.object(a, "is_alive", return_value=True):
+            participant.send("b@localhost")
+            participant.send("b@localhost", answer=True)
+
+    assert send.call_count == 2
+    elements = [p.xml.find(f"{{{NAMESPACE}}}barrier") for p in made]
+    assert [str(p["to"]) for p in made] == ["b@localhost", "b@localhost"]
+    assert [e.get("name") for e in elements] == ["market", "market"]
+    assert [e.get("answer") for e in elements] == [None, "true"]
+    assert made[0]["type"] == "available"  # a directed presence, not a subscription
+
+
+async def test_an_agent_already_started_cannot_wait_at_a_barrier():
+    a = Talker("a@localhost", "x")
+    await a.start()
+    with pytest.raises(RuntimeError):
+        await a.start(barrier=Barrier("market", ["a@localhost"]))
+    await a.stop()
+
+
+async def test_two_agents_with_the_same_jid_at_a_barrier(sent):
+    barrier = Barrier("market", ["a@localhost", "b@localhost"])
+    first, second = Talker("a@localhost", "x"), Talker("a@localhost", "x")
+    await first.start(barrier=barrier)
+
+    with pytest.raises(RuntimeError):
+        await second.start(barrier=barrier)
+
+    assert not second.is_alive()
+    assert first.waiting_at_barrier
+    await first.stop()
+
+
+async def test_the_timeout_does_not_stop_the_agents_once_released(sent):
+    barrier = Barrier("market", ["a@localhost", "b@localhost"], timeout=0.1, retry=0.02)
+    a, b = Talker("a@localhost", "x"), Talker("b@localhost", "x")
+    await a.start(barrier=barrier)
+    await b.start(barrier=barrier)
+    await asyncio.wait_for(barrier.wait(), 1)
+    await asyncio.sleep(0.2)  # longer than the timeout
+
+    assert a.is_alive() and b.is_alive()
+    assert not barrier.timed_out
+    assert (
+        repr(barrier)
+        == "Barrier('market', ['a@localhost', 'b@localhost'], arrived=2/2)"
+    )
+    await a.stop()
+    await b.stop()
+
+
+async def test_the_messages_that_arrive_while_waiting_are_not_lost(sent):
+    class Listener(MockedConnectedAgent):
+        async def setup(self):
+            self.inbox = Inbox()
+            self.add_behaviour(self.inbox)
+
+    class Inbox(OneShotBehaviour):
+        async def run(self):
+            self.msg = await self.receive(timeout=1)
+
+    barrier = Barrier("market", ["a@localhost", "b@localhost"])
+    a = Listener("a@localhost", "x")
+    await a.start(barrier=barrier)
+    # b, in another process, is released first and talks to a at once
+    a.dispatch(Message(sender="b@localhost", to="a@localhost", body="hello"))
+    a._barrier_participant.on_presence(barrier_presence("b@localhost"))
+
+    await asyncio.wait_for(a.inbox.join(), 2)
+    assert a.inbox.msg is not None and a.inbox.msg.body == "hello"
     await a.stop()

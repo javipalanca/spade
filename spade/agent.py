@@ -238,10 +238,14 @@ class Agent(object):
                 logger.exception("Error cleaning up startup for %s", self.jid)
             raise
 
-    def _start_behaviours(self) -> None:
+    def _start_behaviours(self, keep_messages: bool = False) -> None:
         for behaviour in self.behaviours:
             if not behaviour.is_running:
+                # the messages that arrived while it waited at a barrier
+                mailbox = behaviour.queue if keep_messages else None
                 behaviour.set_agent(self)
+                if mailbox is not None:
+                    behaviour.queue = mailbox
                 if isinstance(behaviour, FSMBehaviour):
                     for _, state in behaviour.get_states().items():
                         state.set_agent(self)
@@ -256,7 +260,7 @@ class Agent(object):
     def _release_from_barrier(self) -> None:
         """Everybody is at the barrier: the behaviours begin."""
         if self.is_alive():
-            self._start_behaviours()
+            self._start_behaviours(keep_messages=True)
 
     async def _hook_plugin_before_connection(self, *args: Any, **kwargs: Any) -> None:
         """

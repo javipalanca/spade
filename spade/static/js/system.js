@@ -400,6 +400,61 @@ function Server({ server, agents, onSelectAgent }) {
   <//>`;
 }
 
+// Barriers: who waits for whom
+
+const BARRIER_STATES = {
+  waiting: ["warn", "waiting"],
+  released: ["ok", "released"],
+  arrived: ["ok", "arrived"],
+  starting: ["gray", "starting"],
+  missing: ["danger", "not arrived"],
+};
+
+function AgentChip({ jid, local, onSelect }) {
+  return html`<button class="barrier-agent" title=${jid} disabled=${!local} onClick=${(e) => { e.stopPropagation(); onSelect(jid); }}>
+    <${Avatar} jid=${jid} size="xs" /><span class="mono">${jid}</span>
+  </button>`;
+}
+
+function BarrierCard({ barrier, onSelectAgent }) {
+  const total = barrier.parties.length;
+  const status = barrier.timed_out ? html`<${Badge} tone="danger">timed out<//>`
+    : barrier.released ? html`<${Badge} tone="ok">released ${barrier.released_at ? timeAgo(barrier.released_at) : ""}<//>`
+    : html`<${Badge} tone="warn">${barrier.missing.length} missing<//>`;
+  // the barrier of start_agents(..., barrier=True) is named after its agents, listed below
+  const title = barrier.name.startsWith("start_agents:") ? "start_agents(…, barrier=True)" : barrier.name;
+  return html`<${Card} title=${title} icon="layers" flush
+      actions=${html`${status}<${Badge}>${barrier.arrived} / ${total} arrived<//>${barrier.timeout != null && html`<${Badge}>timeout ${barrier.timeout} s<//>`}`}>
+    <div class="barrier-progress" title=${`${barrier.arrived} of ${total} agents arrived`}>
+      <div class=${barrier.timed_out ? "danger" : barrier.released ? "ok" : "warn"} style=${{ width: `${(100 * barrier.arrived) / total}%` }}></div>
+    </div>
+    <table class="table">
+      <thead><tr><th>Agent</th><th>Process</th><th>State</th><th>Arrived</th><th>Waiting for</th></tr></thead>
+      <tbody>${barrier.parties.map((p) => {
+        const [tone, label] = BARRIER_STATES[p.state] || ["gray", p.state];
+        return html`<tr key=${p.jid} class=${p.local ? "clickable" : ""} onClick=${() => p.local && onSelectAgent(p.jid)}>
+          <td><div class="row"><${Avatar} jid=${p.jid} size="sm" /><span class="mono">${p.jid}</span></div></td>
+          <td>${p.local ? html`<${Badge} tone="accent">this one<//>` : html`<span class="muted small">another</span>`}</td>
+          <td><${Badge} tone=${tone}>${label}<//></td>
+          <td class="small muted">${p.arrived_at ? clock(p.arrived_at) : "—"}</td>
+          <td>${p.waiting_for.length === 0 ? html`<span class="muted small">—</span>`
+            : html`<div class="row wrap">${p.waiting_for.map((jid) => html`<${AgentChip} key=${jid} jid=${jid}
+                local=${barrier.parties.some((q) => q.jid === jid && q.local)} onSelect=${onSelectAgent} />`)}</div>`}</td>
+        </tr>`;
+      })}</tbody>
+    </table>
+  <//>`;
+}
+
+function Barriers({ onSelectAgent }) {
+  const { data, error } = useApi("/api/barriers", ["barrier", "agent"], 2000);
+  if (error && !data) return html`<${ErrorBox} error=${error} />`;
+  if (!data) return html`<${Loading} />`;
+  if (data.length === 0) return html`<${Card} title="Barriers" icon="layers"><${Empty} icon="layers" title="No barriers">
+    Agents started with <code>start_agents(..., barrier=True)</code> or <code>start(barrier=...)</code> appear here, with who waits for whom.<//><//>`;
+  return html`<div class="stack">${data.map((b, i) => html`<${BarrierCard} key=${`${b.name}-${i}`} barrier=${b} onSelectAgent=${onSelectAgent} />`)}</div>`;
+}
+
 // The page
 
 function System() {
@@ -425,6 +480,7 @@ function System() {
     ["timeline", "Timeline", "list"],
     ["conversations", "Conversations", "sequence"],
     ["logs", "Logs", "terminal"],
+    ...(data.barriers || tab === "barriers" ? [["barriers", "Barriers", "layers"]] : []),
     ...(data.server ? [["server", "XMPP server", "database"]] : []),
   ];
   return html`<div class="stack fade-in">
@@ -450,6 +506,7 @@ function System() {
     ${tab === "timeline" && html`<${Timeline} events=${current.events} agents=${agents} onSelectAgent=${setAgentJid} />`}
     ${tab === "conversations" && html`<${Conversations} events=${current.events} agents=${agents} />`}
     ${tab === "logs" && html`<${LogList} events=${logs} agentColumn=${true} effectiveLevel=${data.log_level} exportUrl="/api/events/export?kind=log" />`}
+    ${tab === "barriers" && html`<${Barriers} onSelectAgent=${setAgentJid} />`}
     ${tab === "server" && data.server && html`<${Server} server=${data.server} agents=${agents} onSelectAgent=${setAgentJid} />`}
     ${agentJid && html`<${AgentDrawer} jid=${agentJid} onClose=${() => setAgentJid(null)} />`}
   </div>`;

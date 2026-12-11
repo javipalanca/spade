@@ -428,3 +428,33 @@ async def test_the_pages_have_the_address_of_the_traces(aiohttp_client, monkeypa
     text = await (await client.get("/spade/")).text()
     assert '"trace_url": "http://tempo/{trace_id}"' in text
     await agent.stop()
+
+
+async def test_actions_need_a_json_object(aiohttp_client, no_xmpp_send):
+    agent, client = await _client(aiohttp_client)
+    url = "/spade/api/messages"
+
+    response = await client.post(url, json=["friend@server", "x"])
+    assert response.status == 400
+    assert "object" in (await response.json())["error"]
+    response = await client.post(
+        url, json={"to": "friend@server", "body": "x", "metadata": ["inform"]}
+    )
+    assert response.status == 400
+    assert "metadata" in (await response.json())["error"]
+    no_xmpp_send.assert_not_called()
+    await agent.stop()
+
+
+async def test_stop_the_agent_from_the_web(aiohttp_client):
+    agent, client = await _client(aiohttp_client)
+
+    response = await client.post("/spade/api/agent/stop", json={})
+
+    assert response.status == 200
+    assert await response.json() == {"stopping": True}
+    for _ in range(100):
+        if not agent.is_alive():
+            break
+        await asyncio.sleep(0.01)
+    assert not agent.is_alive()

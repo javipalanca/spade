@@ -25,6 +25,7 @@ import asyncio
 import logging
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
 from slixmpp import JID
@@ -93,7 +94,11 @@ class Barrier:
         # the agents known to be at the barrier: those of this process that joined
         # it and those heard through presence
         self.arrived: set[str] = set()
+        #: When each agent arrived (or was heard), in UTC
+        self.arrived_at: dict[str, datetime] = {}
         self.released = False
+        #: When the barrier released its agents, in UTC
+        self.released_at: datetime | None = None
         self._error: BarrierTimeout | None = None
         self._participants: dict[str, _Participant] = {}
         self._done = asyncio.Event()
@@ -103,6 +108,11 @@ class Barrier:
             f"Barrier({self.name!r}, {sorted(self.jids)}, "
             f"arrived={len(self.arrived)}/{len(self.jids)})"
         )
+
+    @property
+    def timed_out(self) -> bool:
+        """Whether the timeout expired before all the agents arrived."""
+        return self._error is not None
 
     @property
     def missing(self) -> set[str]:
@@ -140,6 +150,7 @@ class Barrier:
         if jid not in self.jids or jid in self.arrived:
             return
         self.arrived.add(jid)
+        self.arrived_at[jid] = datetime.now(timezone.utc)
         for participant in self._participants.values():
             participant.publish(BARRIER_ARRIVED, jid=jid, missing=sorted(self.missing))
         if not self.missing:
@@ -147,6 +158,7 @@ class Barrier:
 
     def _release(self) -> None:
         self.released = True
+        self.released_at = datetime.now(timezone.utc)
         for participant in list(self._participants.values()):
             participant.release()
         self._done.set()
