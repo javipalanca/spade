@@ -1,4 +1,6 @@
 import asyncio
+import contextvars
+import datetime
 import logging
 from asyncio import Task
 from hashlib import md5
@@ -9,9 +11,12 @@ from collections.abc import Coroutine
 from slixmpp import JID
 from slixmpp import Message as slixmppMessage
 
+from .barrier import Barrier
 from .behaviour import Behaviour, FSMBehaviour, running_behaviour
 from .behaviour import BehaviourType  # noqa: F401  (it was imported from here)
 from .container import Container
+from .events import EventBus, EventKind, behaviour_ref
+from .logs import current_agent
 from .message import Message
 from .presence import PresenceManager
 from .template import Template
@@ -57,6 +62,8 @@ class Agent(object):
         "container",
         "web",
         "traces",
+        "events",
+        "started_at",
         "_alive",
         "_stopped",
         "_tasks",
@@ -89,6 +96,12 @@ class Agent(object):
         self.presence: PresenceManager = None  # type: ignore[assignment]
         self.loop: asyncio.AbstractEventLoop | None = None
 
+        self.traces = TraceStore(size=1000)
+        # what happens in the agent: messages, behaviours, presence...
+        self.events = EventBus()
+
+        # (the listeners of the container are told about the agent: e.g. the view
+        # of the whole process follows its events)
         self.container = Container()
         self.container.register(self)
 
@@ -97,9 +110,12 @@ class Agent(object):
         # Web service
         self.web = WebApp(agent=self)
 
-        self.traces = TraceStore(size=1000)
+        self.started_at: datetime.datetime | None = None
 
         self._alive = asyncio.Event()
+        # the barrier that the behaviours wait for (see start(barrier=...))
+        self._barrier: Barrier | None = None
+        self._barrier_participant: Any = None
         self._stopped = asyncio.Event()  # set while the agent is not alive
         self._stopped.set()
         self._tasks: set[Task[Any]] = (
@@ -119,7 +135,10 @@ class Agent(object):
         self.container = container
 
     async def start(
-        self, auto_register: bool = True, timeout: float | None = 10.0
+        self,
+        auto_register: bool = True,
+        timeout: float | None = 10.0,
+        barrier: Barrier | None = None,
     ) -> None:
         """
         Starts this agent.
@@ -129,6 +148,10 @@ class Agent(object):
             timeout (float, optional): seconds to wait for the connection to the
                 XMPP server, retrying, before raising ``ConnectionFailure``
                 (None: no limit) (Default value = 10.0)
+            barrier (spade.Barrier, optional): the agent connects and runs its
+                ``setup()``, but its behaviours wait until all the agents of the
+                barrier have started; then they all begin at once. ``start()``
+                does not wait for them: ``await barrier.wait()`` does.
 
         Returns:
             None
@@ -137,6 +160,9 @@ class Agent(object):
             ConnectionFailure: if the agent could not connect to the server in time
             AuthenticationFailure: if the server rejected the credentials
         """
+        if barrier is not None and self.is_alive():
+            raise RuntimeError(f"Agent {self.jid} is already started")
+        self._barrier = barrier
         return await self._async_start(auto_register=auto_register, timeout=timeout)
 
     async def _async_start(
@@ -165,7 +191,16 @@ class Agent(object):
             return
         # a stopped agent leaves the container: it joins it again
         self.container.register(self)
+        # what is logged while it starts (and by the tasks of its XMPP client) is its own
+        token = current_agent.set(self)
+        try:
+            await self._start_and_setup(auto_register, timeout)
+        finally:
+            current_agent.reset(token)
 
+    async def _start_and_setup(
+        self, auto_register: bool, timeout: float | None
+    ) -> None:
         try:
             await self._hook_plugin_before_connection()
 
@@ -183,13 +218,13 @@ class Agent(object):
             await self.setup()
             self._alive.set()
             self._stopped.clear()
-            for behaviour in self.behaviours:
-                if not behaviour.is_running:
-                    behaviour.set_agent(self)
-                    if isinstance(behaviour, FSMBehaviour):
-                        for _, state in behaviour.get_states().items():
-                            state.set_agent(self)
-                    behaviour.start()
+            self.started_at = datetime.datetime.now()
+            self.events.publish(EventKind.AGENT_STARTED, jid=str(self.jid))
+            if self._barrier is not None:
+                # the behaviours begin when everybody is at the barrier
+                self._barrier_participant = self._barrier._join(self)
+            else:
+                self._start_behaviours()
         except (Exception, asyncio.CancelledError):
             try:
                 if self.client is not None:
@@ -202,6 +237,30 @@ class Agent(object):
             except Exception:
                 logger.exception("Error cleaning up startup for %s", self.jid)
             raise
+
+    def _start_behaviours(self, keep_messages: bool = False) -> None:
+        for behaviour in self.behaviours:
+            if not behaviour.is_running:
+                # the messages that arrived while it waited at a barrier
+                mailbox = behaviour.queue if keep_messages else None
+                behaviour.set_agent(self)
+                if mailbox is not None:
+                    behaviour.queue = mailbox
+                if isinstance(behaviour, FSMBehaviour):
+                    for _, state in behaviour.get_states().items():
+                        state.set_agent(self)
+                behaviour.start()
+
+    @property
+    def waiting_at_barrier(self) -> bool:
+        """Whether the behaviours of the agent wait for its barrier."""
+        participant = self._barrier_participant
+        return participant is not None and not participant.released
+
+    def _release_from_barrier(self) -> None:
+        """Everybody is at the barrier: the behaviours begin."""
+        if self.is_alive():
+            self._start_behaviours(keep_messages=True)
 
     async def _hook_plugin_before_connection(self, *args: Any, **kwargs: Any) -> None:
         """
@@ -340,7 +399,10 @@ class Agent(object):
             asyncio.Task: the Task assigned to the coroutine execution
 
         """
-        task = asyncio.create_task(coro)
+        # the records it logs belong to the agent (see spade.logs)
+        context = contextvars.copy_context()
+        context.run(current_agent.set, self)
+        task = asyncio.create_task(coro, context=context)
         # the event loop keeps only weak references to its tasks
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -365,7 +427,8 @@ class Agent(object):
                 state.set_agent(self)
         behaviour.set_template(template)
         self.behaviours.append(behaviour)
-        if self.is_alive():
+        self.events.behaviour_event(EventKind.BEHAVIOUR_ADDED, behaviour)
+        if self.is_alive() and not self.waiting_at_barrier:
             behaviour.start()
 
     def remove_behaviour(self, behaviour: Behaviour) -> None:
@@ -381,6 +444,7 @@ class Agent(object):
             raise ValueError("This behaviour is not registered")
         self.behaviours.remove(behaviour)
         behaviour.kill()
+        self.events.behaviour_event(EventKind.BEHAVIOUR_REMOVED, behaviour)
 
     def _behaviour_finished(self, behaviour: Behaviour) -> None:
         """Run by a behaviour when it ends: it is unregistered if it still is."""
@@ -417,12 +481,18 @@ class Agent(object):
 
     async def _async_stop(self, timeout: float = 5.0) -> None:
         """Stops an agent and kills all its behaviours."""
+        if self._barrier_participant is not None:
+            self._barrier_participant.stop()
+            self._barrier_participant = None
+            self._barrier = None
         if self.presence:
             self.presence.set_unavailable()
         behaviours = list(self.behaviours)
         for behav in behaviours:
             behav.kill()
         await self._wait_behaviours(behaviours, timeout)
+        if self.is_alive():
+            self.events.publish(EventKind.AGENT_STOPPED, jid=str(self.jid))
         await self.web.stop()
 
         if self.is_alive():
@@ -514,6 +584,7 @@ class Agent(object):
         await self.container.send(msg, self)
         msg.sent = True
         self.traces.append(msg)
+        self.events.publish(EventKind.MESSAGE_SENT, message=msg, behaviour=None)
 
     async def _xmpp_send(self, msg: Message) -> None:
         msg.prepare(self.client).send()
@@ -590,7 +661,7 @@ class Agent(object):
         """
         logger.debug("Got message: %s", msg)
         tasks: list[asyncio.Future[Any]] = []
-        matched = False
+        matched: list[dict[str, Any]] = []
         for behaviour in (x for x in self.behaviours if x.match(msg)):
             if getattr(behaviour.enqueue, "__func__", None) is Behaviour.enqueue:
                 # straight to the mailbox: no task per message and behaviour
@@ -602,8 +673,13 @@ class Agent(object):
                 tasks.append(self.submit(behaviour.enqueue(msg)))
             logger.debug("Message enqueued to behaviour: %s", behaviour)
             self.traces.append(msg, category=str(behaviour))
-            matched = True
-        if not matched:
+            matched.append(behaviour_ref(behaviour))
+        if matched:
+            self.events.publish(
+                EventKind.MESSAGE_RECEIVED, message=msg, behaviours=matched
+            )
+        else:
             logger.warning(f"No behaviour matched for message: {msg}")
             self.traces.append(msg)
+            self.events.publish(EventKind.MESSAGE_UNMATCHED, message=msg, behaviours=[])
         return tasks

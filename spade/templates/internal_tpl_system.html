@@ -1,0 +1,44 @@
+{%- set static = static|default('/spade/static') -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SPADE system</title>
+    <link rel="icon" href="{{ static }}/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="{{ static }}/spade.css?v={{ spade_version }}">
+    <script>
+        (function () {
+            var theme = localStorage.getItem("spade-theme");
+            if (!theme) theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            document.documentElement.dataset.theme = theme;
+        })();
+    </script>
+</head>
+<body>
+<div class="main system">
+    <header class="topbar">
+        <a href="/" class="brand"><svg class="logo" aria-hidden="true"><use href="{{ static }}/icons.svg#logo"/></svg><span>SPADE</span></a>
+        <h1 class="content-title">System</h1>
+        <div class="spacer"></div>
+        <span class="muted small">SPADE {{ spade_version }}</span>
+        <span class="live" data-live title="Live updates">Connecting…</span>
+        <button type="button" class="btn ghost icon-only" data-toggle-theme aria-label="Toggle the theme" title="Light / dark">
+            <svg class="icon" aria-hidden="true"><use href="{{ static }}/icons.svg#moon"/></svg>
+        </button>
+    </header>
+    <div class="content" id="spade-app"></div>
+</div>
+<script type="application/json" id="spade-boot">{{ {
+    "page": "system",
+    "static": static,
+    "version": spade_version|default(none),
+    "agent": {},
+    "extensions": [],
+    "trace_url": trace_url|default(none),
+    "data": boot|default({}),
+}|tojson }}</script>
+<script type="importmap">{{ {"imports": {"spade/": static ~ "/js/"}}|tojson }}</script>
+<script type="module" src="{{ static }}/js/system.js?v={{ spade_version }}"></script>
+</body>
+</html>

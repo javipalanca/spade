@@ -1,4 +1,6 @@
 import asyncio
+import sys
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock, Mock
 
@@ -457,6 +459,73 @@ def _embedded_server_script(tmp_path, client_port, server_port):
     )
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C of a terminal")
+@pytest.mark.parametrize("start_method", ["fork", "spawn"])
+def test_ctrl_c_with_the_embedded_server_stops_spade_quietly(tmp_path, start_method):
+    """
+    Ctrl+C (SIGINT to every process of the terminal) stops the agents: PyJabber does
+    not turn it into SystemExit(1) and its processes do not print tracebacks.
+    """
+    import os
+    import signal
+    import subprocess
+    import textwrap
+    import time
+
+    if start_method == "fork" and sys.platform == "darwin":
+        pytest.skip("fork is not safe on macOS")
+    client_port, server_port = _free_port(), _free_port()
+    script = tmp_path / "main.py"
+    script.write_text(
+        textwrap.dedent(
+            f"""
+            import multiprocessing
+
+            import spade
+            from spade.agent import Agent
+
+            async def main():
+                agents = [Agent(f"{{n}}@localhost", "x", port={client_port}) for n in "ab"]
+                for agent in agents:
+                    await agent.start()  # SASL runs in the processes of the server
+                print("ready", flush=True)
+                await spade.wait_until_finished(agents)
+
+            if __name__ == "__main__":
+                multiprocessing.set_start_method("{start_method}", force=True)
+                spade.run(
+                    main(),
+                    embedded_xmpp_server=True,
+                    xmpp_server_options={{
+                        "client_port": {client_port}, "server_port": {server_port}
+                    }},
+                )
+                print("stopped", flush=True)
+            """
+        )
+    )
+    process = subprocess.Popen(
+        [sys.executable, str(script)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,  # its own process group, as in a terminal
+    )
+    try:
+        assert process.stdout.readline().strip() == "ready", process.stderr.read()
+        time.sleep(0.5)
+        os.killpg(process.pid, signal.SIGINT)
+        stdout, stderr = process.communicate(timeout=30)
+    finally:
+        if process.poll() is None:  # pragma: no cover (only if it hangs)
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+    assert process.returncode == 0, stderr
+    assert stdout.split() == ["stopped"]
+    assert "Traceback" not in stderr
+    assert "Keyboard interrupt received" in stderr
+
+
 def test_run_with_the_embedded_server_in_a_port_in_use():
     import errno
     import socket
@@ -545,3 +614,81 @@ def test_run_configures_startup_for_precreated_agents(tmp_path):
         """,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_listeners_of_the_agents_of_the_container():
+    container = Container()
+    container.reset()
+    seen = []
+
+    def listener(agent, registered):
+        seen.append((str(agent.jid), registered))
+
+    def broken(agent, registered):
+        raise RuntimeError("a listener must not break the container")
+
+    container.add_listener(listener)
+    container.add_listener(listener)  # once
+    container.add_listener(broken)
+    try:
+        agent = MockedAgentFactory(jid="listened@server")
+        assert agent in container.agents
+        container.unregister(agent.jid)
+        container.unregister(agent.jid)  # not registered: no notice
+        assert seen == [("listened@server", True), ("listened@server", False)]
+    finally:
+        container.remove_listener(listener)
+        container.remove_listener(broken)
+        container.remove_listener(broken)
+
+
+def test_web_options_of_run():
+    from spade.container import _web_options
+
+    assert _web_options(None) is None
+    assert _web_options(False) is None
+    assert _web_options(True) == {}
+    assert _web_options(9000) == {"port": 9000}
+    assert _web_options({"port": 1, "token": True}) == {"port": 1, "token": True}
+    with pytest.raises(TypeError):
+        _web_options("9000")
+
+
+def test_run_with_the_system_view(tmp_path):
+    """spade.run(main(), web=port) serves the view of the process while main runs."""
+    import socket
+    import subprocess
+    import textwrap
+
+    with socket.socket() as s:
+        s.bind(("localhost", 0))
+        port = s.getsockname()[1]
+    script = tmp_path / "main.py"
+    script.write_text(
+        textwrap.dedent(
+            f"""
+            import aiohttp
+            import spade
+            from spade.agent import Agent
+
+            async def main():
+                Agent("viewed@localhost", "x")  # registered, not started
+                async with aiohttp.ClientSession() as session:
+                    url = "http://localhost:{port}/api/system"
+                    async with session.get(url) as response:
+                        data = await response.json()
+                print("agents", [a["jid"] for a in data["agents"]])
+                print("server", data["server"])
+
+            spade.run(main(), web={{"port": {port}}})
+            print("after")
+            """
+        )
+    )
+    result = subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 0, result.stderr
+    assert "agents ['viewed@localhost']" in result.stdout
+    assert "server None" in result.stdout
+    assert result.stdout.strip().endswith("after")

@@ -2,12 +2,14 @@ include AUTHORS.md
 include CODE_OF_CONDUCT.md
 include CONTRIBUTING.md
 include HISTORY.md
+include CHANGELOG.md
 include LICENSE
 include README.md
 
 include requirements.txt
 
 recursive-include spade/templates *
+recursive-include spade/static *
 
 recursive-include tests *
 recursive-exclude * __pycache__

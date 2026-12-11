@@ -132,13 +132,17 @@ nav:
       - Messages and templates: guides/messages.md
       - FIPA-ACL messages: guides/fipa.md
       - Presence notification: guides/presence.md
+      - Starting agents together: guides/barrier.md
       - Web interface: guides/web.md
+      - Your own web application: guides/web-app.md
+      - Tracing with OpenTelemetry: guides/opentelemetry.md
       - Sending files: guides/files.md
       - Extending SPADE with plugins: guides/extending.md
   - API Reference:
       - reference/index.md
       - spade: reference/spade.md
       - spade.agent: reference/agent.md
+      - spade.barrier: reference/barrier.md
       - spade.behaviour: reference/behaviour.md
       - spade.message: reference/message.md
       - spade.template: reference/template.md
@@ -147,6 +151,9 @@ nav:
       - spade.web: reference/web.md
       - spade.container: reference/container.md
       - spade.trace: reference/trace.md
+      - spade.events: reference/events.md
+      - spade.logs: reference/logs.md
+      - spade.otel: reference/otel.md
   - Examples: examples.md
   - About:
       - Foreword: about/foreword.md

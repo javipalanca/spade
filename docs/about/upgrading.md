@@ -76,6 +76,18 @@ default) it raises `spade.agent.ConnectionFailure`. Use `start(timeout=None)` to
     | `agent.web.loaders` | `agent.web.renderer.loaders` |
     | `start_server_in_loop()` | removed |
 
+!!! note "SPADE 4.3"
+    - The internal templates were rewritten: they no longer use AdminLTE, Bootstrap or jQuery, and
+      `internal_tpl_macros.html` was removed. Your templates that extend `internal_tpl_base.html` with its
+      `content_title` and `content` blocks keep working, with the new look.
+    - The behaviour page is `/spade/behaviours/<id>/`; the old `/spade/behaviour/<kind>/<name>/` redirects to it.
+    - Menu entries use the icons of SPADE (Font Awesome classes still work, loading it from its CDN).
+    - Starting a web interface shows the logs of the agents: if your program does not configure `logging` (the root
+      logger has no handlers), SPADE lowers the root logger to `INFO`. Nothing new is printed (without handlers only
+      warnings are printed), but call `logging.basicConfig(...)` with its `level` if you configure `logging` later.
+    - The listeners of the container (`Container.add_listener()`) are told about an agent when it is created: its
+      event bus (`agent.events`) exists before it registers.
+
 ### Event loop
 
 SPADE no longer sets an event loop policy (they are deprecated since Python 3.14): `spade.run()` creates its loop with

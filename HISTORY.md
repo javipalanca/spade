@@ -1,5 +1,25 @@
 # History
 
+## 4.3.0 (2026-12-11)
+
+The most important changes; all the details are in the
+[changelog](https://github.com/javipalanca/spade/blob/master/CHANGELOG.md).
+
+- **New web interface** for each agent, with no CDN and no build step: live dashboard, messages and conversations
+  (sequence diagrams), behaviours and FSM diagrams, presence, live logs, light and dark themes.
+- **Introspection and traceability**: the event bus `agent.events`, a JSON API with Server-Sent Events under
+  `/spade/api`, and web extensions for plugins (used by the inspectors of SPADE-BDI and SPADE-LLM).
+- **View of the whole process** (`spade.run(main(), web=9000)`, `spade run --web`): every agent, who talks to whom,
+  conversations, logs and barriers.
+- **Barriers to start agents together**: `spade.start_agents(agents, barrier=True)`, and `spade.Barrier` for agents
+  of several programs or machines.
+- **Your own web application** in an agent, next to its pages at `/spade`: `agent.web.add_static()`, a new guide and
+  an example.
+- Optional **access token** for the web interfaces, and **OpenTelemetry** traces (`pip install spade[otel]`).
+- Ctrl+C with the embedded XMPP server stops the agents cleanly.
+- The internal templates of the web interface were rewritten (no AdminLTE, Bootstrap or jQuery): see
+  [Upgrading](https://spadeagents.eu/docs/spade/about/upgrading/#web-interface).
+
 ## 4.2.1 (2026-12-07)
 
 - Limit simultaneous agent connections to 100 and automatically request a 16384
