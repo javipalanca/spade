@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 import socket
 from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Any, cast
@@ -261,6 +262,26 @@ class WebApp(object):
         self.app.router.add_post(
             path, self._prepare_controller(controller, template, raw)
         )
+
+    def add_static(self, prefix: str, path: "str | os.PathLike[str]") -> None:
+        """
+        Serves the files of a directory (styles, scripts, images...) under a path.
+
+        ``add_static("/static", "static")`` serves ``static/app.css`` at
+        ``/static/app.css``. Like the routes, add it before starting the web server.
+
+        Args:
+          prefix (str): the path where the files are served (not under ``/spade``)
+          path (str or os.PathLike): the directory of the files
+
+        """
+        prefix = prefix.rstrip("/")
+        if not prefix:
+            # it would take every path, the pages of the application and of the agent
+            raise ValueError('Serve the files under a path, e.g. "/static"')
+        if prefix == "/spade" or prefix.startswith("/spade/"):
+            raise ValueError("/spade is the path of the pages of the agent")
+        self.app.router.add_static(prefix, path)
 
     @staticmethod
     def _prepare_controller(

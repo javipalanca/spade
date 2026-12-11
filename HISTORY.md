@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `agent.web.add_static(prefix, directory)` serves the static files (styles, scripts, images) of the web application of an agent. New guide, *Your own web application*, and example `examples/web_app`: an agent that serves its own application at `/`, next to its pages at `/spade`.
 - Barriers to start agents together: `spade.start_agents(agents, barrier=True)` and, for agents of several
   programs or machines, `agent.start(barrier=spade.Barrier(name, jids))`. The behaviours wait until all the agents
   have started and then begin at once; the agents meet with directed presence (no subscriptions). `barrier.*` events

@@ -262,9 +262,14 @@ of another site.
 
 ## Your own pages
 
-The web interface can also serve the pages of your application, following the model-view-controller pattern: for each
-path, a **controller** (a coroutine) reads the data of the agent (the model) and returns it, and a **template** (the
-view) turns it into a web page.
+The web interface can also serve the pages of your application, at `/` or at any other path outside `/spade`,
+following the model-view-controller pattern: for each path, a **controller** (a coroutine) reads the data of the agent
+(the model) and returns it, and a **template** (the view) turns it into a web page.
+
+!!! tip "A complete application"
+    [Your own web application](web-app.md) builds, step by step, a small application served by an agent at `/`: a
+    page of its own that updates itself, a JSON API, a form, and its styles and scripts. This section is the
+    reference of each piece.
 
 ```mermaid
 flowchart LR
@@ -353,8 +358,8 @@ Let's see each part.
 `agent.web.add_post(path, controller, template)` for the `POST` requests (e.g. the forms that send data to the agent).
 Register them before starting the web server.
 
-!!! note
-    Do not use the `/spade` path for your pages, to avoid conflicts with the pages of the agent.
+Your pages can be at any path, `/` included, except under `/spade`, which is the path of the pages of the agent. Do
+not add routes that match every path (like `/{tail:.*}`) either: they would hide the pages of the agent.
 
 Paths can have variable parts, with the [aiohttp syntax](https://docs.aiohttp.org/en/stable/web_quickstart.html#variable-resources):
 `/contacts/{jid}` matches `/contacts/friend@localhost`, and the controller gets the value from the request:
@@ -432,6 +437,17 @@ current directory.
     ```
 
     The templates of SPADE (in the `spade/templates` folder) are examples of it.
+
+### Static files
+
+`agent.web.add_static(prefix, directory)` serves the files of a directory (styles, scripts, images...) under a path.
+Add it before starting the web server, like the routes:
+
+```python
+agent.web.add_static("/static", "static")  # static/app.css at /static/app.css
+```
+
+The prefix cannot be `/` (the files would take every path) or `/spade` (the pages of the agent).
 
 ### Menu entries
 

@@ -134,6 +134,7 @@ nav:
       - Presence notification: guides/presence.md
       - Starting agents together: guides/barrier.md
       - Web interface: guides/web.md
+      - Your own web application: guides/web-app.md
       - Tracing with OpenTelemetry: guides/opentelemetry.md
       - Sending files: guides/files.md
       - Extending SPADE with plugins: guides/extending.md

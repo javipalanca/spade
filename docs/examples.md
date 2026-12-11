@@ -59,6 +59,8 @@ anything else. They ask for the JID and the password of their agents: use JIDs w
 
 | Example | What it shows | Guide |
 | --- | --- | --- |
+| [`web_app/station.py`](https://github.com/javipalanca/spade/tree/master/examples/web_app) | A weather station that serves its own web application at `/`: a live page with a chart, a JSON API, a form and its static files, next to the pages of the agent at `/spade`. It runs its own XMPP server. | [Your own web application](guides/web-app.md) |
+| [`web_dashboard.py`](https://github.com/javipalanca/spade/blob/master/examples/web_dashboard.py) | A buyer and two sellers that negotiate (an FSM, presence, unmatched messages), to explore the pages of the agent. It runs its own XMPP server. | [Web interface](guides/web.md) |
 | [`web_interface.py`](https://github.com/javipalanca/spade/blob/master/examples/web_interface.py) | An agent with its web interface, fake contacts and messages, and a page of its own (`/hello`, with the template `hello.html`). | [Web interface](guides/web.md) |
 
 `web_interface.py` does not run the embedded server: start one with `spade run` in another terminal, and then run the
