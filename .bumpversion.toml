@@ -1,5 +1,5 @@
 [tool.bumpversion]
-current_version = "4.2.1"
+current_version = "4.3.0"
 parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"
 serialize = [
     "{major}.{minor}.{patch}{release}{rc}",
@@ -28,11 +28,6 @@ allow_shell_hooks = true
 filename = "spade/__init__.py"
 search = "__version__ = \"{current_version}\""
 replace = "__version__ = \"{new_version}\""
-
-[[tool.bumpversion.files]]
-filename = "spade/templates/internal_tpl_base.html"
-search = "<b>Version</b> {current_version}"
-replace = "<b>Version</b> {new_version}"
 
 [tool.bumpversion.parts.release]
 optional_value = "placeholder"

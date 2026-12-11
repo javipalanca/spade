@@ -76,7 +76,7 @@ default) it raises `spade.agent.ConnectionFailure`. Use `start(timeout=None)` to
     | `agent.web.loaders` | `agent.web.renderer.loaders` |
     | `start_server_in_loop()` | removed |
 
-!!! note "SPADE 4.3 (unreleased)"
+!!! note "SPADE 4.3"
     - The internal templates were rewritten: they no longer use AdminLTE, Bootstrap or jQuery, and
       `internal_tpl_macros.html` was removed. Your templates that extend `internal_tpl_base.html` with its
       `content_title` and `content` blocks keep working, with the new look.
