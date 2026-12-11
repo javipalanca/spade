@@ -1,8 +1,11 @@
-# Publishes SPADE on PyPI when a version tag is pushed (e.g. 4.2.0 or v4.2.0).
+# Publishes SPADE when a version tag is pushed (e.g. 1.2.3 or v1.2.3):
 #
-# It uses PyPI Trusted Publishing (no token): the project on PyPI must have a
-# trusted publisher with owner "javipalanca", repository "spade", workflow
-# "publish.yml" and environment "pypi".
+# 1. checks that the tag is the version of the package, and builds it;
+# 2. publishes it on PyPI, with PyPI Trusted Publishing (no token): the project on PyPI
+#    must have a trusted publisher with owner "javipalanca", repository
+#    "spade", workflow "publish.yml" and environment "pypi";
+# 3. creates the GitHub release of the tag, with the notes of the version in
+#    HISTORY.md and the distributions (a pre-release if the version is, e.g. 1.0.0b1).
 name: Publish to PyPI
 
 on:
@@ -37,6 +40,7 @@ jobs:
       - name: Check the distributions
         run: |
           ls -l dist
+          uvx twine check dist/*
           uv run --isolated --no-project --with dist/*.whl python -c "import spade; print(spade.__version__)"
       - uses: actions/upload-artifact@v4
         with:
@@ -63,3 +67,42 @@ jobs:
           version: "0.8.15"
       - name: Publish
         run: uv publish --trusted-publishing always dist/*
+
+  github-release:
+    name: Create the GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # to create the release
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Release notes, from HISTORY.md
+        run: |
+          python3 - "${GITHUB_REF_NAME#v}" > notes.md <<'PY'
+          import re, sys
+          version = sys.argv[1]
+          text = open("HISTORY.md", encoding="utf-8").read()
+          # the section of the version: "## 4.3.0 (date)" or "## [0.5.0] - date"
+          match = re.search(
+              rf"^## \[?{re.escape(version)}\]?[ \n].*?\n(.*?)(?=^## |\Z)", text, re.M | re.S
+          )
+          print(match.group(1).strip() if match else f"Version {version}.")
+          PY
+          cat notes.md
+      - name: Create the release (or add the distributions to it, if it exists)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          prerelease=""
+          case "$version" in *[a-z]*) prerelease="--prerelease" ;; esac
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag $prerelease \
+              --title "SPADE $version" --notes-file notes.md
+          fi
