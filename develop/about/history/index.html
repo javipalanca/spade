@@ -652,6 +652,8 @@
       
         
       
+        
+      
     
     
     
@@ -796,6 +798,34 @@
     
   
     Presence notification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Starting agents together
   
 
     
@@ -967,6 +997,8 @@
       
         
       
+        
+      
     
     
     
@@ -1064,6 +1096,34 @@
     
   
     spade.agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.barrier
   
 
     
@@ -2624,6 +2684,10 @@
 <h1 id="history">History<a class="headerlink" href="#history" title="Permanent link">&para;</a></h1>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <ul>
+<li>Barriers to start agents together: <code>spade.start_agents(agents, barrier=True)</code> and, for agents of several
+  programs or machines, <code>agent.start(barrier=spade.Barrier(name, jids))</code>. The behaviours wait until all the agents
+  have started and then begin at once; the agents meet with directed presence (no subscriptions). <code>barrier.*</code> events
+  and a <em>waiting at barrier</em> state in the web interface.</li>
 <li>New web interface: live dashboard, message timeline and conversations (sequence diagrams), behaviour pages with
   their templates and FSM diagrams, contact chat and a presence page. Light and dark themes, no CDN and no build step
   (Preact and htm are included).</li>

@@ -18,7 +18,7 @@
         <link rel="prev" href="../spade/">
       
       
-        <link rel="next" href="../behaviour/">
+        <link rel="next" href="../barrier/">
       
       
         
@@ -654,6 +654,8 @@
       
         
       
+        
+      
     
     
     
@@ -818,6 +820,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Starting agents together
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/web/" class="md-nav__link">
         
   
@@ -943,6 +973,8 @@
       
         
           
+        
+      
         
       
         
@@ -1179,6 +1211,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#spade.agent.Agent.waiting_at_barrier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        waiting_at_barrier
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#spade.agent.Agent.name" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1363,6 +1406,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.barrier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2034,6 +2105,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#spade.agent.Agent.waiting_at_barrier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        waiting_at_barrier
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#spade.agent.Agent.name" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2479,6 +2561,30 @@ connects to the server of its domain (<code>server</code>) in that port.</p>
 
 
 
+<h3 id="spade.agent.Agent.waiting_at_barrier" class="doc doc-heading">
+            <span class="doc doc-object-name doc-attribute-name">waiting_at_barrier</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#spade.agent.Agent.waiting_at_barrier" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">waiting_at_barrier</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Whether the behaviours of the agent wait for its barrier.</p>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-attribute">
+
+
+
 <h3 id="spade.agent.Agent.name" class="doc doc-heading">
             <span class="doc doc-object-name doc-attribute-name">name</span>
 
@@ -2636,7 +2742,7 @@ Uses Gravatar service with MonsterID option.</p>
   </span>
 
 <a href="#spade.agent.Agent.start" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">start</span><span class="p">(</span><span class="n">auto_register</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="mf">10.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">start</span><span class="p">(</span><span class="n">auto_register</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="mf">10.0</span><span class="p">,</span> <span class="n">barrier</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;Barrier&lt;/span&gt; (&lt;code&gt;spade.barrier.Barrier&lt;/code&gt;)" href="../barrier/#spade.barrier.Barrier">Barrier</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2687,6 +2793,25 @@ XMPP server, retrying, before raising <code>ConnectionFailure</code>
             </td>
             <td>
                   <code>10.0</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>barrier</code>
+            </td>
+            <td>
+                  <code>Barrier</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the agent connects and runs its
+<code>setup()</code>, but its behaviours wait until all the agents of the
+barrier have started; then they all begin at once. <code>start()</code>
+does not wait for them: <code>await barrier.wait()</code> does.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -3597,13 +3722,13 @@ it using their templates match.</p>
         
         
           
-          <a href="../behaviour/" class="md-footer__link md-footer__link--next" aria-label="Next: spade.behaviour">
+          <a href="../barrier/" class="md-footer__link md-footer__link--next" aria-label="Next: spade.barrier">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                spade.behaviour
+                spade.barrier
               </div>
             </div>
             <div class="md-footer__button md-icon">

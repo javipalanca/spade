@@ -654,6 +654,8 @@
       
         
       
+        
+      
     
     
     
@@ -818,6 +820,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Starting agents together
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/web/" class="md-nav__link">
         
   
@@ -943,6 +973,8 @@
       
         
           
+        
+      
         
       
         
@@ -1162,6 +1194,34 @@
     
   
     spade.agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.barrier
   
 
     
@@ -2022,12 +2082,17 @@ these arguments of <code>SystemWeb.start()</code>: <code>{"port": 10000, "hostna
   </span>
 
 <a href="#spade.start_agents" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">start_agents</span><span class="p">(</span><span class="n">agents</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="spade.agent.AgentType">AgentType</span></span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">start_agents</span><span class="p">(</span><span class="n">agents</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="spade.agent.AgentType">AgentType</span></span><span class="p">],</span> <span class="n">barrier</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
         <p>Starts several agents concurrently (with the default arguments of <code>start()</code>).</p>
+<p>With <code>barrier=True</code> the agents begin together: each one connects and runs its
+<code>setup()</code>, and their behaviours begin at once when all of them have started,
+so none sends a message to an agent that does not exist yet. Then it returns
+when the behaviours have begun. For agents in several processes, use a
+:class:<code>~spade.Barrier</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -2055,6 +2120,63 @@ these arguments of <code>SystemWeb.start()</code>: <code>{"port": 10000, "hostna
             </td>
             <td>
                 <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>barrier</code>
+            </td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>whether the agents begin together (Default value = False)</p>
+              </div>
+            </td>
+            <td>
+                  <code>False</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>timeout</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>with <code>barrier=True</code>, seconds to wait for all
+of them; then the agents are stopped and <code>BarrierTimeout</code> is raised
+(None: no limit) (Default value = None)</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;BarrierTimeout&lt;/span&gt; (&lt;code&gt;spade.barrier.BarrierTimeout&lt;/code&gt;)" href="../barrier/#spade.barrier.BarrierTimeout">BarrierTimeout</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if not all the agents started in time.</p>
+              </div>
             </td>
           </tr>
       </tbody>
@@ -2128,7 +2250,7 @@ that are still alive are stopped.</p>
 
     </div>
 
-</div>
+</div><p><code>spade.Barrier</code> and <code>spade.BarrierTimeout</code> are in <a href="../barrier/"><code>spade.barrier</code></a>.</p>
 
 
 
