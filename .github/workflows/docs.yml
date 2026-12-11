@@ -71,6 +71,11 @@ jobs:
   deploy-docs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    # master and develop publish to the same gh-pages branch: one deploy at a time
+    # (the concurrency of the workflow is per branch, so they could push at once)
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
     needs: build-docs
     permissions:
       contents: write
