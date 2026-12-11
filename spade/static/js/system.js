@@ -7,6 +7,7 @@ import {
 import {
   Icon, Avatar, Badge, Card, Empty, Loading, ErrorBox, Stat, StatusBadge, KindBadge,
   KeyValues, Drawer, PresenceDot, describeEvent, EventDetail, MessageDetail, mountToasts, run,
+  AgentState,
 } from "./ui.js";
 import { SequenceDiagram } from "./diagrams.js";
 import { LogList } from "./logs.js";
@@ -199,7 +200,7 @@ function AgentCard({ agent, onSelect }) {
         <div class="row"><b class="ellipsis">${agent.name}</b><${Badge} tone="accent">${agent.class}<//></div>
         <div class="mono muted small ellipsis">${agent.jid}</div>
       </div>
-      ${agent.alive ? html`<${Badge} tone="ok">alive<//>` : html`<${Badge} tone="danger">stopped<//>`}
+      <${AgentState} agent=${agent} />
     </div>
     <div class="agent-stats">
       <span title="Behaviours running / total"><${Icon} name="behaviour" size="sm" /> ${agent.behaviours.running}/${agent.behaviours.total}</span>
@@ -217,7 +218,7 @@ function AgentCard({ agent, onSelect }) {
 }
 
 function AgentDrawer({ jid, onClose }) {
-  const { data, error } = useApi(`/api/agents/${encodeURIComponent(jid)}`, ["agent", "behaviour", "presence"]);
+  const { data, error } = useApi(`/api/agents/${encodeURIComponent(jid)}`, ["agent", "behaviour", "presence", "barrier"]);
   const stop = () => confirm(`Stop the agent ${jid}?`) && run(api.post(`/api/agents/${encodeURIComponent(jid)}/stop`), `${jid} is stopping`);
   const agent = data && data.agent;
   return html`<${Drawer} title=${html`<span class="row"><${Avatar} jid=${jid} size="sm" /> ${local(jid)}</span>`} onClose=${onClose}
@@ -230,7 +231,7 @@ function AgentDrawer({ jid, onClose }) {
       <${KeyValues} items=${[
         ["JID", html`<span class="mono">${agent.jid}</span>`],
         ["Class", agent.class],
-        ["State", agent.alive ? html`<${Badge} tone="ok">alive<//> up ${duration(agent.uptime)}` : html`<${Badge} tone="danger">stopped<//>`],
+        ["State", html`<${AgentState} agent=${agent} />${agent.alive ? ` up ${duration(agent.uptime)}` : ""}`],
         ["Presence", html`<${PresenceDot} presence=${agent.presence} /> ${presenceLabel(agent.presence)}${agent.presence.status ? ` — “${agent.presence.status}”` : ""}`],
         ["Messages", `${agent.messages.sent} sent · ${agent.messages.received} received · ${agent.messages.unmatched} unmatched`],
         ["Plugins", agent.plugins.length ? agent.plugins.join(", ") : "—"],
@@ -403,7 +404,7 @@ function Server({ server, agents, onSelectAgent }) {
 
 function System() {
   const current = useStore();
-  const system = useApi("/api/system", ["agent", "behaviour", "presence", "message"], 5000);
+  const system = useApi("/api/system", ["agent", "behaviour", "presence", "message", "barrier"], 5000);
   const graph = useApi("/api/graph", ["message"], 0);
   const [tab, setTab] = useState(new URLSearchParams(location.search).get("tab") || "overview");
   const [agentJid, setAgentJid] = useState(null);

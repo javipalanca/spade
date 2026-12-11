@@ -275,10 +275,8 @@ async def main(port, system_port):
     buyer = Buyer(f"buyer@{DOMAIN}", "password")
     sellers = [Seller(jid, "password") for jid in SELLERS]
     client = Client(f"client@{DOMAIN}", "password")
-    for agent in sellers:
-        await agent.start()
-    await buyer.start()
-    await client.start()
+    # they begin together: nobody talks to an agent that does not exist yet
+    await spade.start_agents([*sellers, buyer, client], barrier=True)
     buyer.web.start(hostname="localhost", port=port)
     sellers[0].web.start(hostname="localhost", port=port + 1)
     print(f"System: http://localhost:{system_port}/")

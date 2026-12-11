@@ -164,6 +164,19 @@ def fsm_info(fsm: FSMBehaviour) -> dict[str, Any]:
     }
 
 
+def barrier_info(agent: Any) -> dict[str, Any] | None:
+    """The barrier of the agent (see ``start(barrier=...)``), or None."""
+    barrier = getattr(agent, "_barrier", None)
+    if barrier is None:
+        return None
+    return {
+        "name": barrier.name,
+        "parties": sorted(barrier.jids),
+        "missing": sorted(barrier.missing),
+        "waiting": bool(agent.waiting_at_barrier),
+    }
+
+
 def presence_info(presence: PresenceInfo | None) -> dict[str, Any]:
     if presence is None:
         return {"type": "unavailable", "show": "none", "status": None, "priority": 0}
@@ -326,4 +339,5 @@ class AgentInspector:
                 "pending": len(presence.pending_subscriptions) if presence else 0,
             },
             "events": {"last_id": agent.events.last_id, "size": agent.events.size},
+            "barrier": barrier_info(agent),
         }

@@ -167,6 +167,13 @@ PresenceChangeCallback = Callable[
 PresenceReceivedCallback = Callable[[Presence], Awaitable[None] | None]
 
 
+def _is_barrier_presence(presence: Presence) -> bool:
+    from .barrier import NAMESPACE
+
+    xml = getattr(presence, "xml", None)
+    return xml is not None and xml.find(f"{{{NAMESPACE}}}barrier") is not None
+
+
 class PresenceManager:
     __slots__ = (
         "contacts",
@@ -269,6 +276,8 @@ class PresenceManager:
         bare_jid = jid.bare
         if bare_jid == self.agent.jid.bare:
             return
+        if bare_jid not in self.contacts and _is_barrier_presence(presence):
+            return  # an agent at a barrier (see spade.barrier), not a contact
         resource = presence["from"].resource
         presence_type = presence["type"]
         # Normalise the value of `type` if it is a show

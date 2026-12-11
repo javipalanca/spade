@@ -6,7 +6,7 @@ import {
 import {
   Icon, Avatar, Badge, Card, Empty, Loading, ErrorBox, Stat, TimeAgo, StatusBadge,
   KindBadge, Sparkline, EventRow, EventDetail, MessageRow, MessageDetail, Composer,
-  useKnownJids, run, PresenceDot,
+  useKnownJids, run, PresenceDot, AgentState,
 } from "../ui.js";
 import { DashboardCards } from "../extensions.js";
 
@@ -37,7 +37,7 @@ function Hero({ agent, onCompose }) {
       <div class="row wrap">
         <h2>${agent.name}</h2>
         <${Badge} tone="accent">${agent.class}<//>
-        ${agent.alive ? html`<${Badge} tone="ok"><span class="dot ok"></span> alive<//>` : html`<${Badge} tone="danger">stopped<//>`}
+        <${AgentState} agent=${agent} dot />
       </div>
       <div class="mono muted">${agent.jid}</div>
       ${agent.doc && html`<div class="small" style="margin-top:4px">${agent.doc}</div>`}
@@ -162,7 +162,7 @@ function RecentMessages({ events, onReply }) {
 export default function Dashboard({ data }) {
   const store = useStore();
   useTick(BUCKET_SECONDS * 1000);
-  const agent = useResource("/spade/api/agent", ["agent", "message", "behaviour", "presence"], 10000);
+  const agent = useResource("/spade/api/agent", ["agent", "message", "behaviour", "presence", "barrier"], 10000);
   const behaviours = useResource("/spade/api/behaviours", ["behaviour", "message"], 3000);
   const contacts = useResource("/spade/api/contacts", ["presence"]);
   const known = useKnownJids();

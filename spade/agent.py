@@ -11,6 +11,7 @@ from collections.abc import Coroutine
 from slixmpp import JID
 from slixmpp import Message as slixmppMessage
 
+from .barrier import Barrier
 from .behaviour import Behaviour, FSMBehaviour, running_behaviour
 from .behaviour import BehaviourType  # noqa: F401  (it was imported from here)
 from .container import Container
@@ -112,6 +113,9 @@ class Agent(object):
         self.started_at: datetime.datetime | None = None
 
         self._alive = asyncio.Event()
+        # the barrier that the behaviours wait for (see start(barrier=...))
+        self._barrier: Barrier | None = None
+        self._barrier_participant: Any = None
         self._stopped = asyncio.Event()  # set while the agent is not alive
         self._stopped.set()
         self._tasks: set[Task[Any]] = (
@@ -131,7 +135,10 @@ class Agent(object):
         self.container = container
 
     async def start(
-        self, auto_register: bool = True, timeout: float | None = 10.0
+        self,
+        auto_register: bool = True,
+        timeout: float | None = 10.0,
+        barrier: Barrier | None = None,
     ) -> None:
         """
         Starts this agent.
@@ -141,6 +148,10 @@ class Agent(object):
             timeout (float, optional): seconds to wait for the connection to the
                 XMPP server, retrying, before raising ``ConnectionFailure``
                 (None: no limit) (Default value = 10.0)
+            barrier (spade.Barrier, optional): the agent connects and runs its
+                ``setup()``, but its behaviours wait until all the agents of the
+                barrier have started; then they all begin at once. ``start()``
+                does not wait for them: ``await barrier.wait()`` does.
 
         Returns:
             None
@@ -149,6 +160,9 @@ class Agent(object):
             ConnectionFailure: if the agent could not connect to the server in time
             AuthenticationFailure: if the server rejected the credentials
         """
+        if barrier is not None and self.is_alive():
+            raise RuntimeError(f"Agent {self.jid} is already started")
+        self._barrier = barrier
         return await self._async_start(auto_register=auto_register, timeout=timeout)
 
     async def _async_start(
@@ -206,13 +220,11 @@ class Agent(object):
             self._stopped.clear()
             self.started_at = datetime.datetime.now()
             self.events.publish(EventKind.AGENT_STARTED, jid=str(self.jid))
-            for behaviour in self.behaviours:
-                if not behaviour.is_running:
-                    behaviour.set_agent(self)
-                    if isinstance(behaviour, FSMBehaviour):
-                        for _, state in behaviour.get_states().items():
-                            state.set_agent(self)
-                    behaviour.start()
+            if self._barrier is not None:
+                # the behaviours begin when everybody is at the barrier
+                self._barrier_participant = self._barrier._join(self)
+            else:
+                self._start_behaviours()
         except (Exception, asyncio.CancelledError):
             try:
                 if self.client is not None:
@@ -225,6 +237,26 @@ class Agent(object):
             except Exception:
                 logger.exception("Error cleaning up startup for %s", self.jid)
             raise
+
+    def _start_behaviours(self) -> None:
+        for behaviour in self.behaviours:
+            if not behaviour.is_running:
+                behaviour.set_agent(self)
+                if isinstance(behaviour, FSMBehaviour):
+                    for _, state in behaviour.get_states().items():
+                        state.set_agent(self)
+                behaviour.start()
+
+    @property
+    def waiting_at_barrier(self) -> bool:
+        """Whether the behaviours of the agent wait for its barrier."""
+        participant = self._barrier_participant
+        return participant is not None and not participant.released
+
+    def _release_from_barrier(self) -> None:
+        """Everybody is at the barrier: the behaviours begin."""
+        if self.is_alive():
+            self._start_behaviours()
 
     async def _hook_plugin_before_connection(self, *args: Any, **kwargs: Any) -> None:
         """
@@ -392,7 +424,7 @@ class Agent(object):
         behaviour.set_template(template)
         self.behaviours.append(behaviour)
         self.events.behaviour_event(EventKind.BEHAVIOUR_ADDED, behaviour)
-        if self.is_alive():
+        if self.is_alive() and not self.waiting_at_barrier:
             behaviour.start()
 
     def remove_behaviour(self, behaviour: Behaviour) -> None:
@@ -445,6 +477,10 @@ class Agent(object):
 
     async def _async_stop(self, timeout: float = 5.0) -> None:
         """Stops an agent and kills all its behaviours."""
+        if self._barrier_participant is not None:
+            self._barrier_participant.stop()
+            self._barrier_participant = None
+            self._barrier = None
         if self.presence:
             self.presence.set_unavailable()
         behaviours = list(self.behaviours)
