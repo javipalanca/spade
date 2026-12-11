@@ -1787,10 +1787,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#430-2026-12-11" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        4.3.0 (2026-12-11)
       
     </span>
   </a>
@@ -2258,10 +2258,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#430-2026-12-11" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        4.3.0 (2026-12-11)
       
     </span>
   </a>
@@ -2712,40 +2712,24 @@
 
 
 <h1 id="history">History<a class="headerlink" href="#history" title="Permanent link">&para;</a></h1>
-<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="430-2026-12-11">4.3.0 (2026-12-11)<a class="headerlink" href="#430-2026-12-11" title="Permanent link">&para;</a></h2>
+<p>The most important changes; all the details are in the
+<a href="https://github.com/javipalanca/spade/blob/master/CHANGELOG.md">changelog</a>.</p>
 <ul>
-<li><code>agent.web.add_static(prefix, directory)</code> serves the static files (styles, scripts, images) of the web application of an agent. New guide, <em>Your own web application</em>, and example <code>examples/web_app</code>: an agent that serves its own application at <code>/</code>, next to its pages at <code>/spade</code>.</li>
-<li>Barriers to start agents together: <code>spade.start_agents(agents, barrier=True)</code> and, for agents of several
-  programs or machines, <code>agent.start(barrier=spade.Barrier(name, jids))</code>. The behaviours wait until all the agents
-  have started and then begin at once; the agents meet with directed presence (no subscriptions). <code>barrier.*</code> events
-  and a <em>waiting at barrier</em> state in the web interface. The view of the whole process has a Barriers tab, with who
-  waits for whom.</li>
-<li>New web interface: live dashboard, message timeline and conversations (sequence diagrams), behaviour pages with
-  their templates and FSM diagrams, contact chat and a presence page. Light and dark themes, no CDN and no build step
-  (Preact and htm are included).</li>
-<li>Event bus <code>agent.events</code> (<code>spade.events</code>): messages, unmatched messages, behaviours, FSM states and transitions and
-  presence, with custom events.</li>
-<li>JSON API under <code>/spade/api</code>, with Server-Sent Events and JSON Lines export.</li>
-<li>Presence: <code>presence.reject_subscription()</code> and <code>presence.pending_subscriptions</code>.</li>
-<li>Web extensions (<code>WebExtension</code>, <code>agent.web.add_extension()</code>): plugins add their pages, JSON API, dashboard cards,
-  behaviour panels and event descriptions (used by the BDI inspector of SPADE-BDI).</li>
-<li>The event bus keeps the last events of each family, so that many events of one kind do not hide the others.</li>
-<li>View of the whole process (<code>spade.run(main(), web=9000)</code>, <code>spade run --web</code>, <code>spade.web.system.SystemWeb</code>): every
-  agent of the process, a live graph of who talks to whom, the events, conversations (sequence diagrams between every
-  agent) and logs of all of them, and the clients of the XMPP server.</li>
-<li>Live logs: the records of <code>logging</code> are <code>log</code> events of the agent (and of its behaviour) that wrote them
-  (<code>spade.logs</code>), with a Logs page in the web interface and <code>GET /spade/api/logs</code>.</li>
-<li>Optional access token for the web interfaces (<code>agent.web.start(token=...)</code>, <code>SPADE_WEB_TOKEN</code>): a login page, a
-  cookie per server, or <code>Authorization: Bearer</code>. In the web interface of an agent it protects its pages, under
-  <code>/spade</code>, and the application of the agent (its own routes) stays public (<code>agent.web.auth.allowed(request)</code> checks
-  it in a controller); in the view of the whole process, every page.</li>
-<li>OpenTelemetry (<code>pip install spade[otel]</code>, <code>spade.otel.instrument()</code>): messages and FSM states as spans, with the
-  trace context in the metadata of the messages (<code>traceparent</code>), and links from the web interface to the traces
-  (<code>trace_url</code>, <code>SPADE_TRACE_URL</code>).</li>
-<li><code>Container</code>: <code>agents</code>, <code>add_listener()</code> (agents that join and leave), <code>add_message_hook()</code> (messages sent and
-  received) and <code>events</code> (the events of the process).</li>
-<li>Ctrl+C with the embedded XMPP server stops the agents and ends the program cleanly: PyJabber no longer turns it into
-  <code>SystemExit(1)</code>, and its worker processes no longer print <code>KeyboardInterrupt</code> tracebacks (macOS, Windows).</li>
+<li><strong>New web interface</strong> for each agent, with no CDN and no build step: live dashboard, messages and conversations
+  (sequence diagrams), behaviours and FSM diagrams, presence, live logs, light and dark themes.</li>
+<li><strong>Introspection and traceability</strong>: the event bus <code>agent.events</code>, a JSON API with Server-Sent Events under
+  <code>/spade/api</code>, and web extensions for plugins (used by the inspectors of SPADE-BDI and SPADE-LLM).</li>
+<li><strong>View of the whole process</strong> (<code>spade.run(main(), web=9000)</code>, <code>spade run --web</code>): every agent, who talks to whom,
+  conversations, logs and barriers.</li>
+<li><strong>Barriers to start agents together</strong>: <code>spade.start_agents(agents, barrier=True)</code>, and <code>spade.Barrier</code> for agents
+  of several programs or machines.</li>
+<li><strong>Your own web application</strong> in an agent, next to its pages at <code>/spade</code>: <code>agent.web.add_static()</code>, a new guide and
+  an example.</li>
+<li>Optional <strong>access token</strong> for the web interfaces, and <strong>OpenTelemetry</strong> traces (<code>pip install spade[otel]</code>).</li>
+<li>Ctrl+C with the embedded XMPP server stops the agents cleanly.</li>
+<li>The internal templates of the web interface were rewritten (no AdminLTE, Bootstrap or jQuery): see
+  <a href="https://spadeagents.eu/docs/spade/about/upgrading/#web-interface">Upgrading</a>.</li>
 </ul>
 <h2 id="421-2026-12-07">4.2.1 (2026-12-07)<a class="headerlink" href="#421-2026-12-07" title="Permanent link">&para;</a></h2>
 <ul>
