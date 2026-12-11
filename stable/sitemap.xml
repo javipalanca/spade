@@ -2,122 +2,150 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://spadeagents.eu/docs/spade/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/examples/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/about/authors/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/about/code-of-conduct/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/about/contributing/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/about/foreword/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/about/history/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/about/upgrading/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/getting-started/agent-model/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/getting-started/first-agent/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/getting-started/installation/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/getting-started/xmpp-server/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://spadeagents.eu/docs/spade/guides/barrier/</loc>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/guides/behaviours/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/guides/extending/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/guides/files/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/guides/fipa/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/guides/messages/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://spadeagents.eu/docs/spade/guides/opentelemetry/</loc>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/guides/presence/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://spadeagents.eu/docs/spade/guides/web-app/</loc>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/guides/web/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/reference/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/reference/agent/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://spadeagents.eu/docs/spade/reference/barrier/</loc>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/reference/behaviour/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/reference/container/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://spadeagents.eu/docs/spade/reference/events/</loc>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/reference/fipa_message/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://spadeagents.eu/docs/spade/reference/logs/</loc>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/reference/message/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://spadeagents.eu/docs/spade/reference/otel/</loc>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/reference/presence/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/reference/spade/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/reference/template/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/reference/trace/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://spadeagents.eu/docs/spade/reference/web/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
 </urlset>

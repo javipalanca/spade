@@ -804,6 +804,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -968,6 +974,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Starting agents together
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/web/" class="md-nav__link">
         
   
@@ -976,6 +1010,62 @@
     
   
     Web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/web-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own web application
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/opentelemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracing with OpenTelemetry
   
 
     
@@ -1063,6 +1153,14 @@
       
         
           
+        
+      
+        
+      
+        
+      
+        
+      
         
       
         
@@ -1182,6 +1280,34 @@
     
   
     spade.agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.barrier
   
 
     
@@ -1406,6 +1532,90 @@
     
   
     spade.trace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/logs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.logs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/otel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.otel
   
 
     
@@ -2122,7 +2332,9 @@ with its knowledge base, <code>set()</code> and <code>get()</code>, which the be
 </code></pre></div>
 <h3 id="starting-several-agents">Starting several agents<a class="headerlink" href="#starting-several-agents" title="Permanent link">&para;</a></h3>
 <p><code>await spade.start_agents([agent1, agent2, agent3])</code> starts several agents concurrently, which is faster than starting
-them one by one when there are many of them.</p>
+them one by one when there are many of them. With <code>barrier=True</code> they begin together: their behaviours wait until all
+of them have started, so none sends a message to an agent that does not exist yet (see
+<a href="../../guides/barrier/">starting agents together</a>).</p>
 <h3 id="creating-an-agent-from-another-agent">Creating an agent from another agent<a class="headerlink" href="#creating-an-agent-from-another-agent" title="Permanent link">&para;</a></h3>
 <p>A behaviour can create and start new agents. As everything happens in the same event loop, just <code>await</code> its
 <code>start()</code>:</p>

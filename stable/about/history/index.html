@@ -634,6 +634,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -798,6 +804,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Starting agents together
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/web/" class="md-nav__link">
         
   
@@ -806,6 +840,62 @@
     
   
     Web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/web-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own web application
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/opentelemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracing with OpenTelemetry
   
 
     
@@ -893,6 +983,14 @@
       
         
           
+        
+      
+        
+      
+        
+      
+        
+      
         
       
         
@@ -1012,6 +1110,34 @@
     
   
     spade.agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.barrier
   
 
     
@@ -1236,6 +1362,90 @@
     
   
     spade.trace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/logs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.logs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/otel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.otel
   
 
     
@@ -1559,6 +1769,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#430-2026-12-11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3.0 (2026-12-11)
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#421-2026-12-07" class="md-nav__link">
@@ -2021,6 +2242,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#430-2026-12-11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3.0 (2026-12-11)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#421-2026-12-07" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2464,6 +2696,25 @@
 
 
 <h1 id="history">History<a class="headerlink" href="#history" title="Permanent link">&para;</a></h1>
+<h2 id="430-2026-12-11">4.3.0 (2026-12-11)<a class="headerlink" href="#430-2026-12-11" title="Permanent link">&para;</a></h2>
+<p>The most important changes; all the details are in the
+<a href="https://github.com/javipalanca/spade/blob/master/CHANGELOG.md">changelog</a>.</p>
+<ul>
+<li><strong>New web interface</strong> for each agent, with no CDN and no build step: live dashboard, messages and conversations
+  (sequence diagrams), behaviours and FSM diagrams, presence, live logs, light and dark themes.</li>
+<li><strong>Introspection and traceability</strong>: the event bus <code>agent.events</code>, a JSON API with Server-Sent Events under
+  <code>/spade/api</code>, and web extensions for plugins (used by the inspectors of SPADE-BDI and SPADE-LLM).</li>
+<li><strong>View of the whole process</strong> (<code>spade.run(main(), web=9000)</code>, <code>spade run --web</code>): every agent, who talks to whom,
+  conversations, logs and barriers.</li>
+<li><strong>Barriers to start agents together</strong>: <code>spade.start_agents(agents, barrier=True)</code>, and <code>spade.Barrier</code> for agents
+  of several programs or machines.</li>
+<li><strong>Your own web application</strong> in an agent, next to its pages at <code>/spade</code>: <code>agent.web.add_static()</code>, a new guide and
+  an example.</li>
+<li>Optional <strong>access token</strong> for the web interfaces, and <strong>OpenTelemetry</strong> traces (<code>pip install spade[otel]</code>).</li>
+<li>Ctrl+C with the embedded XMPP server stops the agents cleanly.</li>
+<li>The internal templates of the web interface were rewritten (no AdminLTE, Bootstrap or jQuery): see
+  <a href="https://spadeagents.eu/docs/spade/about/upgrading/#web-interface">Upgrading</a>.</li>
+</ul>
 <h2 id="421-2026-12-07">4.2.1 (2026-12-07)<a class="headerlink" href="#421-2026-12-07" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Limit simultaneous agent connections to 100 and automatically request a 16384

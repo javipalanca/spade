@@ -636,6 +636,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -800,6 +806,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Starting agents together
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/web/" class="md-nav__link">
         
   
@@ -808,6 +842,62 @@
     
   
     Web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/web-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own web application
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/opentelemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracing with OpenTelemetry
   
 
     
@@ -897,6 +987,14 @@
       
         
           
+        
+      
+        
+      
+        
+      
+        
+      
         
       
         
@@ -1019,6 +1117,34 @@
     
   
     spade.agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../barrier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.barrier
   
 
     
@@ -1329,6 +1455,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#spade.web.app.WebApp.add_extension" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        add_extension
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#spade.web.app.WebApp.find_behaviour" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1366,6 +1503,17 @@
     <span class="md-ellipsis">
       
         add_post
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.app.WebApp.add_static" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        add_static
       
     </span>
   </a>
@@ -1429,6 +1577,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#spade.web.dashboard.AgentDashboard.add_extension" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        add_extension
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#spade.web.dashboard.AgentDashboard.add_menu_entry" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1455,6 +1614,17 @@
     <span class="md-ellipsis">
       
         find_behaviour
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.dashboard.AgentDashboard.get_behaviour_by_name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_behaviour_by_name
       
     </span>
   </a>
@@ -1560,6 +1730,567 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#spade.web.api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        api
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="api">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AgentAPI
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AgentAPI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.close_streams" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        close_streams
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.export_events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        export_events
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.stream_events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        stream_events
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.get_logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_logs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.get_messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_messages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.send_message" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        send_message
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.set_presence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        set_presence
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.json_response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        json_response
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.json_error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        json_error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.action" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        action
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.require_alive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        require_alive
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.json_body" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        json_body
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spade.web.introspection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        introspection
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="introspection">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.AgentInspector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AgentInspector
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AgentInspector">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.AgentInspector.listen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        listen
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.AgentInspector.behaviours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        behaviours
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.AgentInspector.contacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        contacts
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.template_summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        template_summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.behaviour_status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        behaviour_status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.behaviour_info" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        behaviour_info
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.barrier_info" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        barrier_info
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spade.web.extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        extensions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="extensions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WebExtension
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="WebExtension">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension.url" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        url
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension.static_url" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        static_url
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension.attach" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        attach
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension.routes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        routes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension.describe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        describe
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spade.web.auth" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        auth
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="auth">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.TokenAuth" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TokenAuth
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="TokenAuth">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.TokenAuth.protects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        protects
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.TokenAuth.configure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        configure
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.TokenAuth.allowed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        allowed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.resolve_token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        resolve_token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.is_local" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        is_local
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spade.web.system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        system
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="system">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemEvent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SystemEvent
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemMonitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SystemMonitor
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="SystemMonitor">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemMonitor.list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        list
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemMonitor.barriers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        barriers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemWeb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SystemWeb
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="SystemWeb">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemWeb.start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        start
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.xmpp_clients" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        xmpp_clients
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1612,6 +2343,90 @@
     
   
     spade.trace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.logs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../otel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    spade.otel
   
 
     
@@ -2017,6 +2832,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#spade.web.app.WebApp.add_extension" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        add_extension
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#spade.web.app.WebApp.find_behaviour" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2054,6 +2880,17 @@
     <span class="md-ellipsis">
       
         add_post
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.app.WebApp.add_static" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        add_static
       
     </span>
   </a>
@@ -2117,6 +2954,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#spade.web.dashboard.AgentDashboard.add_extension" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        add_extension
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#spade.web.dashboard.AgentDashboard.add_menu_entry" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2143,6 +2991,17 @@
     <span class="md-ellipsis">
       
         find_behaviour
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.dashboard.AgentDashboard.get_behaviour_by_name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_behaviour_by_name
       
     </span>
   </a>
@@ -2237,6 +3096,567 @@
     <span class="md-ellipsis">
       
         with_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spade.web.api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        api
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="api">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AgentAPI
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AgentAPI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.close_streams" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        close_streams
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.export_events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        export_events
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.stream_events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        stream_events
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.get_logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_logs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.get_messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_messages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.send_message" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        send_message
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.AgentAPI.set_presence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        set_presence
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.json_response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        json_response
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.json_error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        json_error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.action" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        action
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.require_alive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        require_alive
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.api.json_body" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        json_body
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spade.web.introspection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        introspection
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="introspection">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.AgentInspector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AgentInspector
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AgentInspector">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.AgentInspector.listen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        listen
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.AgentInspector.behaviours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        behaviours
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.AgentInspector.contacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        contacts
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.template_summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        template_summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.behaviour_status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        behaviour_status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.behaviour_info" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        behaviour_info
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.introspection.barrier_info" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        barrier_info
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spade.web.extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        extensions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="extensions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WebExtension
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="WebExtension">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension.url" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        url
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension.static_url" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        static_url
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension.attach" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        attach
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension.routes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        routes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.extensions.WebExtension.describe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        describe
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spade.web.auth" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        auth
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="auth">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.TokenAuth" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TokenAuth
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="TokenAuth">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.TokenAuth.protects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        protects
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.TokenAuth.configure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        configure
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.TokenAuth.allowed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        allowed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.resolve_token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        resolve_token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.auth.is_local" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        is_local
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spade.web.system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        system
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="system">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemEvent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SystemEvent
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemMonitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SystemMonitor
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="SystemMonitor">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemMonitor.list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        list
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemMonitor.barriers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        barriers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemWeb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SystemWeb
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="SystemWeb">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.SystemWeb.start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        start
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.web.system.xmpp_clients" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        xmpp_clients
       
     </span>
   </a>
@@ -2385,7 +3805,7 @@ developer (<code>add_get()</code>, <code>add_post()</code>).</p>
 
 
 <a href="#spade.web.app.WebApp.start" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">start</span><span class="p">(</span><span class="n">hostname</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">templates_path</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="asyncio.Task">Task</span></span><span class="p">[</span><span class="kc">None</span><span class="p">]</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">start</span><span class="p">(</span><span class="n">hostname</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">templates_path</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><span title="bool">bool</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">log_level</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">|</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">trace_url</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="asyncio.Task">Task</span></span><span class="p">[</span><span class="kc">None</span><span class="p">]</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2446,6 +3866,63 @@ developer (<code>add_get()</code>, <code>add_post()</code>).</p>
             <td>
               <div class="doc-md-description">
                 <p>path to look for templates. (Default value = None)</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>token</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span> or <span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the access token of the pages of the agent,
+under <code>/spade</code> (<code>True</code>: a random one, printed in the log with the
+address of the web interface). The routes of the application of the agent
+(outside <code>/spade</code>) stay public. By default, the variable of the
+environment <code>SPADE_WEB_TOKEN</code>, or none.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>log_level</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span> or <span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the lowest level of the logs shown live
+(see <code>spade.logs.install()</code>).</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>trace_url</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the address of a trace in the tool that shows
+them (Jaeger, Tempo, Langfuse...), with <code>{trace_id}</code>, e.g.
+<code>"http://localhost:16686/trace/{trace_id}"</code>: the messages with a trace
+(see <code>spade.otel</code>) link to it. By default, the variable of the
+environment <code>SPADE_TRACE_URL</code>.</p>
               </div>
             </td>
             <td>
@@ -2601,6 +4078,27 @@ developer (<code>add_get()</code>, <code>add_post()</code>).</p>
           </tr>
       </tbody>
     </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.app.WebApp.add_extension" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">add_extension</span>
+
+
+<a href="#spade.web.app.WebApp.add_extension" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">add_extension</span><span class="p">(</span><span class="n">extension</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;WebExtension&lt;/span&gt; (&lt;code&gt;spade.web.extensions.WebExtension&lt;/code&gt;)" href="#spade.web.extensions.WebExtension">WebExtension</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Adds an extension (e.g. of a plugin) to the web interface: its page, its menu
+entry, its JSON API and its panels. Add it before starting the web server.</p>
 
 
     </div>
@@ -2850,6 +4348,75 @@ context of every page (the agent, its menu and its last messages, the request).<
 
 </div>
 
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.app.WebApp.add_static" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">add_static</span>
+
+
+<a href="#spade.web.app.WebApp.add_static" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">add_static</span><span class="p">(</span><span class="n">prefix</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><span title="os.PathLike">PathLike</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Serves the files of a directory (styles, scripts, images...) under a path.</p>
+<p><code>add_static("/static", "static")</code> serves <code>static/app.css</code> at
+<code>/static/app.css</code>. Like the routes, add it before starting the web server.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>prefix</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the path where the files are served (not under <code>/spade</code>)</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>path</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span> or <span title="os.PathLike">PathLike</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the directory of the files</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
 
 
   </div>
@@ -2936,8 +4503,9 @@ context of every page (the agent, its menu and its last messages, the request).<
 
 
 
-        <p>The pages of the web interface of an agent (its contacts, behaviours and
-messages), its menu, and the context of every page (<code>page_context()</code>).</p>
+        <p>The pages of the web interface of an agent (its behaviours, messages and
+presence), its JSON API, its menu, and the context of every page
+(<code>page_context()</code>).</p>
 
 
 
@@ -2983,17 +4551,40 @@ messages), its menu, and the context of every page (<code>page_context()</code>)
 <div class="doc doc-object doc-function">
 
 
+<h4 id="spade.web.dashboard.AgentDashboard.add_extension" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">add_extension</span>
+
+
+<a href="#spade.web.dashboard.AgentDashboard.add_extension" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">add_extension</span><span class="p">(</span><span class="n">extension</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;WebExtension&lt;/span&gt; (&lt;code&gt;spade.web.extensions.WebExtension&lt;/code&gt;)" href="#spade.web.extensions.WebExtension">WebExtension</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Adds an extension (e.g. of a plugin) to the pages of the agent. Add it before
+the web server starts.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h4 id="spade.web.dashboard.AgentDashboard.add_menu_entry" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">add_menu_entry</span>
 
 
 <a href="#spade.web.dashboard.AgentDashboard.add_menu_entry" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">add_menu_entry</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">icon</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'fa fa-circle'</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">add_menu_entry</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">icon</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="n"><span title="spade.web.dashboard.DEFAULT_MENU_ICON">DEFAULT_MENU_ICON</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
         <p>Adds a new entry to the menu (or changes the one with that name).</p>
+<p>The icon is the name of an icon of SPADE (e.g. <code>"star"</code>) or a Font Awesome
+class (e.g. <code>"fa fa-user"</code>, which needs Internet to be shown).</p>
 
 
     </div>
@@ -3017,7 +4608,8 @@ messages), its menu, and the context of every page (<code>page_context()</code>)
 
     <div class="doc doc-contents ">
 
-        <p>The variables of every page: the agent, its menu and its last messages.</p>
+        <p>The variables of every page: the agent, its menu and its last messages, and
+what the base template needs.</p>
 
 
     </div>
@@ -3038,6 +4630,30 @@ messages), its menu, and the context of every page (<code>page_context()</code>)
     <div class="doc doc-contents ">
 
         <p>The behaviour of the agent whose <code>str()</code> is <code>behaviour_str</code> (if any).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.dashboard.AgentDashboard.get_behaviour_by_name" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">get_behaviour_by_name</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-async"><code>async</code></small>
+  </span>
+
+<a href="#spade.web.dashboard.AgentDashboard.get_behaviour_by_name" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">get_behaviour_by_name</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n"><span title="aiohttp.web.Request">Request</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="typing.NoReturn">NoReturn</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The old address of the page of a behaviour (its kind and class).</p>
 
 
     </div>
@@ -3317,6 +4933,1463 @@ with the template <code>template_name</code> (an aiohttp response is returned as
     <div class="doc doc-contents ">
 
         <p>Decorates a controller of the web interface: what it returns is sent as JSON.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h2 id="spade.web.api" class="doc doc-heading">
+            <span class="doc doc-object-name doc-module-name">spade.web.api</span>
+
+
+<a href="#spade.web.api" class="headerlink" title="Permanent link">&para;</a></h2>
+
+    <div class="doc doc-contents first">
+
+        <p>The JSON API of the web interface of an agent (under /spade/api), which its pages
+use, and a stream of its events as they happen (Server-Sent Events).</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="spade.web.api.AgentAPI" class="doc doc-heading">
+            <span class="doc doc-object-name doc-class-name">AgentAPI</span>
+
+
+<a href="#spade.web.api.AgentAPI" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">AgentAPI</span><span class="p">(</span><span class="n">agent</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;Agent&lt;/span&gt; (&lt;code&gt;spade.agent.Agent&lt;/code&gt;)" href="../agent/#spade.agent.Agent">Agent</a></span><span class="p">,</span> <span class="n">inspector</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;AgentInspector&lt;/span&gt; (&lt;code&gt;spade.web.introspection.AgentInspector&lt;/code&gt;)" href="#spade.web.introspection.AgentInspector">AgentInspector</a></span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>The JSON API of an agent and the stream of its events.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.api.AgentAPI.close_streams" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">close_streams</span>
+
+
+<a href="#spade.web.api.AgentAPI.close_streams" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">close_streams</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Ends the streams of events (e.g. to stop the web server).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.api.AgentAPI.export_events" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">export_events</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-async"><code>async</code></small>
+  </span>
+
+<a href="#spade.web.api.AgentAPI.export_events" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">export_events</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n"><span title="aiohttp.web.Request">Request</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="aiohttp.web.Response">Response</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Every event kept, as JSON lines (one event per line).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.api.AgentAPI.stream_events" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">stream_events</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-async"><code>async</code></small>
+  </span>
+
+<a href="#spade.web.api.AgentAPI.stream_events" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">stream_events</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n"><span title="aiohttp.web.Request">Request</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="aiohttp.web.StreamResponse">StreamResponse</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The events as they happen (Server-Sent Events). With <code>since</code> (or the
+<code>Last-Event-ID</code> header of a browser that reconnects), the events after that
+one are sent first.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.api.AgentAPI.get_logs" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">get_logs</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-async"><code>async</code></small>
+  </span>
+
+<a href="#spade.web.api.AgentAPI.get_logs" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">get_logs</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n"><span title="aiohttp.web.Request">Request</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="aiohttp.web.Response">Response</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The logs of the agent (<code>log</code> events) and the lowest level captured. Filters:
+<code>level</code> (a name, e.g. <code>WARNING</code>: that level and above), <code>since</code>,
+<code>limit</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.api.AgentAPI.get_messages" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">get_messages</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-async"><code>async</code></small>
+  </span>
+
+<a href="#spade.web.api.AgentAPI.get_messages" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">get_messages</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n"><span title="aiohttp.web.Request">Request</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="aiohttp.web.Response">Response</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The messages sent and received (as events). Filters: <code>with</code> (a JID: the
+messages exchanged with it), <code>thread</code>, <code>behaviour</code> (an id), <code>since</code>,
+<code>limit</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.api.AgentAPI.send_message" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">send_message</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-async"><code>async</code></small>
+  </span>
+
+<a href="#spade.web.api.AgentAPI.send_message" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">send_message</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n"><span title="aiohttp.web.Request">Request</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="aiohttp.web.Response">Response</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Sends a message: <code>{"to", "body", "thread", "metadata"}</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.api.AgentAPI.set_presence" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">set_presence</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-async"><code>async</code></small>
+  </span>
+
+<a href="#spade.web.api.AgentAPI.set_presence" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">set_presence</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n"><span title="aiohttp.web.Request">Request</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="aiohttp.web.Response">Response</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Changes the presence of the agent: <code>{"available", "show", "status", "priority"}</code>.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.api.json_response" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">json_response</span>
+
+
+<a href="#spade.web.api.json_response" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">json_response</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">,</span> <span class="n">status</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">200</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="aiohttp.web.Response">Response</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>A JSON response (any value that is not JSON is written as a string).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.api.json_error" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">json_error</span>
+
+
+<a href="#spade.web.api.json_error" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">json_error</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="n"><span title="type">type</span></span><span class="p">[</span><span class="n"><span title="aiohttp.web.HTTPException">HTTPException</span></span><span class="p">],</span> <span class="n">text</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="aiohttp.web.HTTPException">HTTPException</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>An HTTP error whose body is <code>{"error": text}</code>, to raise from a controller.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.api.action" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">action</span>
+
+
+<a href="#spade.web.api.action" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">action</span><span class="p">(</span><span class="n">controller</span><span class="p">:</span> <span class="n"><span title="spade.web.api.Controller">Controller</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="spade.web.api.Controller">Controller</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Decorates a controller that changes the agent: it only accepts JSON requests from
+pages of the same site. A page of another site cannot send a JSON request without
+the permission of the server (CORS), which it does not give.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.api.require_alive" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">require_alive</span>
+
+
+<a href="#spade.web.api.require_alive" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">require_alive</span><span class="p">(</span><span class="n">agent</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;Agent&lt;/span&gt; (&lt;code&gt;spade.agent.Agent&lt;/code&gt;)" href="../agent/#spade.agent.Agent">Agent</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Raises an error 409 (as JSON) if the agent is not started.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.api.json_body" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">json_body</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-async"><code>async</code></small>
+  </span>
+
+<a href="#spade.web.api.json_body" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">json_body</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n"><span title="aiohttp.web.Request">Request</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The JSON object of the body of a request (an error 400 if it is not one).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h2 id="spade.web.introspection" class="doc doc-heading">
+            <span class="doc doc-object-name doc-module-name">spade.web.introspection</span>
+
+
+<a href="#spade.web.introspection" class="headerlink" title="Permanent link">&para;</a></h2>
+
+    <div class="doc doc-contents first">
+
+        <p>What the web interface shows of an agent: its state as dicts that can be sent as JSON.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="spade.web.introspection.AgentInspector" class="doc doc-heading">
+            <span class="doc doc-object-name doc-class-name">AgentInspector</span>
+
+
+<a href="#spade.web.introspection.AgentInspector" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">AgentInspector</span><span class="p">(</span><span class="n">agent</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;Agent&lt;/span&gt; (&lt;code&gt;spade.agent.Agent&lt;/code&gt;)" href="../agent/#spade.agent.Agent">Agent</a></span><span class="p">,</span> <span class="n">max_ended</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">100</span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>The state of an agent for the web interface: its summary, behaviours and contacts.</p>
+<p>It remembers the last behaviours that ended (the agent forgets them), to keep
+showing them.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.introspection.AgentInspector.listen" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">listen</span>
+
+
+<a href="#spade.web.introspection.AgentInspector.listen" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">listen</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Starts remembering the behaviours that end.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.introspection.AgentInspector.behaviours" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">behaviours</span>
+
+
+<a href="#spade.web.introspection.AgentInspector.behaviours" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">behaviours</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The behaviours of the agent, and then the ones that ended.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.introspection.AgentInspector.contacts" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">contacts</span>
+
+
+<a href="#spade.web.introspection.AgentInspector.contacts" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">contacts</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Every contact of the roster (subscribed or not).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.introspection.template_summary" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">template_summary</span>
+
+
+<a href="#spade.web.introspection.template_summary" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">template_summary</span><span class="p">(</span><span class="n">template</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;BaseTemplate&lt;/span&gt; (&lt;code&gt;spade.template.BaseTemplate&lt;/code&gt;)" href="../template/#spade.template.BaseTemplate">BaseTemplate</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="str">str</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>A template as people read it: only what it checks, e.g.
+<code>performative=request AND sender=bob@localhost</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.introspection.behaviour_status" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">behaviour_status</span>
+
+
+<a href="#spade.web.introspection.behaviour_status" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">behaviour_status</span><span class="p">(</span><span class="n">behaviour</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;Behaviour&lt;/span&gt; (&lt;code&gt;spade.behaviour.Behaviour&lt;/code&gt;)" href="../behaviour/#spade.behaviour.Behaviour">Behaviour</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="str">str</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>running, killed, done or waiting (added, but its agent is not started).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.introspection.behaviour_info" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">behaviour_info</span>
+
+
+<a href="#spade.web.introspection.behaviour_info" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">behaviour_info</span><span class="p">(</span><span class="n">behaviour</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;Behaviour&lt;/span&gt; (&lt;code&gt;spade.behaviour.Behaviour&lt;/code&gt;)" href="../behaviour/#spade.behaviour.Behaviour">Behaviour</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Everything the web interface shows of a behaviour.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.introspection.barrier_info" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">barrier_info</span>
+
+
+<a href="#spade.web.introspection.barrier_info" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">barrier_info</span><span class="p">(</span><span class="n">agent</span><span class="p">:</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The barrier of the agent (see <code>start(barrier=...)</code>), or None.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h2 id="spade.web.extensions" class="doc doc-heading">
+            <span class="doc doc-object-name doc-module-name">spade.web.extensions</span>
+
+
+<a href="#spade.web.extensions" class="headerlink" title="Permanent link">&para;</a></h2>
+
+    <div class="doc doc-contents first">
+
+        <p>Extensions of the web interface of an agent: the pages, JSON endpoints, panels and
+events that a plugin (e.g. BDI or LLM agents) adds to the pages of the agent.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="spade.web.extensions.WebExtension" class="doc doc-heading">
+            <span class="doc doc-object-name doc-class-name">WebExtension</span>
+
+
+<a href="#spade.web.extensions.WebExtension" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">WebExtension</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">icon</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'dot'</span><span class="p">,</span> <span class="n">static_path</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><span title="pathlib.Path">Path</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">module</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">page</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">version</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>An extension of the web interface of an agent, added with
+<code>agent.web.add_extension(extension)</code> before the web server starts.</p>
+<p>An extension has:</p>
+<ul>
+<li>a <code>name</code> (lowercase letters, digits, <code>-</code> and <code>_</code>), its <code>title</code> and
+  <code>icon</code> (the name of an icon of SPADE) in the menu;</li>
+<li>optionally a <code>static_path</code>: a directory served at
+  <code>/spade/ext/&lt;name&gt;/static/</code>;</li>
+<li>optionally a <code>module</code>: a JavaScript module (a path in <code>static_path</code>) that
+  every page of the agent imports. It can export <code>setup(spade)</code>, to describe its
+  events and add panels to the pages of SPADE, and <code>Page</code>, the component of its
+  own page, <code>/spade/ext/&lt;name&gt;/</code>, shown in the menu (with <code>page=True</code>);</li>
+<li>the routes of its JSON API, added by <code>routes(router)</code>: override it;</li>
+<li>a <code>version</code>, which changes the URL of its module when it changes (so browsers
+  do not use an old copy).</li>
+</ul>
+<p>The module imports the user interface of SPADE from <code>spade/</code>, e.g.
+<code>import { html, useResource } from "spade/lib.js"</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h4 id="spade.web.extensions.WebExtension.url" class="doc doc-heading">
+            <span class="doc doc-object-name doc-attribute-name">url</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#spade.web.extensions.WebExtension.url" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">url</span><span class="p">:</span> <span class="n"><span title="str">str</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The path of the page of the extension.</p>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h4 id="spade.web.extensions.WebExtension.static_url" class="doc doc-heading">
+            <span class="doc doc-object-name doc-attribute-name">static_url</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#spade.web.extensions.WebExtension.static_url" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">static_url</span><span class="p">:</span> <span class="n"><span title="str">str</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The path where the files of <code>static_path</code> are served.</p>
+
+    </div>
+
+</div>
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.extensions.WebExtension.attach" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">attach</span>
+
+
+<a href="#spade.web.extensions.WebExtension.attach" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">attach</span><span class="p">(</span><span class="n">agent</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;Agent&lt;/span&gt; (&lt;code&gt;spade.agent.Agent&lt;/code&gt;)" href="../agent/#spade.agent.Agent">Agent</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Called when the extension is added to the web interface of <code>agent</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.extensions.WebExtension.routes" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">routes</span>
+
+
+<a href="#spade.web.extensions.WebExtension.routes" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">routes</span><span class="p">(</span><span class="n">router</span><span class="p">:</span> <span class="n"><span title="aiohttp.web.UrlDispatcher">UrlDispatcher</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Adds the routes of the extension (e.g. its JSON API, under
+<code>/spade/api/&lt;name&gt;</code>). Override it.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.extensions.WebExtension.describe" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">describe</span>
+
+
+<a href="#spade.web.extensions.WebExtension.describe" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">describe</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>What the pages need to know about the extension.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h2 id="spade.web.auth" class="doc doc-heading">
+            <span class="doc doc-object-name doc-module-name">spade.web.auth</span>
+
+
+<a href="#spade.web.auth" class="headerlink" title="Permanent link">&para;</a></h2>
+
+    <div class="doc doc-contents first">
+
+        <p>The optional access token of a web interface. With a token, the pages of SPADE need
+it: in the web interface of an agent, every request under <code>/spade</code> (pages, API and
+extensions); in the view of the whole process, every request. The pages of the
+application of the agent (its own routes, outside <code>/spade</code>) stay public: a
+controller that wants the token too checks it with <code>agent.web.auth.allowed(request)</code>.</p>
+<p>The browser sends it in a cookie, set by the login page (or by opening the address
+with <code>?token=...</code>, which the server prints when it starts). Other programs send it
+in the header <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="spade.web.auth.TokenAuth" class="doc doc-heading">
+            <span class="doc doc-object-name doc-class-name">TokenAuth</span>
+
+
+<a href="#spade.web.auth.TokenAuth" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">TokenAuth</span><span class="p">(</span><span class="n">title</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'This web interface'</span><span class="p">,</span> <span class="n">prefix</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>The middleware that checks the token of a web interface (if it has one), and its
+login page (<code>/spade/login</code>).</p>
+<p>With <code>prefix</code> (e.g. <code>"/spade"</code>), only the paths under it need the token; without
+it, every path.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.auth.TokenAuth.protects" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">protects</span>
+
+
+<a href="#spade.web.auth.TokenAuth.protects" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">protects</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="bool">bool</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Whether the requests to <code>path</code> need the token (if there is one).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.auth.TokenAuth.configure" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">configure</span>
+
+
+<a href="#spade.web.auth.TokenAuth.configure" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">configure</span><span class="p">(</span><span class="n">token</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><span title="bool">bool</span></span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Sets the token (see <code>resolve_token()</code>) of the server listening on <code>port</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.auth.TokenAuth.allowed" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">allowed</span>
+
+
+<a href="#spade.web.auth.TokenAuth.allowed" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">allowed</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n"><span title="aiohttp.web.Request">Request</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="bool">bool</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Whether a request has the token (or no token is needed).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.auth.resolve_token" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">resolve_token</span>
+
+
+<a href="#spade.web.auth.resolve_token" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">resolve_token</span><span class="p">(</span><span class="n">token</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><span title="bool">bool</span></span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The token of a web interface: <code>token</code> itself, a new random one if it is True,
+none if it is False, or the variable <code>SPADE_WEB_TOKEN</code> if it is None.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.auth.is_local" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">is_local</span>
+
+
+<a href="#spade.web.auth.is_local" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">is_local</span><span class="p">(</span><span class="n">hostname</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="bool">bool</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Whether a web server listening on <code>hostname</code> is only reachable from this host.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h2 id="spade.web.system" class="doc doc-heading">
+            <span class="doc doc-object-name doc-module-name">spade.web.system</span>
+
+
+<a href="#spade.web.system" class="headerlink" title="Permanent link">&para;</a></h2>
+
+    <div class="doc doc-contents first">
+
+        <p>The view of the whole process (the container): every agent of the process, a graph
+of who talks to whom, the events and logs of all of them together, the conversations
+between them and, if the process runs the XMPP server, the clients connected to it.</p>
+<p>It is one web server for the whole process, apart from the web interface of each
+agent (which an agent still has if it starts it)::</p>
+<div class="highlight"><pre><span></span><code>spade.run(main(), web=10000)          # or web={"port": 10000, "token": True}
+spade run --web 10000                 # the XMPP server and its clients
+</code></pre></div>
+<p>or, in a program that does not use <code>spade.run()</code>::</p>
+<div class="highlight"><pre><span></span><code>system = SystemWeb()
+await system.start(port=10000)
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="spade.web.system.SystemEvent" class="doc doc-heading">
+            <span class="doc doc-object-name doc-class-name">SystemEvent</span>
+
+
+<a href="#spade.web.system.SystemEvent" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">SystemEvent</span><span class="p">(</span><span class="nb">id</span><span class="p">:</span> <span class="n"><span title="int">int</span></span><span class="p">,</span> <span class="n">agent</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">event</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;Event&lt;/span&gt; (&lt;code&gt;spade.events.Event&lt;/code&gt;)" href="../events/#spade.events.Event">Event</a></span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>An event of an agent (or of the process: <code>agent</code> is None), numbered in the view.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="spade.web.system.SystemMonitor" class="doc doc-heading">
+            <span class="doc doc-object-name doc-class-name">SystemMonitor</span>
+
+
+<a href="#spade.web.system.SystemMonitor" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">SystemMonitor</span><span class="p">(</span><span class="n">container</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;Container&lt;/span&gt; (&lt;code&gt;spade.container.Container&lt;/code&gt;)" href="../container/#spade.container.Container">Container</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="n"><span title="spade.web.system.DEFAULT_SIZE">DEFAULT_SIZE</span></span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Follows the events of every agent of the container (and of the process): it keeps
+the last <code>size</code> of them, counts the messages between each pair of agents and
+sends the new events to its subscriptions.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.system.SystemMonitor.list" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">list</span>
+
+
+<a href="#spade.web.system.SystemMonitor.list" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">list</span><span class="p">(</span><span class="n">since</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">kinds</span><span class="p">:</span> <span class="n"><span title="collections.abc.Iterable">Iterable</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">agent</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">each</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;list&lt;/span&gt; (&lt;code&gt;spade.web.system.SystemMonitor.list&lt;/code&gt;)" href="#spade.web.system.SystemMonitor.list">list</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;SystemEvent&lt;/span&gt; (&lt;code&gt;spade.web.system.SystemEvent&lt;/code&gt;)" href="#spade.web.system.SystemEvent">SystemEvent</a></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The events kept, oldest first (<code>each</code>: the last ones of each family).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.system.SystemMonitor.barriers" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">barriers</span>
+
+
+<a href="#spade.web.system.SystemMonitor.barriers" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">barriers</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="builtins.list">list</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The barriers of the agents of the process, with who waits for whom.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="spade.web.system.SystemWeb" class="doc doc-heading">
+            <span class="doc doc-object-name doc-class-name">SystemWeb</span>
+
+
+<a href="#spade.web.system.SystemWeb" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">SystemWeb</span><span class="p">(</span><span class="n">container</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;Container&lt;/span&gt; (&lt;code&gt;spade.container.Container&lt;/code&gt;)" href="../container/#spade.container.Container">Container</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">xmpp_server</span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="n"><span title="spade.web.system.DEFAULT_SIZE">DEFAULT_SIZE</span></span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>The web server of the view of the whole process (see the module): pages at <code>/</code>,
+JSON API at <code>/api/</code>.</p>
+
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>container</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;Container&lt;/span&gt; (&lt;code&gt;spade.container.Container&lt;/code&gt;)" href="../container/#spade.container.Container">Container</a> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the container whose agents are shown (the one of the process).</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>xmpp_server</code>
+            </td>
+            <td>
+                  <code><span title="dict">dict</span>[<span title="str">str</span>, <span title="typing.Any">Any</span>] | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if the process runs the XMPP server, its host and ports
+(<code>{"host": ..., "client_port": ...}</code>): its clients are shown.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>size</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>how many events of all the agents are kept.</p>
+              </div>
+            </td>
+            <td>
+                  <code><span title="spade.web.system.DEFAULT_SIZE">DEFAULT_SIZE</span></code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="spade.web.system.SystemWeb.start" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">start</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-async"><code>async</code></small>
+  </span>
+
+<a href="#spade.web.system.SystemWeb.start" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">start</span><span class="p">(</span><span class="n">hostname</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">10000</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><span title="bool">bool</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">log_level</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">|</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">trace_url</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Starts the web server of the view (in the running event loop).</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>hostname</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the host name to listen from (<code>localhost</code> by default).</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>port</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the port to listen from.</p>
+              </div>
+            </td>
+            <td>
+                  <code>10000</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>token</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span> | <span title="bool">bool</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the access token (see <code>WebApp.start()</code>).</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>log_level</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span> | <span title="str">str</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the lowest level of the logs shown (see <code>spade.logs.install()</code>).</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>trace_url</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the address of a trace, with <code>{trace_id}</code> (see
+<code>WebApp.start()</code>).</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.web.system.xmpp_clients" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xmpp_clients</span>
+
+
+<a href="#spade.web.system.xmpp_clients" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">xmpp_clients</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The clients connected to the XMPP server of this process (PyJabber), or None if
+it does not run one.</p>
 
 
     </div>
