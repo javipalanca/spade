@@ -393,3 +393,38 @@ def test_template_summary():
     assert template_summary((inform | sender) & ~inform) == (
         "(performative=inform OR sender=a@server AND thread=t) AND NOT performative=inform"
     )
+
+
+async def test_logs_of_the_agent(aiohttp_client):
+    import logging
+
+    from spade import logs
+
+    agent, client = await _client(aiohttp_client)
+    agent.events.publish(logs.LOG, level="INFO", levelno=20, logger="x", text="a")
+    agent.events.publish(logs.LOG, level="ERROR", levelno=40, logger="x", text="b")
+
+    data = await (await client.get("/spade/api/logs")).json()
+    assert [e["data"]["text"] for e in data["events"]] == ["a", "b"]
+    assert data["level"] == logging.getLevelName(
+        logging.getLogger().getEffectiveLevel()
+    )
+    data = await (await client.get("/spade/api/logs?level=warning")).json()
+    assert [e["data"]["text"] for e in data["events"]] == ["b"]
+    assert (await client.get("/spade/api/logs?level=loud")).status == 400
+
+    response = await client.get("/spade/logs/")
+    assert response.status == 200
+    assert '"page": "logs"' in await response.text()
+    await agent.stop()
+
+
+async def test_the_pages_have_the_address_of_the_traces(aiohttp_client, monkeypatch):
+    monkeypatch.setenv("SPADE_TRACE_URL", "http://jaeger/trace/{trace_id}")
+    agent, client = await _client(aiohttp_client)
+    text = await (await client.get("/spade/")).text()
+    assert '"trace_url": "http://jaeger/trace/{trace_id}"' in text
+    agent.web.dashboard.trace_url = "http://tempo/{trace_id}"
+    text = await (await client.get("/spade/")).text()
+    assert '"trace_url": "http://tempo/{trace_id}"' in text
+    await agent.stop()

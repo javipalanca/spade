@@ -44,6 +44,12 @@ dev = [
     "pytest-aiohttp==1.1.1",
     "factory-boy==3.3.3",
     "click==8.5.1",
+    "opentelemetry-api==1.46.1",
+    "opentelemetry-sdk==1.46.1",
+]
+otel = [
+    "opentelemetry-api>=1.20",
+    "opentelemetry-sdk>=1.20",
 ]
 docs = [
     "mkdocs==1.6.1",

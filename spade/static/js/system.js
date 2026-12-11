@@ -1,0 +1,475 @@
+// The view of the whole process: its agents, the graph of who talks to whom, the
+// events, conversations and logs of all of them, and the XMPP server.
+import {
+  html, render, useState, useEffect, useMemo, useCallback, api, BOOT, STATIC, bare, local,
+  hue, duration, timeAgo, clock, dateTime, truncate, presenceLabel, useTick, performative,
+} from "./lib.js";
+import {
+  Icon, Avatar, Badge, Card, Empty, Loading, ErrorBox, Stat, StatusBadge, KindBadge,
+  KeyValues, Drawer, PresenceDot, describeEvent, EventDetail, MessageDetail, mountToasts, run,
+} from "./ui.js";
+import { SequenceDiagram } from "./diagrams.js";
+import { LogList } from "./logs.js";
+
+// The events of every agent, live
+
+const MAX_EVENTS = 8000;
+const store = { events: [], lastId: 0, status: "connecting", listeners: new Set() };
+
+function notify(batch) {
+  for (const listener of store.listeners) listener(batch);
+}
+
+function setStatus(status) {
+  store.status = status;
+  const badge = document.querySelector("[data-live]");
+  if (badge) {
+    badge.textContent = { live: "Live", connecting: "Connecting…", reconnecting: "Reconnecting…", offline: "Offline" }[status];
+    badge.className = "live " + (status === "live" ? "on" : status === "offline" ? "off" : "");
+  }
+}
+
+let pending = [];
+let timer = null;
+function flush() {
+  timer = null;
+  const batch = pending;
+  pending = [];
+  store.events.push(...batch);
+  if (store.events.length > MAX_EVENTS) store.events = store.events.slice(-MAX_EVENTS);
+  notify(batch);
+}
+
+async function startStore() {
+  try {
+    const result = await api.get("/api/events?each=2000");
+    store.events = result.events;
+    store.lastId = result.last_id;
+    notify(Object.assign(result.events.slice(), { initial: true }));
+  } catch (e) {
+    setStatus("offline");
+  }
+  connect();
+}
+
+function connect() {
+  const source = new EventSource(`/api/events/stream?since=${store.lastId}`);
+  source.onopen = () => setStatus("live");
+  source.onerror = () => {
+    if (source.readyState === EventSource.CLOSED) {
+      setStatus("offline");
+      setTimeout(connect, 3000);
+    } else setStatus("reconnecting");
+  };
+  source.onmessage = (message) => {
+    const event = JSON.parse(message.data);
+    if (event.id <= store.lastId) return;
+    store.lastId = event.id;
+    pending.push(event);
+    if (!timer) timer = setTimeout(flush, 80);
+  };
+}
+
+function useStore() {
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    const listener = () => setVersion((v) => v + 1);
+    store.listeners.add(listener);
+    return () => store.listeners.delete(listener);
+  }, []);
+  return store;
+}
+
+/** The JSON of an URL, loaded again when events of these families arrive (at most every 500 ms). */
+function useApi(url, families = null, interval = 0) {
+  const [state, setState] = useState({ data: null, error: null });
+  const load = useCallback(() => api.get(url).then(
+    (data) => setState({ data, error: null }),
+    (error) => setState((s) => ({ ...s, error })),
+  ), [url]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!families) return undefined;
+    let pendingLoad = null;
+    const listener = (batch) => {
+      if (batch.initial || pendingLoad) return;
+      if (batch.some((e) => families.includes(e.kind.split(".")[0]))) {
+        pendingLoad = setTimeout(() => { pendingLoad = null; load(); }, 500);
+      }
+    };
+    store.listeners.add(listener);
+    return () => { store.listeners.delete(listener); clearTimeout(pendingLoad); };
+  }, [load]);
+  useEffect(() => {
+    if (!interval) return undefined;
+    const t = setInterval(() => !document.hidden && load(), interval);
+    return () => clearInterval(t);
+  }, [load, interval]);
+  return { ...state, reload: load };
+}
+
+// The graph of who talks to whom
+
+const RECENT_MS = 2500;
+
+function Graph({ graph, agents, onSelect }) {
+  useTick(1000);
+  const nodes = graph.nodes;
+  const size = Math.max(460, Math.min(680, 260 + nodes.length * 36));
+  const center = size / 2;
+  const radius = nodes.length <= 1 ? 0 : size / 2 - 95;
+  const position = new Map(nodes.map((n, i) => {
+    const angle = (2 * Math.PI * i) / nodes.length - Math.PI / 2;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    // the name outside the circle, away from the arrows
+    const label = nodes.length <= 1
+      ? { x: center, y: center + 44, anchor: "middle" }
+      : { x: center + (radius + 36) * cos, y: center + (radius + 36) * sin + 4 + (sin > 0.3 ? 8 : 0), anchor: Math.abs(cos) < 0.3 ? "middle" : cos > 0 ? "start" : "end" };
+    return [n.jid, { x: center + radius * cos, y: center + radius * sin, label }];
+  }));
+  const byJid = new Map(agents.map((a) => [a.jid, a]));
+  const max = Math.max(1, ...graph.edges.map((e) => e.count));
+  const pairs = new Set(graph.edges.map((e) => `${e.source}|${e.dest}`));
+  const now = Date.now();
+  if (!nodes.length) return html`<${Empty} icon="activity" title="No agents yet">The agents of the process appear here when they start.<//>`;
+  return html`<div class="graph">
+    <svg viewBox=${`0 0 ${size} ${size}`} width="100%" style=${`max-width:${size}px`} role="img" aria-label="Who talks to whom">
+      <defs>${[["graph-arrow", "var(--border-strong)"], ["graph-arrow-recent", "var(--accent)"]].map(([id, color]) => html`
+        <marker id=${id} viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" style=${`fill:${color}`} /></marker>`)}</defs>
+      ${graph.edges.map((edge) => {
+        const a = position.get(edge.source);
+        const b = position.get(edge.dest);
+        if (!a || !b) return null;
+        const recent = edge.last && now - new Date(edge.last).getTime() < RECENT_MS;
+        const width = 1.2 + 4 * Math.log2(1 + edge.count) / Math.log2(1 + max);
+        if (edge.source === edge.dest) {
+          return html`<g class=${`edge ${recent ? "recent" : ""}`} key=${edge.source + "|self"}>
+            <path d=${`M${a.x - 8},${a.y - 26} c-30,-50 46,-50 16,0`} style=${`stroke-width:${width}`} marker-end=${recent ? "url(#graph-arrow-recent)" : "url(#graph-arrow)"} />
+            <text x=${a.x} y=${a.y - 66} text-anchor="middle">${edge.count}</text></g>`;
+        }
+        // two agents that talk both ways: each arrow is curved to its side
+        const both = pairs.has(`${edge.dest}|${edge.source}`);
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const length = Math.hypot(dx, dy) || 1;
+        const ux = dx / length;
+        const uy = dy / length;
+        const start = { x: a.x + ux * 28, y: a.y + uy * 28 };
+        const end = { x: b.x - ux * 30, y: b.y - uy * 30 };
+        const bend = both ? 26 : 0;
+        const mid = { x: (start.x + end.x) / 2 - uy * bend, y: (start.y + end.y) / 2 + ux * bend };
+        return html`<g class=${`edge ${recent ? "recent" : ""}`} key=${edge.source + "|" + edge.dest}>
+          <path d=${`M${start.x},${start.y} Q${mid.x},${mid.y} ${end.x},${end.y}`} style=${`stroke-width:${width}`} marker-end=${recent ? "url(#graph-arrow-recent)" : "url(#graph-arrow)"} />
+          <text x=${(start.x + 2 * mid.x + end.x) / 4} y=${(start.y + 2 * mid.y + end.y) / 4 - 5} text-anchor="middle">${edge.count}</text>
+          <title>${`${edge.source} → ${edge.dest}: ${edge.count} messages`}</title>
+        </g>`;
+      })}
+      ${nodes.map((node) => {
+        const p = position.get(node.jid);
+        const agent = byJid.get(node.jid);
+        const h = hue(node.jid);
+        const alive = agent && agent.alive;
+        return html`<g class=${`node ${node.local ? "" : "external"} ${agent && !alive ? "stopped" : ""}`} key=${node.jid}
+            onClick=${() => agent && onSelect(node.jid)} style=${agent ? "cursor:pointer" : ""}>
+          <circle cx=${p.x} cy=${p.y} r="24" style=${node.local ? `fill:hsl(${h} 62% 52%)` : ""} />
+          <text class="initials" x=${p.x} y=${p.y + 4} text-anchor="middle">${local(node.jid).slice(0, 2)}</text>
+          <text class="name" x=${p.label.x} y=${p.label.y} text-anchor=${p.label.anchor}>${truncate(local(node.jid), 18)}</text>
+          ${agent && html`<circle class=${`presence tone-dot ${alive ? (agent.presence.type === "available" ? "ok" : "off") : "off"}`} cx=${p.x + 17} cy=${p.y + 17} r="6" />`}
+          <title>${node.jid}${node.local ? "" : " (not in this process)"}</title>
+        </g>`;
+      })}
+    </svg>
+    <div class="legend">
+      <span><i style="background:var(--accent)"></i>agent of this process</span>
+      <span><i style="border:1.5px dashed var(--muted)"></i>agent of another process</span>
+      <span>The width of an arrow grows with its messages; the recent ones glow</span>
+    </div>
+  </div>`;
+}
+
+// Agents
+
+function AgentCard({ agent, onSelect }) {
+  return html`<div class=${`card agent-card ${agent.alive ? "" : "stopped"}`} onClick=${() => onSelect(agent.jid)}>
+    <div class="row">
+      <${Avatar} jid=${agent.jid} presence=${agent.alive ? agent.presence : undefined} />
+      <div class="grow" style="min-width:0">
+        <div class="row"><b class="ellipsis">${agent.name}</b><${Badge} tone="accent">${agent.class}<//></div>
+        <div class="mono muted small ellipsis">${agent.jid}</div>
+      </div>
+      ${agent.alive ? html`<${Badge} tone="ok">alive<//>` : html`<${Badge} tone="danger">stopped<//>`}
+    </div>
+    <div class="agent-stats">
+      <span title="Behaviours running / total"><${Icon} name="behaviour" size="sm" /> ${agent.behaviours.running}/${agent.behaviours.total}</span>
+      <span title="Messages sent"><${Icon} name="out" size="sm" /> ${agent.messages.sent}</span>
+      <span title="Messages received"><${Icon} name="in" size="sm" /> ${agent.messages.received}</span>
+      ${agent.messages.unmatched > 0 && html`<span title="Messages that no behaviour accepted" class="warn"><${Icon} name="alert" size="sm" /> ${agent.messages.unmatched}</span>`}
+      <span title="Contacts available / subscribed"><${Icon} name="presence" size="sm" /> ${agent.contacts.available}/${agent.contacts.total}</span>
+    </div>
+    <div class="row wrap">
+      ${agent.plugins.map((p) => html`<${Badge} tone="violet">${p}<//>`)}
+      <span class="grow"></span>
+      ${agent.web && html`<a class="btn sm" href=${agent.web} target="_blank" rel="noopener" onClick=${(e) => e.stopPropagation()}><${Icon} name="link" size="sm" /> Web</a>`}
+    </div>
+  </div>`;
+}
+
+function AgentDrawer({ jid, onClose }) {
+  const { data, error } = useApi(`/api/agents/${encodeURIComponent(jid)}`, ["agent", "behaviour", "presence"]);
+  const stop = () => confirm(`Stop the agent ${jid}?`) && run(api.post(`/api/agents/${encodeURIComponent(jid)}/stop`), `${jid} is stopping`);
+  const agent = data && data.agent;
+  return html`<${Drawer} title=${html`<span class="row"><${Avatar} jid=${jid} size="sm" /> ${local(jid)}</span>`} onClose=${onClose}
+      footer=${agent && html`
+        ${agent.web && html`<a class="btn" href=${agent.web} target="_blank" rel="noopener"><${Icon} name="link" /> Open its web</a>`}
+        ${agent.alive && html`<button class="btn danger" onClick=${stop}><${Icon} name="power" /> Stop</button>`}`}>
+    ${error && html`<${ErrorBox} error=${error} />`}
+    ${!data && !error && html`<${Loading} />`}
+    ${agent && html`
+      <${KeyValues} items=${[
+        ["JID", html`<span class="mono">${agent.jid}</span>`],
+        ["Class", agent.class],
+        ["State", agent.alive ? html`<${Badge} tone="ok">alive<//> up ${duration(agent.uptime)}` : html`<${Badge} tone="danger">stopped<//>`],
+        ["Presence", html`<${PresenceDot} presence=${agent.presence} /> ${presenceLabel(agent.presence)}${agent.presence.status ? ` — “${agent.presence.status}”` : ""}`],
+        ["Messages", `${agent.messages.sent} sent · ${agent.messages.received} received · ${agent.messages.unmatched} unmatched`],
+        ["Plugins", agent.plugins.length ? agent.plugins.join(", ") : "—"],
+        ["Web", agent.web ? html`<a href=${agent.web} target="_blank" rel="noopener">${agent.web}</a>` : html`<span class="muted">not started (<code>agent.web.start()</code>)</span>`],
+      ]} />
+      ${agent.doc && html`<div class="small">${agent.doc}</div>`}
+      <div>
+        <div class="section-title">Behaviours</div>
+        ${data.behaviours.length === 0 ? html`<div class="muted small">No behaviours.</div>` : html`<table class="table compact">
+          <tbody>${data.behaviours.map((b) => html`<tr key=${b.id}>
+            <td><b>${b.class}</b> <${KindBadge} kind=${b.kind} />${b.fsm && html`<div class="small muted">state <b>${b.fsm.current || "—"}</b></div>`}</td>
+            <td><${StatusBadge} status=${b.status} /></td>
+            <td>${b.mailbox ? html`<${Badge} tone="warn">${b.mailbox}<//>` : ""}</td>
+          </tr>`)}</tbody></table>`}
+      </div>
+      <div>
+        <div class="section-title">Contacts</div>
+        ${data.contacts.length === 0 ? html`<div class="muted small">No contacts.</div>` : html`<ul class="plain-list">
+          ${data.contacts.map((c) => html`<li class="row"><${PresenceDot} presence=${c.presence} /> <span class="mono small">${c.jid}</span>
+            <span class="muted small">${c.subscription}</span></li>`)}</ul>`}
+      </div>`}
+  <//>`;
+}
+
+// Events of every agent
+
+const FEEDS = [
+  ["", "All", null],
+  ["message", "Messages", ["message"]],
+  ["behaviour", "Behaviours", ["behaviour"]],
+  ["presence", "Presence", ["presence"]],
+  ["agent", "Agents", ["agent"]],
+  ["other", "Other", "other"],
+];
+const BUILTIN = ["agent", "message", "behaviour", "presence", "log"];
+const family = (kind) => kind.split(".")[0];
+
+function Timeline({ events, agents, onSelectAgent }) {
+  const [feed, setFeed] = useState("");
+  const [agent, setAgent] = useState("");
+  const [selected, setSelected] = useState(null);
+  const [shown, setShown] = useState(200);
+  const kinds = FEEDS.find((f) => f[0] === feed)[2];
+  const list = useMemo(() => {
+    const result = [];
+    for (let i = events.length - 1; i >= 0; i--) {
+      const e = events[i];
+      const f = family(e.kind);
+      if (f === "log" && (feed || (e.data.levelno || 0) < 30)) continue;
+      if (kinds === "other" ? BUILTIN.includes(f) : kinds && !kinds.includes(f)) continue;
+      if (agent && e.agent !== agent) continue;
+      result.push(e);
+    }
+    return result;
+  }, [events.length, store.lastId, feed, agent]);
+  return html`<section class="card">
+    <div class="toolbar">
+      <div class="segmented">${FEEDS.map(([key, label]) => html`<button class=${feed === key ? "active" : ""} onClick=${() => setFeed(key)}>${label}</button>`)}</div>
+      <select class="input" value=${agent} onChange=${(e) => setAgent(e.target.value)} aria-label="Agent">
+        <option value="">Every agent</option>
+        ${agents.map((a) => html`<option value=${a.jid}>${a.jid}</option>`)}
+      </select>
+      <span class="grow"></span>
+      <span class="muted small">${list.length} events</span>
+      <a class="btn sm" href="/api/events/export" title="Download every event as JSON lines"><${Icon} name="download" size="sm" /> Export</a>
+    </div>
+    ${list.length === 0 ? html`<${Empty} icon="activity" title="No events">The events of the agents appear here as they happen.<//>`
+      : html`<div>${list.slice(0, shown).map((e) => {
+          const { icon, tone, text } = describeEvent(e);
+          return html`<div class="event clickable system-event" key=${e.id} onClick=${() => setSelected(e)}>
+            <span class=${`chip tone-${tone}`}><${Icon} name=${icon} /></span>
+            <button class="agent-chip mono" onClick=${(ev) => { ev.stopPropagation(); e.agent && onSelectAgent(e.agent); }}
+                title=${e.agent || "the process"}>${e.agent ? local(e.agent) : "process"}</button>
+            <div class="text">${text}</div>
+            <span class="when" title=${dateTime(e.time)}>${clock(e.time, false)}</span>
+          </div>`;
+        })}
+        ${list.length > shown && html`<div class="card-footer" style="text-align:center"><button class="btn sm" onClick=${() => setShown(shown + 200)}>Show more</button></div>`}
+      </div>`}
+    ${selected && (selected.data.message
+      ? html`<${MessageDetail} event=${selected} onClose=${() => setSelected(null)} />`
+      : html`<${EventDetail} event=${selected} onClose=${() => setSelected(null)} />`)}
+  </section>`;
+}
+
+// Conversations between the agents: each message once (when it is sent, or when an
+// agent of the process receives it from another process)
+
+function messagesOnce(events, local) {
+  return events.filter((e) => {
+    if (e.kind === "message.sent") return true;
+    if (e.kind === "message.received" || e.kind === "message.unmatched") {
+      const sender = bare((e.data.message || {}).sender);
+      return !local.has(sender);
+    }
+    return false;
+  });
+}
+
+function Conversations({ events, agents }) {
+  const localJids = useMemo(() => new Set(agents.map((a) => a.jid)), [agents]);
+  const messages = useMemo(() => messagesOnce(events, localJids), [events.length, store.lastId, localJids]);
+  const conversations = useMemo(() => {
+    const map = new Map();
+    for (const e of messages) {
+      const m = e.data.message || {};
+      const key = m.thread ? "thread:" + m.thread : "pair:" + [bare(m.sender), bare(m.to)].sort().join("|");
+      if (!map.has(key)) map.set(key, { key, thread: m.thread, events: [], agents: new Set() });
+      const c = map.get(key);
+      c.events.push(e);
+      c.agents.add(bare(m.sender));
+      c.agents.add(bare(m.to));
+    }
+    return [...map.values()].sort((a, b) => b.events[b.events.length - 1].id - a.events[a.events.length - 1].id);
+  }, [messages.length]);
+  const [key, setKey] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const current = conversations.find((c) => c.key === key) || conversations[0];
+  if (!conversations.length) return html`<section class="card"><${Empty} icon="sequence" title="No conversations yet">The messages between the agents appear here as sequence diagrams.<//></section>`;
+  return html`<section class="card"><div class="grid" style="grid-template-columns: 300px minmax(0, 1fr); gap: 0">
+    <ul class="list scroll" style="max-height: 70vh; border-right: 1px solid var(--border)">
+      ${conversations.map((c) => {
+        const last = c.events[c.events.length - 1];
+        const perfs = [...new Set(c.events.map((e) => performative(e.data.message)).filter(Boolean))];
+        return html`<li key=${c.key}>
+          <div class=${`item clickable ${current === c ? "selected" : ""}`} onClick=${() => setKey(c.key)}>
+            <div class="grow" style="min-width:0">
+              <div class="row"><b class="ellipsis grow">${c.thread ? truncate(c.thread, 26) : "No thread"}</b><${Badge}>${c.events.length}<//></div>
+              <div class="small muted ellipsis">${[...c.agents].filter(Boolean).map(local).join(" · ")}</div>
+              <div class="small muted ellipsis">${perfs.length ? perfs.join(", ") + " · " : ""}${timeAgo(last.time)}</div>
+            </div>
+          </div>
+        </li>`;
+      })}
+    </ul>
+    <div style="min-width:0">
+      <div class="toolbar"><${Icon} name="sequence" />
+        <b>${current.thread ? html`Thread <span class="mono">${current.thread}</span>` : "Messages without thread"}</b>
+        <span class="muted small">${current.events.length} messages between ${[...current.agents].filter(Boolean).length} agents</span>
+      </div>
+      <${SequenceDiagram} events=${current.events} self="" selectedId=${selected && selected.id} onSelect=${setSelected} />
+      <div class="legend"><span>Each message once, when it is sent. Click an arrow to see it.</span></div>
+    </div>
+  </div>
+  ${selected && html`<${MessageDetail} event=${selected} onClose=${() => setSelected(null)} />`}
+  </section>`;
+}
+
+// XMPP server
+
+function Server({ server, agents, onSelectAgent }) {
+  const localJids = new Set(agents.map((a) => a.jid));
+  const clients = server.clients;
+  return html`<${Card} title="XMPP server" icon="database" flush
+      actions=${html`<${Badge}>${server.host}:${server.client_port}<//><${Badge} tone="ok">${clients.filter((c) => c.online).length} online<//><${Badge}>${clients.length} connections<//>`}>
+    ${clients.length === 0 ? html`<${Empty} icon="database" title="No clients connected">The agents that connect to the server appear here.<//>`
+      : html`<table class="table">
+        <thead><tr><th>Client</th><th>Resource</th><th>Status</th><th>Address</th><th>Process</th></tr></thead>
+        <tbody>${clients.map((c) => html`<tr key=${c.peer} class=${localJids.has(c.bare) ? "clickable" : ""} onClick=${() => localJids.has(c.bare) && onSelectAgent(c.bare)}>
+          <td><div class="row"><${Avatar} jid=${c.bare || "?"} size="sm" /><span class="mono">${c.bare || html`<span class="muted">authenticating…</span>`}</span></div></td>
+          <td class="mono small">${c.jid && c.jid.includes("/") ? c.jid.split("/").slice(1).join("/") : "—"}</td>
+          <td>${c.online ? html`<${Badge} tone="ok">online<//>` : html`<${Badge}>connected<//>`}</td>
+          <td class="mono small muted">${c.peer}</td>
+          <td>${localJids.has(c.bare) ? html`<${Badge} tone="accent">this one<//>` : html`<span class="muted small">another</span>`}</td>
+        </tr>`)}</tbody></table>`}
+  <//>`;
+}
+
+// The page
+
+function System() {
+  const current = useStore();
+  const system = useApi("/api/system", ["agent", "behaviour", "presence", "message"], 5000);
+  const graph = useApi("/api/graph", ["message"], 0);
+  const [tab, setTab] = useState(new URLSearchParams(location.search).get("tab") || "overview");
+  const [agentJid, setAgentJid] = useState(null);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (tab === "overview") params.delete("tab"); else params.set("tab", tab);
+    history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : ""));
+  }, [tab]);
+  const logs = useMemo(() => current.events.filter((e) => e.kind === "log"), [current.events.length, current.lastId]);
+  if (system.error && !system.data) return html`<${ErrorBox} error=${system.error} />`;
+  if (!system.data) return html`<${Loading} rows=${5} />`;
+  const data = system.data;
+  const agents = data.agents;
+  const alive = agents.filter((a) => a.alive).length;
+  const problems = logs.filter((e) => e.data.levelno >= 30).length;
+  const tabs = [
+    ["overview", "Overview", "dashboard"],
+    ["timeline", "Timeline", "list"],
+    ["conversations", "Conversations", "sequence"],
+    ["logs", "Logs", "terminal"],
+    ...(data.server ? [["server", "XMPP server", "database"]] : []),
+  ];
+  return html`<div class="stack fade-in">
+    <div class="grid stats">
+      <${Stat} label="Agents" value=${`${alive} / ${agents.length}`} hint="alive / seen" icon="presence" tone="accent" />
+      <${Stat} label="Messages" value=${data.messages} hint="between agents" icon="messages" tone="ok" />
+      <${Stat} label="Events" value=${current.lastId} hint="of every agent" icon="activity" tone="violet" />
+      <${Stat} label="Warnings & errors" value=${problems} hint=${`logs (level ${data.log_level}+)`} icon="alert" tone=${problems ? "warn" : "gray"} />
+      ${data.server && html`<${Stat} label="XMPP clients" value=${data.server.clients.filter((c) => c.online).length} hint=${`${data.server.host}:${data.server.client_port}`} icon="database" tone="teal" />`}
+    </div>
+    <div class="tabs card-tabs">
+      ${tabs.map(([key, label, icon]) => html`<button class=${tab === key ? "active" : ""} onClick=${() => setTab(key)}><${Icon} name=${icon} /> ${label}</button>`)}
+    </div>
+    ${tab === "overview" && html`<div class="grid main-side system-overview">
+      <${Card} title="Who talks to whom" icon="messages" flush>
+        ${graph.data ? html`<${Graph} graph=${graph.data} agents=${agents} onSelect=${setAgentJid} />` : html`<${Loading} />`}
+      <//>
+      <div class="stack">
+        ${agents.length === 0 && html`<${Card} title="Agents" icon="presence"><${Empty} icon="presence" title="No agents yet">The agents of this process appear here when they start.<//><//>`}
+        ${agents.map((a) => html`<${AgentCard} key=${a.jid} agent=${a} onSelect=${setAgentJid} />`)}
+      </div>
+    </div>`}
+    ${tab === "timeline" && html`<${Timeline} events=${current.events} agents=${agents} onSelectAgent=${setAgentJid} />`}
+    ${tab === "conversations" && html`<${Conversations} events=${current.events} agents=${agents} />`}
+    ${tab === "logs" && html`<${LogList} events=${logs} agentColumn=${true} effectiveLevel=${data.log_level} exportUrl="/api/events/export?kind=log" />`}
+    ${tab === "server" && data.server && html`<${Server} server=${data.server} agents=${agents} onSelectAgent=${setAgentJid} />`}
+    ${agentJid && html`<${AgentDrawer} jid=${agentJid} onClose=${() => setAgentJid(null)} />`}
+  </div>`;
+}
+
+function setupShell() {
+  const button = document.querySelector("[data-toggle-theme]");
+  const icon = () => {
+    const use = button && button.querySelector("use");
+    if (use) use.setAttribute("href", `${STATIC}/icons.svg#${document.documentElement.dataset.theme === "dark" ? "sun" : "moon"}`);
+  };
+  icon();
+  if (button) button.addEventListener("click", () => {
+    const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("spade-theme", theme);
+    icon();
+  });
+}
+
+setupShell();
+mountToasts();
+startStore();
+render(html`<${System} />`, document.getElementById("spade-app"));

@@ -20,10 +20,12 @@ function Markers() {
 /**
  * The sequence diagram of messages: a lane per agent (the agent itself first) and
  * an arrow per message, in order. Click an arrow to select its message.
+ * `self` is the agent of the first lane (by default, the one of the page): none in
+ * the view of the whole process.
  */
-export function SequenceDiagram({ events, selectedId, onSelect }) {
+export function SequenceDiagram({ events, selectedId, onSelect, self = SELF }) {
   const layout = useMemo(() => {
-    const lanes = [SELF];
+    const lanes = self ? [self] : [];
     const add = (jid) => {
       jid = bare(jid);
       if (jid && !lanes.includes(jid)) lanes.push(jid);
@@ -34,7 +36,7 @@ export function SequenceDiagram({ events, selectedId, onSelect }) {
       add(message.to);
     }
     return lanes;
-  }, [events]);
+  }, [events, self]);
 
   const gutter = 92;
   const laneWidth = 210;
@@ -49,16 +51,16 @@ export function SequenceDiagram({ events, selectedId, onSelect }) {
       <${Markers} />
       ${layout.map((jid) => html`<g key=${jid}>
         <line class="lane" x1=${x(jid)} x2=${x(jid)} y1=${44} y2=${height - 8} />
-        <g class=${`head ${jid === SELF ? "self" : ""}`}>
+        <g class=${`head ${self && jid === self ? "self" : ""}`}>
           <rect x=${x(jid) - 90} y=${10} width=${180} height=${32} rx=${8} />
-          <text x=${x(jid)} y=${31} text-anchor="middle">${truncate(jid === SELF ? local(jid) + " (me)" : jid, 24)}</text>
+          <text x=${x(jid)} y=${31} text-anchor="middle">${truncate(self && jid === self ? local(jid) + " (me)" : jid, 24)}</text>
           <title>${jid}</title>
         </g>
       </g>`)}
       ${events.map((event, i) => {
         const message = event.data.message || {};
-        const from = x(message.sender || SELF);
-        const to = x(message.to || SELF);
+        const from = x(message.sender || self);
+        const to = x(message.to || self);
         const y = top + i * rowHeight + 28;
         const dir = direction(event);
         const perf = performative(message);

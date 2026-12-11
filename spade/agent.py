@@ -1,4 +1,5 @@
 import asyncio
+import contextvars
 import datetime
 import logging
 from asyncio import Task
@@ -14,6 +15,7 @@ from .behaviour import Behaviour, FSMBehaviour, running_behaviour
 from .behaviour import BehaviourType  # noqa: F401  (it was imported from here)
 from .container import Container
 from .events import EventBus, EventKind, behaviour_ref
+from .logs import current_agent
 from .message import Message
 from .presence import PresenceManager
 from .template import Template
@@ -93,6 +95,12 @@ class Agent(object):
         self.presence: PresenceManager = None  # type: ignore[assignment]
         self.loop: asyncio.AbstractEventLoop | None = None
 
+        self.traces = TraceStore(size=1000)
+        # what happens in the agent: messages, behaviours, presence...
+        self.events = EventBus()
+
+        # (the listeners of the container are told about the agent: e.g. the view
+        # of the whole process follows its events)
         self.container = Container()
         self.container.register(self)
 
@@ -101,9 +109,6 @@ class Agent(object):
         # Web service
         self.web = WebApp(agent=self)
 
-        self.traces = TraceStore(size=1000)
-        # what happens in the agent: messages, behaviours, presence...
-        self.events = EventBus()
         self.started_at: datetime.datetime | None = None
 
         self._alive = asyncio.Event()
@@ -172,7 +177,16 @@ class Agent(object):
             return
         # a stopped agent leaves the container: it joins it again
         self.container.register(self)
+        # what is logged while it starts (and by the tasks of its XMPP client) is its own
+        token = current_agent.set(self)
+        try:
+            await self._start_and_setup(auto_register, timeout)
+        finally:
+            current_agent.reset(token)
 
+    async def _start_and_setup(
+        self, auto_register: bool, timeout: float | None
+    ) -> None:
         try:
             await self._hook_plugin_before_connection()
 
@@ -349,7 +363,10 @@ class Agent(object):
             asyncio.Task: the Task assigned to the coroutine execution
 
         """
-        task = asyncio.create_task(coro)
+        # the records it logs belong to the agent (see spade.logs)
+        context = contextvars.copy_context()
+        context.run(current_agent.set, self)
+        task = asyncio.create_task(coro, context=context)
         # the event loop keeps only weak references to its tasks
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)

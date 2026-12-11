@@ -69,6 +69,27 @@ def create_cli() -> click.Group:
     @click.option(
         "--memory", is_flag=True, default=False, help="Use an in-memory database"
     )
+    @click.option(
+        "--web",
+        type=int,
+        is_flag=False,
+        flag_value=10000,
+        default=None,
+        metavar="[PORT]",
+        help="Serve a web page with the clients of the server (port 10000 by default)",
+    )
+    @click.option(
+        "--web-host",
+        default="localhost",
+        show_default=True,
+        help="Address the web page listens on",
+    )
+    @click.option(
+        "--web-token",
+        default=None,
+        help="Access token of the web page ('random': a new one, printed). "
+        "Default: the variable SPADE_WEB_TOKEN",
+    )
     def run(
         host: str,
         bind: list[str],
@@ -79,6 +100,9 @@ def create_cli() -> click.Group:
         db: str,
         purge: bool,
         memory: bool,
+        web: int | None,
+        web_host: str,
+        web_token: str | None,
     ) -> None:
         """Launch an XMPP server"""
         if host == "0.0.0.0":
@@ -126,6 +150,20 @@ def create_cli() -> click.Group:
         print_spade_info()
         container = spade.container.Container()
         loop = container.loop
+        if web is not None:
+            from spade.web.system import SystemWeb
+
+            system = SystemWeb(
+                container, xmpp_server={"host": host, "client_port": client_port}
+            )
+            token: str | bool | None = True if web_token == "random" else web_token
+            loop.run_until_complete(
+                system.start(hostname=web_host, port=web, token=token)
+            )
+            address = f"http://{web_host}:{web}/"
+            if system.auth.generated:
+                address += f"?token={system.auth.token}"
+            click.echo(f"Web page of the server: {address}")
         loop.run_until_complete(server.start())
 
     def print_spade_info() -> None:

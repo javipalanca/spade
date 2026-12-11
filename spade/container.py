@@ -7,7 +7,7 @@ import sys
 import threading
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import suppress
-from collections.abc import Coroutine, Awaitable
+from collections.abc import Awaitable, Callable, Coroutine
 from typing import TYPE_CHECKING, Any, Protocol
 
 import loguru
@@ -17,6 +17,7 @@ from pyjabber.server_parameters import Parameters
 from slixmpp import JID
 
 from ._resources import ensure_file_descriptor_limit
+from .events import EventBus
 from .message import Message
 from .startup import StartupOptions
 
@@ -75,6 +76,14 @@ class _XMPPSender(Protocol):
     async def _xmpp_send(self, msg: Message) -> None: ...
 
 
+class MessageHook(Protocol):
+    """What ``Container.add_message_hook()`` adds (see it)."""
+
+    def on_send(self, msg: Message, sender: Any) -> None: ...
+
+    def on_receive(self, msg: Message, behaviour: Any) -> None: ...
+
+
 class Container(object):
     """
     The container class allows agents to exchange messages
@@ -86,6 +95,9 @@ class Container(object):
     __slots__ = (
         "__agents",
         "loop",
+        "events",
+        "_listeners",
+        "_message_hooks",
         "is_running",
         "_connection_slots",
         "_startup_options",
@@ -115,6 +127,14 @@ class Container(object):
         self._startup_options: StartupOptions | None = None
         self._connection_slots: asyncio.Semaphore | None = None
         self.__agents: dict[str, Agent] = {}
+        # the events of the process that belong to no agent (e.g. its logs)
+        self.events = EventBus()
+        # called with (agent, registered) when an agent joins or leaves the container
+        self._listeners: list[Callable[["Agent", bool], None]] = getattr(
+            self, "_listeners", []
+        )
+        # see add_message_hook()
+        self._message_hooks: list[MessageHook] = getattr(self, "_message_hooks", [])
         self.loop = get_or_create_eventloop(previous_loop)
         self.is_running = True
 
@@ -159,10 +179,36 @@ class Container(object):
         self.__agents[str(agent.jid)] = agent
         agent.set_container(self)
         agent.set_loop(self.loop)
+        self._notify(agent, True)
 
     def unregister(self, jid: str | JID) -> None:
-        if str(jid) in self.__agents:
-            del self.__agents[str(jid)]
+        agent = self.__agents.pop(str(jid), None)
+        if agent is not None:
+            self._notify(agent, False)
+
+    @property
+    def agents(self) -> list["Agent"]:
+        """The agents registered in the container (the ones of the process)."""
+        return list(self.__agents.values())
+
+    def add_listener(self, listener: Callable[["Agent", bool], None]) -> None:
+        """
+        Calls ``listener(agent, registered)`` when an agent joins the container
+        (``registered`` is True: it is starting) or leaves it (it stopped).
+        """
+        if listener not in self._listeners:
+            self._listeners.append(listener)
+
+    def remove_listener(self, listener: Callable[["Agent", bool], None]) -> None:
+        if listener in self._listeners:
+            self._listeners.remove(listener)
+
+    def _notify(self, agent: "Agent", registered: bool) -> None:
+        for listener in tuple(self._listeners):
+            try:
+                listener(agent, registered)
+            except Exception:  # a listener must not break the agent
+                logger.exception("Error in container listener %s", listener)
 
     def has_agent(self, jid: str | JID) -> bool:
         """
@@ -194,6 +240,34 @@ class Container(object):
             asyncio.gather(*[a.stop() for a in self.__agents.values()])
         )
 
+    def add_message_hook(self, hook: "MessageHook") -> None:
+        """
+        Adds a hook that sees every message of the agents of the process: its
+        ``on_send(msg, sender)`` is called before a message is sent (it may change
+        its metadata, e.g. to add the context of a distributed trace), and its
+        ``on_receive(msg, behaviour)`` when a behaviour receives one.
+        """
+        if hook not in self._message_hooks:
+            self._message_hooks.append(hook)
+
+    def remove_message_hook(self, hook: "MessageHook") -> None:
+        if hook in self._message_hooks:
+            self._message_hooks.remove(hook)
+
+    def _hook_send(self, msg: Message, sender: Any) -> None:
+        for hook in tuple(self._message_hooks):
+            try:
+                hook.on_send(msg, sender)
+            except Exception:  # a hook must not break the messages
+                logger.exception("Error in message hook %s", hook)
+
+    def _hook_receive(self, msg: Message, behaviour: Any) -> None:
+        for hook in tuple(self._message_hooks):
+            try:
+                hook.on_receive(msg, behaviour)
+            except Exception:
+                logger.exception("Error in message hook %s", hook)
+
     async def send(self, msg: Message, behaviour: _XMPPSender) -> None:
         """
         This method sends the message using the container mechanism
@@ -203,6 +277,8 @@ class Container(object):
             msg (spade.message.Message): the message to be sent
             behaviour: the behaviour (or agent) that is sending the message
         """
+        if self._message_hooks:
+            self._hook_send(msg, behaviour)
         to = str(msg.to)
         if to in self.__agents:
             # the receiver gets its own copy, as it does through XMPP
@@ -288,11 +364,25 @@ def _restore_signal_handlers(handlers: dict[signal.Signals, Any]) -> None:
             signal.signal(sig, handler)
 
 
+def _web_options(web: int | dict[str, Any] | None) -> dict[str, Any] | None:
+    """The arguments of ``SystemWeb.start()`` for the ``web`` of ``run_container()``."""
+    if web is None or web is False:
+        return None
+    if isinstance(web, bool):
+        return {}
+    if isinstance(web, int):
+        return {"port": web}
+    if isinstance(web, dict):
+        return dict(web)
+    raise TypeError("web must be a port (int) or a dict of options")
+
+
 def run_container(
     main_func: Coroutine[Any, Any, Any],
     embedded_xmpp_server: bool = False,
     xmpp_server_options: dict[str, Any] | None = None,
     startup_options: StartupOptions | None = None,
+    web: int | dict[str, Any] | None = None,
 ) -> None:
     """
     Runs the main coroutine of a SPADE program, and then stops its agents.
@@ -311,6 +401,10 @@ def run_container(
             ``database_path``... Example: ``{"client_port": 6222}``.
         startup_options: Connection concurrency and file descriptor settings.
             Omitted values use SPADE_* environment variables, then defaults.
+        web (int or dict, optional): starts the view of the whole process (every
+            agent, who talks to whom, their events and logs) on this port, or with
+            these arguments of ``SystemWeb.start()``: ``{"port": 10000, "hostname":
+            "localhost", "token": True, "log_level": "DEBUG"}``.
     """
     if xmpp_server_options and not embedded_xmpp_server:
         main_func.close()
@@ -321,9 +415,11 @@ def run_container(
         except Exception:
             main_func.close()  # it is not run
             raise
+    web_options = _web_options(web)
     container = Container()
     server: asyncio.Task[Any] | None = None
     server_processes: ProcessPoolExecutor | None = None
+    system_web = None
     error: Exception | None = None
 
     try:
@@ -350,6 +446,15 @@ def run_container(
                 parameters.client_port,
             )
 
+        if web_options is not None:
+            from .web.system import SystemWeb
+
+            xmpp = None
+            if embedded_xmpp_server:
+                xmpp = {"host": parameters.host, "client_port": parameters.client_port}
+            system_web = SystemWeb(container, xmpp_server=xmpp)
+            container.run(system_web.start(**web_options))
+
         container.run(main_func)
     except KeyboardInterrupt:
         logger.warning("Keyboard interrupt received. Stopping SPADE...")
@@ -360,6 +465,8 @@ def run_container(
         main_func.close()  # if it was not run (no-op if it was)
 
     container.stop_agents()
+    if system_web is not None:
+        container.run(system_web.stop())
 
     # Close server
     if server is not None and not server.done():

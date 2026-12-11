@@ -17,6 +17,22 @@ export function local(jid) {
 }
 export const SELF = bare(BOOT.agent && BOOT.agent.jid);
 
+// The address of a trace in Jaeger, Tempo, Langfuse... ({trace_id} is replaced),
+// from SPADE_TRACE_URL or the trace_url of the web interface
+export const TRACE_URL = BOOT.trace_url || null;
+
+/** The id of the distributed trace of a message (from its traceparent), if any. */
+export function traceIdOf(message) {
+  const parent = message && message.metadata && message.metadata.traceparent;
+  if (!parent) return null;
+  const parts = String(parent).split("-");
+  return parts.length >= 4 && parts[1].length === 32 ? parts[1] : null;
+}
+
+export function traceUrl(traceId) {
+  return TRACE_URL && traceId ? TRACE_URL.replace("{trace_id}", traceId) : null;
+}
+
 // API
 
 async function request(method, url, body) {
@@ -35,6 +51,7 @@ async function request(method, url, body) {
   if (!response.ok) {
     const error = new Error((data && data.error) || `${response.status} ${response.statusText}`);
     error.status = response.status;
+    error.data = data;
     throw error;
   }
   return data;

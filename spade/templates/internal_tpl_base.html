@@ -49,6 +49,7 @@
             {{ navlink('/spade/', 'Dashboard', 'dashboard', exact=True) }}
             {{ navlink('/spade/messages/', 'Messages', 'messages') }}
             {{ navlink('/spade/presence/', 'Presence', 'presence') }}
+            {{ navlink('/spade/logs/', 'Logs', 'terminal') }}
             {% set pages = (extensions|default([]))|selectattr('url')|list %}
             {% if pages %}
             <div class="section">Extensions</div>
@@ -99,6 +100,7 @@
     "version": spade_version|default(none),
     "agent": summary,
     "extensions": extensions|default([]),
+    "trace_url": trace_url|default(none),
     "data": boot|default({}),
 }|tojson }}</script>
 <script type="importmap">{{ {"imports": {"spade/": static ~ "/js/"}}|tojson }}</script>

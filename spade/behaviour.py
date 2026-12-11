@@ -593,7 +593,11 @@ class Behaviour(object, metaclass=ABCMeta):
                 if not await self._wait(remaining, for_message=True):
                     return None
         self._empty_polls = 0
-        return self.queue.get_nowait()
+        msg = self.queue.get_nowait()
+        container = getattr(self.agent, "container", None)
+        if container is not None and container._message_hooks:
+            container._hook_receive(msg, self)
+        return msg
 
     def _check_busy_loop(self) -> None:
         """Warns once per class when receive() without timeout is busy waiting."""
