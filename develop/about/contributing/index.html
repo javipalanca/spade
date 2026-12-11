@@ -2215,8 +2215,9 @@ the versions you do not have. Without make:</p>
 <a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>master<span class="w"> </span>--tags
 </code></pre></div>
 <p>The tag runs the <code>publish.yml</code> workflow, which checks that the tag is the version of the package, builds it with
-<code>uv build</code> and publishes it on PyPI with <code>uv publish</code> (PyPI Trusted Publishing, no token). <code>make release</code> publishes
-from a local copy instead (with a token in <code>UV_PUBLISH_TOKEN</code>).</p>
+<code>uv build</code>, publishes it on PyPI with <code>uv publish</code> (PyPI Trusted Publishing, no token) and creates the GitHub release
+of the tag, with the notes of the version in <code>HISTORY.md</code> and the distributions (a pre-release for versions like
+<code>5.0.0b1</code>). <code>make release</code> publishes from a local copy instead (with a token in <code>UV_PUBLISH_TOKEN</code>).</p>
 <p>The documentation is published by the <code>docs.yml</code> workflow: each push to <code>develop</code> publishes
 <a href="https://spadeagents.eu/docs/spade/develop/">https://spadeagents.eu/docs/spade/develop/</a> and each push to <code>master</code> publishes <a href="https://spadeagents.eu/docs/spade/">https://spadeagents.eu/docs/spade/</a>.</p>
 
