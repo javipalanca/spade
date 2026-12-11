@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weather station · {{ agent.name }}</title>
+  <link rel="stylesheet" href="/static/station.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Weather station</h1>
+      <p class="muted">Served by the agent <strong>{{ agent.jid }}</strong> ·
+        <a href="/spade/">look inside the agent</a></p>
+    </header>
+
+    <section class="card reading {% if too_hot %}hot{% endif %}" id="reading">
+      <span class="label">Temperature</span>
+      <span class="value"><span id="temperature">{{ temperature if temperature is not none else "—" }}</span> °C</span>
+      <span class="status" id="status">{{ "Too hot!" if too_hot else "OK" }}</span>
+    </section>
+
+    <section class="card">
+      <h2>The last minute</h2>
+      <svg id="chart" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Temperature of the last minute">
+        <line id="threshold-line" x1="0" x2="600" y1="0" y2="0"></line>
+        <polyline id="line" points=""></polyline>
+      </svg>
+    </section>
+
+    <section class="card">
+      <h2>Alarm</h2>
+      <!-- a plain form: it works without JavaScript too -->
+      <form method="post" action="/threshold">
+        <label>Warn the owner above
+          <input type="number" name="threshold" step="0.5" value="{{ threshold }}" required> °C
+        </label>
+        <button type="submit">Save</button>
+      </form>
+      <h3>Warnings sent</h3>
+      <ul id="alerts">
+        {% for alert in alerts %}
+          <li><time>{{ alert.time }}</time> {{ alert.text }}</li>
+        {% else %}
+          <li class="muted">None yet.</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </main>
+  <script src="/static/station.js"></script>
+</body>
+</html>

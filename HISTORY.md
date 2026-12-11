@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `agent.web.add_static(prefix, directory)` serves the static files (styles, scripts, images) of the web application of an agent. New guide, *Your own web application*, and example `examples/web_app`: an agent that serves its own application at `/`, next to its pages at `/spade`.
 - Barriers to start agents together: `spade.start_agents(agents, barrier=True)` and, for agents of several
   programs or machines, `agent.start(barrier=spade.Barrier(name, jids))`. The behaviours wait until all the agents
   have started and then begin at once; the agents meet with directed presence (no subscriptions). `barrier.*` events
@@ -23,7 +24,9 @@
 - Live logs: the records of `logging` are `log` events of the agent (and of its behaviour) that wrote them
   (`spade.logs`), with a Logs page in the web interface and `GET /spade/api/logs`.
 - Optional access token for the web interfaces (`agent.web.start(token=...)`, `SPADE_WEB_TOKEN`): a login page, a
-  cookie per server, or `Authorization: Bearer`.
+  cookie per server, or `Authorization: Bearer`. In the web interface of an agent it protects its pages, under
+  `/spade`, and the application of the agent (its own routes) stays public (`agent.web.auth.allowed(request)` checks
+  it in a controller); in the view of the whole process, every page.
 - OpenTelemetry (`pip install spade[otel]`, `spade.otel.instrument()`): messages and FSM states as spans, with the
   trace context in the metadata of the messages (`traceparent`), and links from the web interface to the traces
   (`trace_url`, `SPADE_TRACE_URL`).

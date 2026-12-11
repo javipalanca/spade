@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 import socket
 from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Any, cast
@@ -51,7 +52,7 @@ class WebApp(object):
 
     def __init__(self, agent: "Agent") -> None:
         self.agent = agent
-        self.auth = TokenAuth(f"The agent {agent.jid.bare}")
+        self.auth = TokenAuth(f"The agent {agent.jid.bare}", prefix="/spade")
         self.app = aioweb.Application(middlewares=[self.auth.middleware])
         self.app[WEBAPP_KEY] = self
         self.renderer = TemplateRenderer(globals={"app": self.app})
@@ -85,10 +86,11 @@ class WebApp(object):
           hostname (str, optional): host name to listen from. (Default value = None)
           port (int, optional): port to listen from. (Default value = None)
           templates_path (str, optional): path to look for templates. (Default value = None)
-          token (str or bool, optional): the access token that every request needs
-            (``True``: a random one, printed in the log with the address of the web
-            interface). By default, the variable of the environment
-            ``SPADE_WEB_TOKEN``, or none.
+          token (str or bool, optional): the access token of the pages of the agent,
+            under ``/spade`` (``True``: a random one, printed in the log with the
+            address of the web interface). The routes of the application of the agent
+            (outside ``/spade``) stay public. By default, the variable of the
+            environment ``SPADE_WEB_TOKEN``, or none.
           log_level (int or str, optional): the lowest level of the logs shown live
             (see ``spade.logs.install()``).
           trace_url (str, optional): the address of a trace in the tool that shows
@@ -261,6 +263,26 @@ class WebApp(object):
         self.app.router.add_post(
             path, self._prepare_controller(controller, template, raw)
         )
+
+    def add_static(self, prefix: str, path: "str | os.PathLike[str]") -> None:
+        """
+        Serves the files of a directory (styles, scripts, images...) under a path.
+
+        ``add_static("/static", "static")`` serves ``static/app.css`` at
+        ``/static/app.css``. Like the routes, add it before starting the web server.
+
+        Args:
+          prefix (str): the path where the files are served (not under ``/spade``)
+          path (str or os.PathLike): the directory of the files
+
+        """
+        prefix = prefix.rstrip("/")
+        if not prefix:
+            # it would take every path, the pages of the application and of the agent
+            raise ValueError('Serve the files under a path, e.g. "/static"')
+        if prefix == "/spade" or prefix.startswith("/spade/"):
+            raise ValueError("/spade is the path of the pages of the agent")
+        self.app.router.add_static(prefix, path)
 
     @staticmethod
     def _prepare_controller(
