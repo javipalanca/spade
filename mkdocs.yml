@@ -132,6 +132,7 @@ nav:
       - Messages and templates: guides/messages.md
       - FIPA-ACL messages: guides/fipa.md
       - Presence notification: guides/presence.md
+      - Starting agents together: guides/barrier.md
       - Web interface: guides/web.md
       - Tracing with OpenTelemetry: guides/opentelemetry.md
       - Sending files: guides/files.md
@@ -140,6 +141,7 @@ nav:
       - reference/index.md
       - spade: reference/spade.md
       - spade.agent: reference/agent.md
+      - spade.barrier: reference/barrier.md
       - spade.behaviour: reference/behaviour.md
       - spade.message: reference/message.md
       - spade.template: reference/template.md

@@ -291,7 +291,9 @@ class SendBehaviour(OneShotBehaviour):
 ### Starting several agents
 
 `await spade.start_agents([agent1, agent2, agent3])` starts several agents concurrently, which is faster than starting
-them one by one when there are many of them.
+them one by one when there are many of them. With `barrier=True` they begin together: their behaviours wait until all
+of them have started, so none sends a message to an agent that does not exist yet (see
+[starting agents together](../guides/barrier.md)).
 
 ### Creating an agent from another agent
 

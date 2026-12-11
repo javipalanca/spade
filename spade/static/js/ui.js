@@ -425,11 +425,29 @@ export function describeEvent(event) {
       const tones = { DEBUG: "gray", INFO: "info", WARNING: "warn", ERROR: "danger", CRITICAL: "danger" };
       return { icon: "terminal", tone: tones[data.level] || "gray", text: html`${b(data.level)} <span class="mono muted">${data.logger}</span> ${truncate(data.text, 120)}` };
     }
+    case "barrier.waiting":
+      return { icon: "hand", tone: "warn", text: html`Waiting at barrier ${b(data.barrier)} for ${(data.missing || []).length ? data.missing.join(", ") : "nobody"}` };
+    case "barrier.arrived":
+      return { icon: "user-plus", tone: "info", text: html`${b(data.jid)} is at barrier ${b(data.barrier)}${(data.missing || []).length ? ` (${data.missing.length} missing)` : ""}` };
+    case "barrier.released":
+      return { icon: "play", tone: "ok", text: html`Everybody is at barrier ${b(data.barrier)}: the behaviours begin` };
+    case "barrier.timeout":
+      return { icon: "alert", tone: "danger", text: html`Barrier ${b(data.barrier)} timed out: ${(data.missing || []).join(", ")} did not arrive` };
     case "presence.roster":
       return { icon: "list", tone: "gray", text: html`Roster updated (${data.contacts} contacts)` };
     default:
       return { icon: "zap", tone: "gray", text: html`${b(event.kind)} ${truncate(JSON.stringify(data), 120)}` };
   }
+}
+
+/** Whether the agent is alive, stopped or waiting at its barrier. */
+export function AgentState({ agent, dot = false }) {
+  if (!agent.alive) return html`<${Badge} tone="danger">stopped<//>`;
+  const barrier = agent.barrier;
+  if (barrier && barrier.waiting) {
+    return html`<${Badge} tone="warn" title=${`Its behaviours wait for ${barrier.missing.join(", ")}`}><${Icon} name="hand" size="sm" /> waiting at ${barrier.name} (${barrier.missing.length} missing)<//>`;
+  }
+  return html`<${Badge} tone="ok">${dot && html`<span class="dot ok"></span> `}alive<//>`;
 }
 
 export function EventRow({ event, onClick }) {

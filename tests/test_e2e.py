@@ -273,3 +273,33 @@ async def test_stop_ends_the_sending_loop_of_the_client():
     await agent.stop()
 
     assert sending_loop.done()  # slixmpp left it running forever
+
+
+async def test_barrier_between_processes():
+    """Two agents with their own Barrier (as in two processes): they meet by presence."""
+    first, second = (f"{uuid4()}@localhost" for _ in range(2))
+    began = {}
+
+    class Talker(Agent):
+        async def setup(self):
+            class Begin(OneShotBehaviour):
+                async def run(inner):
+                    began[str(self.jid.bare)] = asyncio.get_running_loop().time()
+
+            self.add_behaviour(Begin())
+
+    a = Talker(first, "1234")
+    b = Talker(second, "1234")
+    barrier_a = spade.Barrier("e2e", [first, second], timeout=20, retry=0.2)
+    barrier_b = spade.Barrier("e2e", [first, second], timeout=20, retry=0.2)
+
+    await a.start(barrier=barrier_a)
+    await asyncio.sleep(0.5)
+    assert a.waiting_at_barrier and not began
+
+    await b.start(barrier=barrier_b)
+    await asyncio.wait_for(asyncio.gather(barrier_a.wait(), barrier_b.wait()), 20)
+    assert await wait_for(lambda: len(began) == 2)
+    assert abs(began[first] - began[second]) < 1
+    await a.stop()
+    await b.stop()
