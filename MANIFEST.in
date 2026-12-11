@@ -2,6 +2,7 @@ include AUTHORS.md
 include CODE_OF_CONDUCT.md
 include CONTRIBUTING.md
 include HISTORY.md
+include CHANGELOG.md
 include LICENSE
 include README.md
 
