@@ -1,6 +1,9 @@
 """
-The optional access token of a web interface: with a token, every request (pages,
-API, static files and the routes of the developer) needs it.
+The optional access token of a web interface. With a token, the pages of SPADE need
+it: in the web interface of an agent, every request under ``/spade`` (pages, API and
+extensions); in the view of the whole process, every request. The pages of the
+application of the agent (its own routes, outside ``/spade``) stay public: a
+controller that wants the token too checks it with ``agent.web.auth.allowed(request)``.
 
 The browser sends it in a cookie, set by the login page (or by opening the address
 with ``?token=...``, which the server prints when it starts). Other programs send it
@@ -99,16 +102,27 @@ class TokenAuth:
     """
     The middleware that checks the token of a web interface (if it has one), and its
     login page (``/spade/login``).
+
+    With ``prefix`` (e.g. ``"/spade"``), only the paths under it need the token; without
+    it, every path.
     """
 
-    __slots__ = ("token", "port", "title", "generated", "home")
+    __slots__ = ("token", "port", "title", "generated", "home", "prefix")
 
-    def __init__(self, title: str = "This web interface") -> None:
+    def __init__(
+        self, title: str = "This web interface", prefix: str | None = None
+    ) -> None:
         self.token: str | None = None
         self.port: int | None = None
         self.title = title
         self.generated = False  # whether the token is a random one
         self.home = "/spade/"  # the page shown after signing in
+        self.prefix = prefix.rstrip("/") if prefix else None
+
+    def protects(self, path: str) -> bool:
+        """Whether the requests to ``path`` need the token (if there is one)."""
+        prefix = self.prefix
+        return prefix is None or path == prefix or path.startswith(prefix + "/")
 
     def configure(self, token: str | bool | None, port: int | None) -> None:
         """Sets the token (see ``resolve_token()``) of the server listening on ``port``."""
@@ -140,7 +154,7 @@ class TokenAuth:
     async def middleware(
         self, request: aioweb.Request, handler: Handler
     ) -> aioweb.StreamResponse:
-        if self.token is None:
+        if self.token is None or not self.protects(request.path):
             return await handler(request)
         if request.path == LOGIN_PATH:
             return await self.login(request)

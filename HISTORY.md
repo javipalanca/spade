@@ -24,7 +24,9 @@
 - Live logs: the records of `logging` are `log` events of the agent (and of its behaviour) that wrote them
   (`spade.logs`), with a Logs page in the web interface and `GET /spade/api/logs`.
 - Optional access token for the web interfaces (`agent.web.start(token=...)`, `SPADE_WEB_TOKEN`): a login page, a
-  cookie per server, or `Authorization: Bearer`.
+  cookie per server, or `Authorization: Bearer`. In the web interface of an agent it protects its pages, under
+  `/spade`, and the application of the agent (its own routes) stays public (`agent.web.auth.allowed(request)` checks
+  it in a controller); in the view of the whole process, every page.
 - OpenTelemetry (`pip install spade[otel]`, `spade.otel.instrument()`): messages and FSM states as spans, with the
   trace context in the metadata of the messages (`traceparent`), and links from the web interface to the traces
   (`trace_url`, `SPADE_TRACE_URL`).

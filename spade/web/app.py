@@ -52,7 +52,7 @@ class WebApp(object):
 
     def __init__(self, agent: "Agent") -> None:
         self.agent = agent
-        self.auth = TokenAuth(f"The agent {agent.jid.bare}")
+        self.auth = TokenAuth(f"The agent {agent.jid.bare}", prefix="/spade")
         self.app = aioweb.Application(middlewares=[self.auth.middleware])
         self.app[WEBAPP_KEY] = self
         self.renderer = TemplateRenderer(globals={"app": self.app})
@@ -86,10 +86,11 @@ class WebApp(object):
           hostname (str, optional): host name to listen from. (Default value = None)
           port (int, optional): port to listen from. (Default value = None)
           templates_path (str, optional): path to look for templates. (Default value = None)
-          token (str or bool, optional): the access token that every request needs
-            (``True``: a random one, printed in the log with the address of the web
-            interface). By default, the variable of the environment
-            ``SPADE_WEB_TOKEN``, or none.
+          token (str or bool, optional): the access token of the pages of the agent,
+            under ``/spade`` (``True``: a random one, printed in the log with the
+            address of the web interface). The routes of the application of the agent
+            (outside ``/spade``) stay public. By default, the variable of the
+            environment ``SPADE_WEB_TOKEN``, or none.
           log_level (int or str, optional): the lowest level of the logs shown live
             (see ``spade.logs.install()``).
           trace_url (str, optional): the address of a trace in the tool that shows

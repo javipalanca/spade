@@ -26,7 +26,7 @@ Then open <http://127.0.0.1:10000/spade> in your browser. The web server is stop
 | `hostname` | `"localhost"` | The address to listen on: `localhost` (only this computer), a public IP, or `0.0.0.0` (every interface). |
 | `port` | A free port | The port to listen on. `agent.web.port` is the port used. |
 | `templates_path` | `None` | A directory with your [templates](#templates). |
-| `token` | `SPADE_WEB_TOKEN` or none | The [access token](#access-token) that every request needs (`True`: a random one). |
+| `token` | `SPADE_WEB_TOKEN` or none | The [access token](#access-token) of the pages of the agent, under `/spade` (`True`: a random one). |
 | `log_level` | Every record `logging` lets through | The lowest level of the [logs](#logs-of-the-agent) shown. |
 | `trace_url` | `SPADE_TRACE_URL` or none | The address of a trace in Jaeger, Tempo, Langfuse... with `{trace_id}` (see [OpenTelemetry](opentelemetry.md)). |
 
@@ -129,7 +129,8 @@ Each record is a `log` event of the agent (see [events](#events-of-the-agent)), 
 
 ## Access token
 
-With a token, every request to the web interface needs it: its pages, its API, and your own pages and routes.
+With a token, every request under `/spade` needs it: the pages of the agent, its API and the pages of the extensions.
+The [pages of your application](#your-own-pages) (your routes outside `/spade`) stay public.
 
 ```python
 agent.web.start(port=10000, token="my-secret")  # or the variable SPADE_WEB_TOKEN
@@ -143,6 +144,12 @@ the header `Authorization: Bearer <token>`:
 ```bash
 curl -H "Authorization: Bearer my-secret" http://localhost:10000/spade/api/agent
 ```
+
+A controller of your application that needs the token too checks it with `agent.web.auth.allowed(request)`, which
+accepts the header and the cookie of the login page (see
+[Security](web-app.md#security) in the guide of your own web application).
+
+In the [view of the whole process](#the-view-of-the-whole-process), the token protects every page.
 
 A web interface that listens beyond this computer (e.g. `hostname="0.0.0.0"`) without a token logs a warning. The
 token travels in clear over HTTP: on an untrusted network, put the web interface behind an HTTPS proxy.

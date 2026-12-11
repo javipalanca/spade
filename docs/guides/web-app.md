@@ -284,12 +284,24 @@ messages that the station sends, its behaviours, its presence, its logs... The e
 ## Security
 
 - **Access token.** With `agent.web.start(token=...)` (or the `SPADE_WEB_TOKEN` environment variable), the token
-  protects **every page of the web server, your application too**: the browser goes to the login page first, and
-  other programs send `Authorization: Bearer <token>`. See [Access token](web.md#access-token).
+  protects the pages of the agent, under `/spade`, and **your application stays public**: anyone who reaches the
+  server sees the weather station, and only who has the token looks inside the agent. See
+  [Access token](web.md#access-token).
 - **Forms from other sites.** The JSON API of SPADE rejects the requests that come from pages of other sites, but your
   own `POST` routes do not check it: if your application changes important things, check the token or the origin of
   the request (`request.headers.get("Origin")`) in their controllers.
 - **Escape what you show.** The templates escape the values; in JavaScript, use `textContent`.
+
+If some pages of your application need the token too (e.g. an administration page), check it in their
+controllers with `agent.web.auth.allowed(request)`. It accepts the header `Authorization: Bearer <token>` and the
+cookie of the login page of SPADE (`/spade/login?next=/admin` signs in and comes back):
+
+```python
+async def admin(self, request):
+    if not self.web.auth.allowed(request):
+        raise web.HTTPFound("/spade/login?next=/admin")  # or web.HTTPUnauthorized()
+    return {...}
+```
 
 ## Testing it
 
