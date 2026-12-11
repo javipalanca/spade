@@ -139,6 +139,7 @@ class AgentAPI:
         router.add_get("/spade/api/events", self.get_events)
         router.add_get("/spade/api/events/stream", self.stream_events)
         router.add_get("/spade/api/events/export", self.export_events)
+        router.add_get("/spade/api/logs", self.get_logs)
         router.add_get("/spade/api/messages", self.get_messages)
         router.add_post("/spade/api/messages", self.send_message)
         router.add_get("/spade/api/behaviours", self.get_behaviours)
@@ -258,6 +259,38 @@ class AgentAPI:
     async def _write_event(response: aioweb.StreamResponse, event: Event) -> None:
         data = _dumps(event.to_dict())
         await response.write(f"id: {event.id}\ndata: {data}\n\n".encode())
+
+    # Logs
+
+    async def get_logs(self, request: aioweb.Request) -> aioweb.Response:
+        """
+        The logs of the agent (``log`` events) and the lowest level captured. Filters:
+        ``level`` (a name, e.g. ``WARNING``: that level and above), ``since``,
+        ``limit``.
+        """
+        from .. import logs
+
+        query = request.query
+        minimum = 0
+        if query.get("level"):
+            number = logging.getLevelName(query["level"].upper())
+            if not isinstance(number, int):
+                raise json_error(aioweb.HTTPBadRequest, "Unknown level")
+            minimum = number
+        limit = _int(query.get("limit"), "limit")
+        events = self.agent.events.list(
+            since=_int(query.get("since"), "since"),
+            kinds=[logs.LOG],
+            limit=limit if limit is not None else DEFAULT_LIMIT,
+            where=(lambda e: e.data.get("levelno", 0) >= minimum) if minimum else None,
+        )
+        return json_response(
+            {
+                "level": logs.effective_level(),
+                "last_id": self.agent.events.last_id,
+                "events": [e.to_dict() for e in events],
+            }
+        )
 
     # Messages
 

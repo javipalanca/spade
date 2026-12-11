@@ -100,3 +100,31 @@ def test_version():
     result = CliRunner().invoke(spade_cli.cli, ["version"])
     assert result.exit_code == 0
     assert result.output.strip() == spade.__version__
+
+
+@pytest.mark.parametrize(
+    "args, port, token",
+    [
+        (["--web"], 10000, None),
+        (["--web", "9100", "--web-token", "s3cret"], 9100, "s3cret"),
+        (["--web", "9100", "--web-token", "random"], 9100, True),
+    ],
+)
+def test_web_page_of_the_server(run, args, port, token):
+    with patch("spade.web.system.SystemWeb") as system:
+        system.return_value.auth.generated = token is True
+        system.return_value.auth.token = "abc"
+        _, output, _ = run(*args)
+    (container,), kwargs = system.call_args
+    assert kwargs["xmpp_server"] == {"host": "localhost", "client_port": 5222}
+    system.return_value.start.assert_called_once_with(
+        hostname="localhost", port=port, token=token
+    )
+    expected = f"http://localhost:{port}/" + ("?token=abc" if token is True else "")
+    assert expected in output
+
+
+def test_without_web_no_page_is_served(run):
+    with patch("spade.web.system.SystemWeb") as system:
+        run()
+    system.assert_not_called()

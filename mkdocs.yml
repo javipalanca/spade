@@ -133,6 +133,7 @@ nav:
       - FIPA-ACL messages: guides/fipa.md
       - Presence notification: guides/presence.md
       - Web interface: guides/web.md
+      - Tracing with OpenTelemetry: guides/opentelemetry.md
       - Sending files: guides/files.md
       - Extending SPADE with plugins: guides/extending.md
   - API Reference:
@@ -148,6 +149,8 @@ nav:
       - spade.container: reference/container.md
       - spade.trace: reference/trace.md
       - spade.events: reference/events.md
+      - spade.logs: reference/logs.md
+      - spade.otel: reference/otel.md
   - Examples: examples.md
   - About:
       - Foreword: about/foreword.md

@@ -26,6 +26,9 @@ Then open <http://127.0.0.1:10000/spade> in your browser. The web server is stop
 | `hostname` | `"localhost"` | The address to listen on: `localhost` (only this computer), a public IP, or `0.0.0.0` (every interface). |
 | `port` | A free port | The port to listen on. `agent.web.port` is the port used. |
 | `templates_path` | `None` | A directory with your [templates](#templates). |
+| `token` | `SPADE_WEB_TOKEN` or none | The [access token](#access-token) that every request needs (`True`: a random one). |
+| `log_level` | Every record `logging` lets through | The lowest level of the [logs](#logs-of-the-agent) shown. |
+| `trace_url` | `SPADE_TRACE_URL` or none | The address of a trace in Jaeger, Tempo, Langfuse... with `{trace_id}` (see [OpenTelemetry](opentelemetry.md)). |
 
 !!! caution "One port per agent"
     Each agent has its own web server: if you run several agents with the web interface, each one **must** have a
@@ -78,20 +81,124 @@ accept or reject the subscription requests, add contacts and follow the presence
 | Dashboard | `/spade` |
 | Messages and conversations | `/spade/messages/` |
 | Presence and contacts | `/spade/presence/` |
+| Logs | `/spade/logs/` |
 | A behaviour | `/spade/behaviours/<id>/` (the old `/spade/behaviour/<kind>/<name>/` redirects to it) |
 | A contact | `/spade/agent/<jid>/` |
 
 !!! note "Actions are POST requests"
     The actions that change the agent (stopping it, killing a behaviour, sending a message, changing the presence...)
     are `POST` requests with a JSON body, sent by the interface: a link, a crawler or a page of another site cannot run
-    them. The web interface has no authentication: anyone who reaches its port can use it, so keep the default
-    `hostname="localhost"` unless the network is trusted.
+    them. Without a [token](#access-token), anyone who reaches its port can use it, so keep the default
+    `hostname="localhost"` or use a token.
+
+## Logs of the agent
+
+The **logs page** (`/spade/logs/`) shows, live, what the agent writes with
+[`logging`](https://docs.python.org/3/library/logging.html): its own loggers, the ones of SPADE and the ones of the
+libraries it uses. Filter them by level, logger, behaviour or text, pause them, export them, and click one to see where
+it was written and its traceback:
+
+![Logs of an agent](../assets/images/spade_logs.png)
+
+```python
+logger = logging.getLogger("market")
+
+
+class Sell(CyclicBehaviour):
+    async def run(self):
+        msg = await self.receive(timeout=10)
+        if msg:
+            logger.info("Proposal for %s", msg.sender)  # shown in the page of the agent
+```
+
+A record belongs to an agent if it is written while one of its behaviours runs (the page shows which one), or from a
+task of the agent: its XMPP client, its web server or `agent.submit()`. The records of no agent (e.g. of the main
+coroutine) are shown in the [view of the whole process](#the-view-of-the-whole-process). The warnings and errors also
+appear in the live activity of the dashboard.
+
+The pages show the records that `logging` lets through, without changing what your handlers print:
+
+- If your program does not configure `logging` (no handlers: only warnings are printed), SPADE lowers the root logger to
+  `INFO`, which prints nothing new, so the pages show the `INFO` records too.
+- If it does (e.g. `logging.basicConfig(level=logging.WARNING)`), its levels are kept: lower the level of a logger to
+  see more of it, e.g. `logging.getLogger("market").setLevel(logging.DEBUG)`.
+- `agent.web.start(log_level="WARNING")` shows only the records of that level and above.
+
+Each record is a `log` event of the agent (see [events](#events-of-the-agent)), also available in the
+[JSON API](#json-api) (`GET /spade/api/logs?level=WARNING`).
+
+## Access token
+
+With a token, every request to the web interface needs it: its pages, its API, and your own pages and routes.
+
+```python
+agent.web.start(port=10000, token="my-secret")  # or the variable SPADE_WEB_TOKEN
+agent.web.start(port=10000, token=True)         # a random token, printed with the address
+```
+
+The browser asks for the token once and keeps it in a cookie (`HttpOnly`, `SameSite=Strict`) for that server. The
+address printed with a random token, `http://localhost:10000/spade/?token=...`, signs in directly. Other programs send
+the header `Authorization: Bearer <token>`:
+
+```bash
+curl -H "Authorization: Bearer my-secret" http://localhost:10000/spade/api/agent
+```
+
+A web interface that listens beyond this computer (e.g. `hostname="0.0.0.0"`) without a token logs a warning. The
+token travels in clear over HTTP: on an untrusted network, put the web interface behind an HTTPS proxy.
+
+## The view of the whole process
+
+Each agent has its own web interface. The **view of the whole process** is one more web server, for every agent of the
+process together:
+
+```python
+spade.run(main(), web=9000)  # or web={"port": 9000, "token": True, "hostname": "localhost"}
+```
+
+Open <http://localhost:9000/>. It shows:
+
+- **Overview**: every agent of the process, with its presence, behaviours, messages, plugins (e.g. BDI, LLM) and a link
+  to its own web interface, if it started one, and a **graph of who talks to whom**, live: the width of an arrow grows
+  with its messages and the recent ones glow. The agents of other processes that talk to these appear with a dashed
+  border. Click an agent to see its behaviours and contacts, or to stop it.
+- **Timeline**: the events of every agent, together, with filters by agent and kind.
+- **Conversations**: the messages between the agents grouped by thread, as sequence diagrams with every agent that
+  took part (e.g. a whole contract net).
+- **Logs**: the [logs](#logs-of-the-agent) of every agent and of the process, with a filter by agent.
+- **XMPP server**: with the embedded server (`embedded_xmpp_server=True`), the clients connected to it, from this
+  process or others.
+
+![SPADE system view](../assets/images/spade_system.png)
+
+It works with the agents of the process whether they start a web interface or not. `spade run --web` serves the page
+of the XMPP server, with its clients, next to the server:
+
+```bash
+spade run --web            # http://localhost:10000/
+spade run --web 9000 --web-token random
+```
+
+In a program that does not use `spade.run()`, start it yourself:
+
+```python
+from spade.web.system import SystemWeb
+
+system = SystemWeb()
+await system.start(port=9000)
+...
+await system.stop()
+```
+
+Its JSON API is under `/api/`: `GET /api/system` (the agents and the server), `GET /api/events` and
+`GET /api/events/stream` (the events of every agent, each with its `agent`), `GET /api/events/export`,
+`GET /api/graph` (who talks to whom), `GET /api/agents/<jid>` and `POST /api/agents/<jid>/stop`.
 
 ## Events of the agent
 
 Everything the agent does is published in its **event bus**, `agent.events`: the messages it sends and receives
 (and the ones no behaviour matched), the behaviours that are added, start, end and are removed, the states and
-transitions of finite-state machines, and the presence of the agent and its contacts. The web pages are built on it,
+transitions of finite-state machines, the presence of the agent and its contacts, and its logs (`log`). The web pages are built on it,
 and your code can use it too:
 
 ```python
@@ -135,6 +242,7 @@ The pages of the agent use a JSON API, under `/spade/api`, that other programs c
 | `GET /spade/api/events/stream?kind=` | The events as they happen ([Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)), resuming after `Last-Event-ID`. |
 | `GET /spade/api/events/export` | All the events, in [JSON Lines](https://jsonlines.org). |
 | `GET /spade/api/messages?with=&thread=&behaviour=&since=&limit=` | The messages sent and received. |
+| `GET /spade/api/logs?level=&since=&limit=` | The [logs](#logs-of-the-agent) of the agent, and the lowest level captured. |
 | `POST /spade/api/messages` | Send a message: `{"to": ..., "body": ..., "thread": ..., "metadata": {...}}`. |
 | `GET /spade/api/behaviours`, `GET /spade/api/behaviours/<id>` | The behaviours, with their template, status, FSM... |
 | `POST /spade/api/behaviours/<id>/kill` | Kill a behaviour. |
@@ -418,6 +526,9 @@ The web interface is the `spade.web` package, built on [aiohttp](https://docs.ai
   `AgentInspector`, which describes the behaviours (with their templates and state machines) and the contacts.
 - `agent.events` is the `EventBus` of the agent (`spade.events`).
 - `agent.web.dashboard.extensions` are the [extensions](#extensions) (`WebExtension`) of plugins.
+- `agent.web.auth` is the `TokenAuth` of the [access token](#access-token) (`spade.web.auth`).
+- `spade.logs` publishes the records of `logging` as `log` events, and `spade.web.system` is the
+  [view of the whole process](#the-view-of-the-whole-process).
 
 The pages are small JavaScript modules (in `spade/static/js`) built with [Preact](https://preactjs.com) and
 [htm](https://github.com/developit/htm), included in SPADE (13 KB): there is nothing to build or install, and no request

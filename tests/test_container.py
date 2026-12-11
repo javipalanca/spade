@@ -614,3 +614,81 @@ def test_run_configures_startup_for_precreated_agents(tmp_path):
         """,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_listeners_of_the_agents_of_the_container():
+    container = Container()
+    container.reset()
+    seen = []
+
+    def listener(agent, registered):
+        seen.append((str(agent.jid), registered))
+
+    def broken(agent, registered):
+        raise RuntimeError("a listener must not break the container")
+
+    container.add_listener(listener)
+    container.add_listener(listener)  # once
+    container.add_listener(broken)
+    try:
+        agent = MockedAgentFactory(jid="listened@server")
+        assert agent in container.agents
+        container.unregister(agent.jid)
+        container.unregister(agent.jid)  # not registered: no notice
+        assert seen == [("listened@server", True), ("listened@server", False)]
+    finally:
+        container.remove_listener(listener)
+        container.remove_listener(broken)
+        container.remove_listener(broken)
+
+
+def test_web_options_of_run():
+    from spade.container import _web_options
+
+    assert _web_options(None) is None
+    assert _web_options(False) is None
+    assert _web_options(True) == {}
+    assert _web_options(9000) == {"port": 9000}
+    assert _web_options({"port": 1, "token": True}) == {"port": 1, "token": True}
+    with pytest.raises(TypeError):
+        _web_options("9000")
+
+
+def test_run_with_the_system_view(tmp_path):
+    """spade.run(main(), web=port) serves the view of the process while main runs."""
+    import socket
+    import subprocess
+    import textwrap
+
+    with socket.socket() as s:
+        s.bind(("localhost", 0))
+        port = s.getsockname()[1]
+    script = tmp_path / "main.py"
+    script.write_text(
+        textwrap.dedent(
+            f"""
+            import aiohttp
+            import spade
+            from spade.agent import Agent
+
+            async def main():
+                Agent("viewed@localhost", "x")  # registered, not started
+                async with aiohttp.ClientSession() as session:
+                    url = "http://localhost:{port}/api/system"
+                    async with session.get(url) as response:
+                        data = await response.json()
+                print("agents", [a["jid"] for a in data["agents"]])
+                print("server", data["server"])
+
+            spade.run(main(), web={{"port": {port}}})
+            print("after")
+            """
+        )
+    )
+    result = subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 0, result.stderr
+    assert "agents ['viewed@localhost']" in result.stdout
+    assert "server None" in result.stdout
+    assert result.stdout.strip().endswith("after")

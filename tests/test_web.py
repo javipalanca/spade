@@ -513,15 +513,16 @@ async def test_add_menu_entry(aiohttp_client):
     sel = Selector(text=response)
 
     entries = sel.css("nav.sidebar-menu > a")
-    # Dashboard, Messages, Presence and the entries of the application
-    assert len(entries) == 5
-    menu_entry = entries[3]
+    # Dashboard, Messages, Presence, Logs and the entries of the application
+    assert len(entries) == 6
+    assert entries[3].css("a::attr(href)").get() == "/spade/logs/"
+    menu_entry = entries[4]
     assert menu_entry.css("span::text").get().strip() == "Test"
     assert menu_entry.css("i::attr(class)").get().strip() == "fa fa-test"
     assert menu_entry.css("a::attr(href)").get().strip() == "/test"
     # a Font Awesome icon loads Font Awesome; the icons of SPADE are built in
     assert sel.css('link[href*="font-awesome"]')
-    assert entries[4].css("use::attr(href)").get().endswith("icons.svg#star")
+    assert entries[5].css("use::attr(href)").get().endswith("icons.svg#star")
 
     await agent.stop()
 

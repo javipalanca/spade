@@ -12,6 +12,18 @@
 - Web extensions (`WebExtension`, `agent.web.add_extension()`): plugins add their pages, JSON API, dashboard cards,
   behaviour panels and event descriptions (used by the BDI inspector of SPADE-BDI).
 - The event bus keeps the last events of each family, so that many events of one kind do not hide the others.
+- View of the whole process (`spade.run(main(), web=9000)`, `spade run --web`, `spade.web.system.SystemWeb`): every
+  agent of the process, a live graph of who talks to whom, the events, conversations (sequence diagrams between every
+  agent) and logs of all of them, and the clients of the XMPP server.
+- Live logs: the records of `logging` are `log` events of the agent (and of its behaviour) that wrote them
+  (`spade.logs`), with a Logs page in the web interface and `GET /spade/api/logs`.
+- Optional access token for the web interfaces (`agent.web.start(token=...)`, `SPADE_WEB_TOKEN`): a login page, a
+  cookie per server, or `Authorization: Bearer`.
+- OpenTelemetry (`pip install spade[otel]`, `spade.otel.instrument()`): messages and FSM states as spans, with the
+  trace context in the metadata of the messages (`traceparent`), and links from the web interface to the traces
+  (`trace_url`, `SPADE_TRACE_URL`).
+- `Container`: `agents`, `add_listener()` (agents that join and leave), `add_message_hook()` (messages sent and
+  received) and `events` (the events of the process).
 - Ctrl+C with the embedded XMPP server stops the agents and ends the program cleanly: PyJabber no longer turns it into
   `SystemExit(1)`, and its worker processes no longer print `KeyboardInterrupt` tracebacks (macOS, Windows).
 

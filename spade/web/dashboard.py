@@ -2,6 +2,7 @@
 
 import datetime
 import logging
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NoReturn
 
@@ -24,6 +25,9 @@ logger = logging.getLogger("spade.Web")
 STATIC_PATH = Path(__file__).resolve().parent.parent / "static"
 STATIC_URL = "/spade/static"
 
+# the address of a trace in Jaeger, Tempo, Langfuse... ({trace_id} is replaced)
+TRACE_URL_ENV = "SPADE_TRACE_URL"
+
 # the icons of the menu that are not Font Awesome classes are names of SPADE icons
 DEFAULT_MENU_ICON = "fa fa-circle"
 
@@ -35,7 +39,15 @@ class AgentDashboard:
     (``page_context()``).
     """
 
-    __slots__ = ("agent", "menu_entries", "inspector", "api", "extensions", "_routed")
+    __slots__ = (
+        "agent",
+        "menu_entries",
+        "inspector",
+        "api",
+        "extensions",
+        "trace_url",
+        "_routed",
+    )
 
     def __init__(self, agent: "Agent") -> None:
         self.agent = agent
@@ -43,6 +55,8 @@ class AgentDashboard:
         self.inspector = AgentInspector(agent)
         self.api = AgentAPI(agent, self.inspector)
         self.extensions: dict[str, WebExtension] = {}
+        # the address of a trace ({trace_id}), to link the messages to their traces
+        self.trace_url: str | None = None
         self._routed = False
 
     def register(self, router: aioweb.UrlDispatcher) -> None:
@@ -53,6 +67,7 @@ class AgentDashboard:
         router.add_get("/spade/", self.index)
         router.add_get("/spade/messages/", self.get_messages)
         router.add_get("/spade/presence/", self.get_presence)
+        router.add_get("/spade/logs/", self.get_logs)
         router.add_get("/spade/behaviours/{id:\\d+}/", self.get_behaviour)
         router.add_get(
             "/spade/behaviour/{behaviour_type}/{behaviour_class}/",
@@ -159,6 +174,7 @@ class AgentDashboard:
             "static": STATIC_URL,
             "spade_version": __version__,
             "agent_summary": self.inspector.summary(),
+            "trace_url": self.trace_url or os.environ.get(TRACE_URL_ENV) or None,
             "extensions": [
                 extension.describe() for extension in self.extensions.values()
             ],
@@ -201,6 +217,10 @@ class AgentDashboard:
     @with_template("internal_tpl_presence.html")
     async def get_presence(self, request: aioweb.Request) -> dict[str, Any]:
         return {"page": "presence", "boot": {}}
+
+    @with_template("internal_tpl_logs.html")
+    async def get_logs(self, request: aioweb.Request) -> dict[str, Any]:
+        return {"page": "logs", "boot": {}}
 
     @with_template("internal_tpl_behaviour.html")
     async def get_behaviour(self, request: aioweb.Request) -> dict[str, Any]:

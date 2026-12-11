@@ -10,6 +10,7 @@ const PAGES = {
   behaviour: () => import("./pages/behaviour.js"),
   contact: () => import("./pages/contact.js"),
   presence: () => import("./pages/presence.js"),
+  logs: () => import("./pages/logs.js"),
 };
 
 function setupShell() {

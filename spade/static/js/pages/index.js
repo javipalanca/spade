@@ -109,9 +109,17 @@ const FEEDS = [
   ["message", "Messages", ["message"]],
   ["behaviour", "Behaviours", ["behaviour"]],
   ["presence", "Presence", ["presence"]],
+  ["log", "Logs", ["log"]],
   ["other", "Other", "other"],
 ];
-const BUILTIN = ["agent", "message", "behaviour", "presence"];
+const BUILTIN = ["agent", "message", "behaviour", "presence", "log"];
+
+// "All" shows only the warnings and errors of the logs: the rest are in "Logs"
+function shownInFeed(event, kinds) {
+  if (kinds === "other") return !matches(event, BUILTIN);
+  if (!kinds && event.kind === "log") return (event.data.levelno || 0) >= 30;
+  return matches(event, kinds);
+}
 
 function Activity({ events }) {
   const [feed, setFeed] = useState("all");
@@ -121,7 +129,7 @@ function Activity({ events }) {
     const list = [];
     for (let i = events.length - 1; i >= 0 && list.length < 60; i--) {
       const e = events[i];
-      if (kinds === "other" ? !matches(e, BUILTIN) : matches(e, kinds)) list.push(e);
+      if (shownInFeed(e, kinds)) list.push(e);
     }
     return list;
   }, [events.length, feed]);

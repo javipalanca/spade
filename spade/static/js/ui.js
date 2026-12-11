@@ -3,7 +3,7 @@ import {
   html, render, useState, useEffect, useRef, useMemo, api, STATIC, SELF, bare,
   avatarStyle, initials, presenceTone, presenceLabel, timeAgo, clock, dateTime,
   truncate, prettyBody, direction, peerOf, performative, behavioursOf, useTick,
-  PERFORMATIVES, newThread, behaviourUrl, contactUrl, store, useStore,
+  PERFORMATIVES, newThread, behaviourUrl, contactUrl, store, useStore, traceIdOf, traceUrl,
 } from "./lib.js";
 import { describeExtensionEvent } from "./extensions.js";
 
@@ -241,6 +241,15 @@ export function MessageRow({ event, selected, onSelect, fresh, compact = false }
   </div>`;
 }
 
+/** The id of a distributed trace, linked to the tool that shows it (if configured). */
+export function TraceLink({ traceId }) {
+  const url = traceUrl(traceId);
+  const short = html`<span class="mono" title=${traceId}>${traceId.slice(0, 16)}…</span>`;
+  return url
+    ? html`<a href=${url} target="_blank" rel="noopener" class="row"><${Icon} name="link" size="sm" /> ${short}</a>`
+    : html`<span title="Set SPADE_TRACE_URL (or trace_url) to link it to Jaeger, Tempo, Langfuse…">${short}</span>`;
+}
+
 export function MessageDetail({ event, onClose, onReply, onConversation }) {
   const message = event.data.message || {};
   const metadata = Object.entries(message.metadata || {});
@@ -259,6 +268,7 @@ export function MessageDetail({ event, onClose, onReply, onConversation }) {
       ["Time", html`${dateTime(event.time)} <span class="muted">(<${TimeAgo} iso=${event.time} />)</span>`],
       ["Performative", performative(message) ? html`<${Badge} tone="accent">${performative(message)}<//>` : html`<span class="muted">—</span>`],
       ["Thread", message.thread ? html`<span class="mono">${message.thread}</span>` : html`<span class="muted">—</span>`],
+      ...(traceIdOf(message) ? [["Trace", html`<${TraceLink} traceId=${traceIdOf(message)} />`]] : []),
       [direction(event) === "out" ? "Sent by" : "Delivered to",
         behaviours.length
           ? html`<span class="row wrap">${behaviours.map((b) => html`<${BehaviourLink} behaviour=${b} key=${b.id} />`)}</span>`
@@ -410,6 +420,10 @@ export function describeEvent(event) {
         ? { subscribe: "asks to subscribe to my presence", subscribed: "accepted my subscription", unsubscribe: "unsubscribed from my presence", unsubscribed: "rejected or cancelled my subscription" }
         : { subscribe: "subscription requested", subscribed: "subscription approved", unsubscribe: "unsubscribed", unsubscribed: "subscription rejected" };
       return { icon: data.direction === "in" ? "user-plus" : "user-minus", tone: "info", text: html`${b(data.jid)} ${verbs[data.type] || data.type}` };
+    }
+    case "log": {
+      const tones = { DEBUG: "gray", INFO: "info", WARNING: "warn", ERROR: "danger", CRITICAL: "danger" };
+      return { icon: "terminal", tone: tones[data.level] || "gray", text: html`${b(data.level)} <span class="mono muted">${data.logger}</span> ${truncate(data.text, 120)}` };
     }
     case "presence.roster":
       return { icon: "list", tone: "gray", text: html`Roster updated (${data.contacts} contacts)` };

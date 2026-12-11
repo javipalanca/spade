@@ -7,16 +7,18 @@ and starts again. Meanwhile it answers the questions of a client, sends a period
 heartbeat, publishes its own events (``negotiation.*``) and receives some messages
 that none of its behaviours accepts. The sellers change their presence now and then,
 and another agent asks to subscribe to the presence of the buyer (approve it or
-reject it from the Presence page).
+reject it from the Presence page). The agents log what they do (see the Logs pages).
 
-Run it and open http://localhost:10000/spade (the buyer) or http://localhost:10001/spade
-(a seller):
+Run it and open http://localhost:9000/ (the view of every agent of the process, with
+the XMPP server), http://localhost:10000/spade (the buyer) or
+http://localhost:10001/spade (a seller):
 
     python examples/web_dashboard.py
 """
 
 import asyncio
 import json
+import logging
 import random
 import uuid
 
@@ -39,6 +41,8 @@ DOMAIN = "localhost"
 SELLERS = [f"seller1@{DOMAIN}", f"seller2@{DOMAIN}"]
 PRODUCTS = ["apples", "pears", "oranges", "plums"]
 
+logger = logging.getLogger("market")
+
 
 class Negotiation(FSMBehaviour):
     """Buys a product from the cheapest seller (contract net protocol)."""
@@ -55,6 +59,9 @@ class Start(State):
         self.agent.set("round", self.agent.get("round") + 1)
         self.agent.set("product", random.choice(PRODUCTS))
         self.agent.set("thread", str(uuid.uuid4()))
+        logger.info(
+            "Round %s: buying %s", self.agent.get("round"), self.agent.get("product")
+        )
         self.set_next_state("CFP")
 
 
@@ -84,6 +91,7 @@ class Collect(State):
         for _ in SELLERS:
             msg = await self.receive(timeout=5)
             if msg is None:
+                logger.warning("A seller did not answer in time")
                 break
             proposals[str(msg.sender.bare)] = json.loads(msg.body)["price"]
         self.agent.set("proposals", proposals)
@@ -96,6 +104,7 @@ class Decide(State):
     async def run(self):
         proposals = self.agent.get("proposals")
         best = min(proposals, key=proposals.get)
+        logger.info("Accepting %s from %s", proposals[best], best)
         for seller, price in proposals.items():
             msg = Message(
                 to=seller,
@@ -187,7 +196,9 @@ class Seller(Agent):
                 await asyncio.sleep(random.uniform(0.2, 1.5))
                 reply = msg.make_reply()
                 reply.set_metadata("performative", "propose")
-                reply.body = json.dumps({"price": round(random.uniform(1, 10), 2)})
+                price = round(random.uniform(1, 10), 2)
+                logger.debug("Proposing %s to %s", price, msg.sender.bare)
+                reply.body = json.dumps({"price": price})
                 await self.send(reply)
 
     class Deals(CyclicBehaviour):
@@ -197,6 +208,7 @@ class Seller(Agent):
             msg = await self.receive(timeout=10)
             if msg and msg.get_metadata("performative") == "accept-proposal":
                 self.agent.set("sales", (self.agent.get("sales") or 0) + 1)
+                logger.info("Sold! %s sales so far", self.agent.get("sales"))
 
     class Mood(PeriodicBehaviour):
         """Changes its presence now and then."""
@@ -259,7 +271,7 @@ class Client(Agent):
         self.presence.subscribe(f"buyer@{DOMAIN}")  # the buyer must approve it
 
 
-async def main(port):
+async def main(port, system_port):
     buyer = Buyer(f"buyer@{DOMAIN}", "password")
     sellers = [Seller(jid, "password") for jid in SELLERS]
     client = Client(f"client@{DOMAIN}", "password")
@@ -269,6 +281,7 @@ async def main(port):
     await client.start()
     buyer.web.start(hostname="localhost", port=port)
     sellers[0].web.start(hostname="localhost", port=port + 1)
+    print(f"System: http://localhost:{system_port}/")
     print(f"Buyer:  http://localhost:{port}/spade")
     print(f"Seller: http://localhost:{port + 1}/spade")
     await spade.wait_until_finished(buyer)
@@ -283,8 +296,12 @@ async def main(port):
 @click.option(
     "--embedded/--no-embedded", default=True, help="Run an XMPP server in this process."
 )
-def run(port, embedded):
-    spade.run(main(port), embedded_xmpp_server=embedded)
+@click.option(
+    "--system-port", default=9000, help="The port of the view of the whole process."
+)
+def run(port, embedded, system_port):
+    logging.getLogger("market").setLevel(logging.DEBUG)
+    spade.run(main(port, system_port), embedded_xmpp_server=embedded, web=system_port)
 
 
 if __name__ == "__main__":
