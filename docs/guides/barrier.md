@@ -64,9 +64,20 @@ so the rosters of the agents do not change, and it works with any XMPP server. A
 others, as they answer it. The agents of the same program that share a `Barrier` see each other at once, so they
 begin at the same time.
 
+The agents of several programs are released a moment apart, as each one hears the others: an agent may receive a
+message while it still waits. The message is not lost: it waits in the mailbox of its behaviour, which reads it when
+it begins.
+
 ## In the web interface
 
-The page of an agent that waits shows *waiting at market (2 missing)*, and its events say who arrives:
+The page of an agent that waits shows *waiting at market (2 missing)*. The
+[view of the whole process](web.md#the-view-of-the-whole-process) has a **Barriers** tab with every barrier of the
+process: each agent, whether it is of this process or another one, when it arrived and which agents it is still waiting
+for. A barrier that timed out stays there, with the agents that did not arrive.
+
+![Barriers in the view of the whole process](../assets/images/spade_barriers.png)
+
+The events of the agents say who arrives:
 
 | Event | When |
 | --- | --- |

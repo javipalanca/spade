@@ -276,6 +276,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
 }
 .avatar.lg { width: 56px; height: 56px; font-size: 19px; }
 .avatar.sm { width: 26px; height: 26px; font-size: 10.5px; }
+.avatar.xs { width: 18px; height: 18px; font-size: 8px; }
 .avatar .dot { position: absolute; right: -1px; bottom: -1px; border: 2px solid var(--panel); width: 12px; height: 12px; }
 .avatar.lg .dot { width: 15px; height: 15px; }
 
@@ -571,3 +572,14 @@ pre.code {
 .table.compact td { padding: 7px 10px; }
 .plain-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 1100px) { .system-overview { grid-template-columns: minmax(0, 1fr); } }
+
+/* Barriers of the system view */
+.barrier-progress { height: 4px; background: var(--gray-soft); }
+.barrier-progress > div { height: 100%; transition: width .3s; }
+.barrier-progress > .ok { background: var(--ok); }
+.barrier-progress > .warn { background: var(--warn); }
+.barrier-progress > .danger { background: var(--danger); }
+.barrier-agent { font: inherit; white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); color: inherit; font-size: 12px; cursor: pointer; }
+.barrier-agent:hover:not(:disabled) { border-color: var(--accent); }
+.barrier-agent:disabled { cursor: default; opacity: .8; }
+.barrier-agent .mono { font-size: 12px; }

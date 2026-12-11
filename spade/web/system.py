@@ -16,6 +16,7 @@ or, in a program that does not use ``spade.run()``::
 """
 
 import asyncio
+import builtins
 import datetime
 import logging
 import os
@@ -33,7 +34,7 @@ from ..events import Event, EventKind
 from .api import HEARTBEAT, _dumps, _int, _kinds, action, json_error, json_response
 from .auth import TokenAuth, is_local
 from .dashboard import TRACE_URL_ENV
-from .introspection import AgentInspector
+from .introspection import AgentInspector, _time
 from .rendering import TemplateRenderer
 
 if TYPE_CHECKING:
@@ -89,6 +90,9 @@ class SystemMonitor:
         self.edges: Counter[tuple[str, str]] = Counter()
         self.edge_last: dict[tuple[str, str], str] = {}
         self.agents: dict[str, "Agent"] = {}  # every agent seen (even stopped ones)
+        # every barrier seen: an agent forgets its barrier when it stops (e.g. when
+        # the barrier times out), the view does not
+        self._barriers: dict[int, Any] = {}
         self._listening: dict[str, Any] = {}  # jid: the listener of its events
         self._queues: set[asyncio.Queue[SystemEvent | None]] = set()
         self._process_listener = self._listener(None)
@@ -127,6 +131,7 @@ class SystemMonitor:
             return
         jid = str(agent.jid.bare)
         self.agents[jid] = agent
+        self._remember_barrier(agent)
         if jid in self._listening:
             return
         # the events it had before (e.g. it started before the view)
@@ -142,7 +147,14 @@ class SystemMonitor:
 
         return listener
 
+    def _remember_barrier(self, agent: "Agent | None") -> None:
+        barrier = getattr(agent, "_barrier", None)
+        if barrier is not None:
+            self._barriers.setdefault(id(barrier), barrier)
+
     def _add(self, jid: str | None, event: Event, live: bool = True) -> None:
+        if jid is not None and event.kind.startswith("barrier."):
+            self._remember_barrier(self.agents.get(jid))
         self.last_id += 1
         item = SystemEvent(self.last_id, jid, event)
         self.events.append(item)
@@ -244,6 +256,51 @@ class SystemMonitor:
             "in_container": self.container.has_agent(str(agent.jid)),
         }
 
+    def barriers(self) -> "builtins.list[dict[str, Any]]":
+        """The barriers of the agents of the process, with who waits for whom."""
+        for agent in self.agents.values():
+            self._remember_barrier(agent)
+        return [self._barrier_info(barrier) for barrier in self._barriers.values()]
+
+    def _barrier_info(self, barrier: Any) -> dict[str, Any]:
+        missing = barrier.missing
+        parties = []
+        for jid in sorted(barrier.jids):
+            agent = self.agents.get(jid)
+            joined = agent is not None and getattr(agent, "_barrier", None) is barrier
+            if agent is not None and joined and agent.waiting_at_barrier:
+                state = "waiting"
+            elif joined and barrier.released:
+                state = "released"
+            elif jid in barrier.arrived:
+                state = "arrived"
+            elif joined:
+                state = "starting"  # it has not connected yet
+            else:
+                state = "missing"
+            parties.append(
+                {
+                    "jid": jid,
+                    "local": agent is not None,  # an agent of this process
+                    "state": state,
+                    "arrived_at": _time(barrier.arrived_at.get(jid)),
+                    # the agents that this one is waiting for
+                    "waiting_for": sorted(missing - {jid})
+                    if state == "waiting"
+                    else [],
+                }
+            )
+        return {
+            "name": barrier.name,
+            "parties": parties,
+            "arrived": len(barrier.arrived),
+            "missing": sorted(missing),
+            "released": barrier.released,
+            "released_at": _time(barrier.released_at),
+            "timed_out": barrier.timed_out,
+            "timeout": barrier.timeout,
+        }
+
     def graph(self) -> dict[str, Any]:
         agents = set(self.agents)
         nodes = {jid: {"jid": jid, "local": True} for jid in sorted(agents)}
@@ -340,6 +397,7 @@ class SystemWeb:
         router.add_get("/api/events/stream", self.stream_events)
         router.add_get("/api/events/export", self.export_events)
         router.add_get("/api/graph", self.get_graph)
+        router.add_get("/api/barriers", self.get_barriers)
         router.add_get("/api/agents/{jid}", self.get_agent)
         router.add_post("/api/agents/{jid}/stop", self.stop_agent)
 
@@ -438,6 +496,7 @@ class SystemWeb:
                 "log_level": logs.effective_level(),
                 "last_id": monitor.last_id,
                 "messages": sum(monitor.edges.values()),
+                "barriers": len(monitor.barriers()),
             }
         )
 
@@ -518,6 +577,9 @@ class SystemWeb:
 
     async def get_graph(self, request: aioweb.Request) -> aioweb.Response:
         return json_response(self.monitor.graph())
+
+    async def get_barriers(self, request: aioweb.Request) -> aioweb.Response:
+        return json_response(self.monitor.barriers())
 
     async def get_agent(self, request: aioweb.Request) -> aioweb.Response:
         agent = self._agent(request)
