@@ -426,13 +426,13 @@ export function describeEvent(event) {
       return { icon: "terminal", tone: tones[data.level] || "gray", text: html`${b(data.level)} <span class="mono muted">${data.logger}</span> ${truncate(data.text, 120)}` };
     }
     case "barrier.waiting":
-      return { icon: "hand", tone: "warn", text: html`Waiting at barrier ${b(data.barrier)} for ${(data.missing || []).length ? data.missing.join(", ") : "nobody"}` };
+      return { icon: "hand", tone: "warn", text: html`Waiting at barrier ${b(data.barrier)} for ${countOf(data.missing) ? `${countOf(data.missing)} of ${countOf(data.parties)} agents` : "nobody"}` };
     case "barrier.arrived":
-      return { icon: "user-plus", tone: "info", text: html`${b(data.jid)} is at barrier ${b(data.barrier)}${(data.missing || []).length ? ` (${data.missing.length} missing)` : ""}` };
+      return { icon: "user-plus", tone: "info", text: html`${b(data.jid)}${data.agents > 1 ? ` and ${data.agents - 1} more` : ""} at barrier ${b(data.barrier)}${countOf(data.missing) ? ` (${countOf(data.missing)} missing)` : ""}` };
     case "barrier.released":
       return { icon: "play", tone: "ok", text: html`Everybody is at barrier ${b(data.barrier)}: the behaviours begin` };
     case "barrier.timeout":
-      return { icon: "alert", tone: "danger", text: html`Barrier ${b(data.barrier)} timed out: ${(data.missing || []).join(", ")} did not arrive` };
+      return { icon: "alert", tone: "danger", text: html`Barrier ${b(data.barrier)} timed out: ${countOf(data.missing)} agents did not arrive` };
     case "presence.roster":
       return { icon: "list", tone: "gray", text: html`Roster updated (${data.contacts} contacts)` };
     default:
@@ -440,12 +440,18 @@ export function describeEvent(event) {
   }
 }
 
+/** How many: a number, or the length of a list (the events of older versions). */
+function countOf(value) {
+  return Array.isArray(value) ? value.length : value || 0;
+}
+
 /** Whether the agent is alive, stopped or waiting at its barrier. */
 export function AgentState({ agent, dot = false }) {
   if (!agent.alive) return html`<${Badge} tone="danger">stopped<//>`;
   const barrier = agent.barrier;
   if (barrier && barrier.waiting) {
-    return html`<${Badge} tone="warn" title=${`Its behaviours wait for ${barrier.missing.join(", ")}`}><${Icon} name="hand" size="sm" /> waiting at ${barrier.name} (${barrier.missing.length} missing)<//>`;
+    const shown = barrier.missing.slice(0, 20).join(", ") + (barrier.missing.length > 20 ? ` and ${barrier.missing.length - 20} more` : "");
+    return html`<${Badge} tone="warn" title=${`Its behaviours wait for ${shown}`}><${Icon} name="hand" size="sm" /> waiting at ${barrier.name} (${barrier.missing.length} missing)<//>`;
   }
   return html`<${Badge} tone="ok">${dot && html`<span class="dot ok"></span> `}alive<//>`;
 }

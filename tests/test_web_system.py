@@ -260,6 +260,26 @@ async def test_the_barriers_show_who_waits_for_whom(aiohttp_client):
 
 
 @pytest.mark.usefixtures("sent")
+async def test_a_barrier_of_many_agents_lists_only_the_first_ones_waited_for():
+    Container().reset()
+    monitor = SystemMonitor()
+    monitor.start()
+    jids = ["a@server"] + [f"remote{i:03}@far" for i in range(100)]
+    a = Talker("a@server", "x")
+    await a.start(barrier=Barrier("big", jids))
+
+    [barrier] = monitor.barriers()
+    parties = {p["jid"]: p for p in barrier["parties"]}
+    assert parties["a@server"]["waiting_for"] == jids[1:21]
+    assert parties["a@server"]["waiting_for_more"] == 80
+    assert parties["remote000@far"]["waiting_for"] == []
+    assert parties["remote000@far"]["waiting_for_more"] == 0
+    assert len(barrier["missing"]) == 100
+    monitor.stop()
+    await a.stop()
+
+
+@pytest.mark.usefixtures("sent")
 async def test_a_barrier_that_timed_out_is_still_shown():
     Container().reset()
     monitor = SystemMonitor()
