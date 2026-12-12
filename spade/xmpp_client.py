@@ -1,4 +1,5 @@
 import asyncio
+import functools
 import logging
 import ssl
 from typing import Any
@@ -11,6 +12,28 @@ from slixmpp.exceptions import IqError, IqTimeout
 
 class RegistrationException(Exception):
     pass
+
+
+@functools.cache
+def shared_ssl_context(verify: bool) -> ssl.SSLContext:
+    """The TLS context of the XMPP clients of the process.
+
+    Every client used to build its own context, which reads the certificates of
+    the system CAs twice (about 4 ms each): most of the time to create an agent.
+    A context holds only configuration, so all the connections can share it: one
+    that verifies the server certificate and one that does not.
+
+    Do not change it for one client: give that client its own context instead.
+    """
+    context = ssl.create_default_context()  # it loads the system CAs
+    if not verify:
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+    return context
+
+
+# parsed once, not for every client
+_DIRECT_TLS_OPTION = version.parse(__version__) >= version.Version("1.10.0")
 
 
 class XMPPClient(ClientXMPP):
@@ -26,16 +49,14 @@ class XMPPClient(ClientXMPP):
         verify_security: bool,
         auto_register: bool,
     ) -> None:
-        ClientXMPP.__init__(self, jid, password)
+        ClientXMPP.__init__(
+            self, jid, password, ssl_context=shared_ssl_context(verify_security)
+        )
 
         self.logger = logging.getLogger("spade.Agent")
 
-        if version.parse(__version__) >= version.Version("1.10.0"):
+        if _DIRECT_TLS_OPTION:
             self.enable_direct_tls = False
-
-        if not verify_security:
-            self.ssl_context.check_hostname = False
-            self.ssl_context.verify_mode = ssl.CERT_NONE
 
         self.add_event_handler("session_start", self.session_start)
 
