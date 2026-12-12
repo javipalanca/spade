@@ -82,6 +82,7 @@ async def start_agents(
         [ag.jid for ag in agents],
         timeout=timeout,
     )
+    together._local = True  # all its agents are here: they send nothing
     started = await asyncio.gather(
         *[ag.start(barrier=together) for ag in agents], return_exceptions=True
     )

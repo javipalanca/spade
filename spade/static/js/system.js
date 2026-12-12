@@ -439,7 +439,8 @@ function BarrierCard({ barrier, onSelectAgent }) {
           <td class="small muted">${p.arrived_at ? clock(p.arrived_at) : "—"}</td>
           <td>${p.waiting_for.length === 0 ? html`<span class="muted small">—</span>`
             : html`<div class="row wrap">${p.waiting_for.map((jid) => html`<${AgentChip} key=${jid} jid=${jid}
-                local=${barrier.parties.some((q) => q.jid === jid && q.local)} onSelect=${onSelectAgent} />`)}</div>`}</td>
+                local=${barrier.parties.some((q) => q.jid === jid && q.local)} onSelect=${onSelectAgent} />`)}
+              ${p.waiting_for_more > 0 && html`<span class="muted small">and ${p.waiting_for_more} more</span>`}</div>`}</td>
         </tr>`;
       })}</tbody>
     </table>

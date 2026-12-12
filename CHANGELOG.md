@@ -3,6 +3,28 @@
 All the changes of each version, in detail. The [history](HISTORY.md) summarizes them. The changes before 4.3.0 are
 only in the history.
 
+## [Unreleased]
+
+### Changed
+
+- **Barriers scale to thousands of agents**. The agents of a barrier no longer tell every other agent that they are
+  there (N² presences, again every `retry` seconds: a barrier of 200 agents swamped the XMPP server). They form a
+  tree, sorted by JID, in which each agent has at most `fanout` children (16 by default, `Barrier(..., fanout=16)`):
+  an agent tells its parent when it and all the agents below it have arrived, and the release goes down the tree.
+  A barrier of N agents needs about 2N presences, and each agent sends a handful whatever N is. The agents that
+  share a `Barrier` send each other nothing, so `start_agents(..., barrier=True)` sends no presence at all.
+  Tested with 1000 agents in 10 processes and 2000 in 4 against `spade run`.
+- The agents of different SPADE versions cannot share a barrier: the presences carry a `type` (`ready`, `waiting`,
+  `release`) and the `fanout`.
+- `retry` is now the first delay before an agent that is ready tells its parent again (a safety net, as the parent
+  asks its children when it arrives); it doubles each time, up to 32 times `retry`.
+- The `barrier.*` events carry counts instead of lists of JIDs (`parties`, `missing`), and `barrier.arrived` is
+  published once per agent (by the agent that arrives, or by the one that hears that an agent of another process
+  and those below it arrived: `agents`). The Barriers tab lists the first 20 agents that each agent waits for
+  (`waiting_for`) and how many more (`waiting_for_more`). The message of `BarrierTimeout` lists the first 10.
+- `Barrier.missing` is the agents not *known* to have arrived: with agents in several processes, a process hears of
+  the agents below its own in the tree as a group.
+
 ## [4.3.0] - 2026-12-11
 
 ### Added
