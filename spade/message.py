@@ -1,12 +1,22 @@
 import logging
 from typing import Self
+from xml.etree.ElementTree import SubElement
 
 from slixmpp import ClientXMPP
-from slixmpp.plugins.xep_0004.stanza.form import Form
 from slixmpp import JID
 from slixmpp.stanza import Message as SlixmppMessage
 
 SPADE_X_METADATA = "spade:x:metadata"
+
+# The XML of a message is written and read directly with ElementTree: the stanza
+# interface of slixmpp (msg["body"], Form.add_field...) costs ~70 µs to build a
+# message with metadata, ten times more than the XML itself.
+_DATA = "jabber:x:data"
+_X = f"{{{_DATA}}}x"
+_FIELD = f"{{{_DATA}}}field"
+_VALUE = f"{{{_DATA}}}value"
+_TITLE = f"{{{_DATA}}}title"
+_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
 logger = logging.getLogger("spade.Message")
 
@@ -177,35 +187,41 @@ class MessageBase(object):
         """
         if not isinstance(node, SlixmppMessage):
             raise AttributeError("node must be a slixmpp.stanza.Message instance")
+        xml = node.xml
+        ns = node.namespace
         msg = cls()
-        msg.to = node["to"]
-        msg.sender = node["from"]
+        msg.to = xml.get("to", "")
+        msg.sender = xml.get("from", "")
 
-        if isinstance(node["body"], dict):
-            for body in node["body"].values():
-                msg.body = body
-                break
-        else:
-            msg.body = node["body"]
+        # the body in the language of the message (the one without xml:lang)
+        bodies = xml.findall(f"{{{ns}}}body")
+        body = next((b for b in bodies if b.get(_LANG) is None), None)
+        if body is None and bodies:
+            body = bodies[0]
+        text = body.text if body is not None else None
+        if isinstance(text, dict):  # msg["body"] = {lang: text} on a local stanza
+            text = next(iter(text.values()), None)
+        msg.body = text or ""
 
-        if node["thread"]:
-            msg.thread = node["thread"]
+        thread = xml.find(f"{{{ns}}}thread")
+        if thread is not None and thread.text:
+            msg.thread = thread.text
 
-        for data in [pl for pl in node.get_payload() if pl.tag == "{jabber:x:data}x"]:
-            title_elem = data.find("{jabber:x:data}title")
-            if title_elem is not None and title_elem.text == SPADE_X_METADATA:
-                for field in data.findall("{jabber:x:data}field"):
-                    value_elem = field.find("{jabber:x:data}value")
-                    value_text = value_elem.text if value_elem is not None else None
-                    var = field.attrib.get("var")
-                    if var is None:
-                        continue
-                    if var != "_thread_node":
-                        if value_text is not None:
-                            msg.set_metadata(var, value_text)
-                    elif value_text is not None and msg.thread is None:
-                        # SPADE < 4.2 sends the thread only in this field
-                        msg.thread = value_text
+        for data in xml.iterfind(_X):
+            title = data.find(_TITLE)
+            if title is None or title.text != SPADE_X_METADATA:
+                continue
+            for field in data.iterfind(_FIELD):
+                var = field.get("var")
+                value = field.find(_VALUE)
+                if var is None or value is None:
+                    continue
+                text = value.text or ""  # <value/>: an empty string
+                if var != "_thread_node":
+                    msg._metadata[var] = text
+                elif text and msg.thread is None:
+                    # SPADE < 4.2 sends the thread only in this field
+                    msg.thread = text
 
         return msg
 
@@ -329,28 +345,30 @@ class Message(MessageBase):
             slixmpp.stanza.Message: the message prepared to be sent
 
         """
-        msg = client.Message()
-        msg["to"] = self.to
-        msg["from"] = self.sender
-        msg["body"] = self.body
+        msg = client.Message()  # with its id and xml:lang
+        xml = msg.xml
+        ns = msg.namespace
+        to, sender = str(self.to), str(self.sender)
+        if to:
+            xml.set("to", to)
+        if sender:
+            xml.set("from", sender)
+        xml.set("type", "chat")
+        if self.body:
+            SubElement(xml, f"{{{ns}}}body").text = self.body
         if self.thread:
-            msg["thread"] = self.thread
-        msg.chat()
+            SubElement(xml, f"{{{ns}}}thread").text = self.thread
 
         # Send metadata using xep-0004: Data Forms (https://xmpp.org/extensions/xep-0004.html)
-        if len(self._metadata):
-            form = Form()
-            form["type"] = "form"
-            for name, value in self._metadata.items():
-                form.add_field(var=name, ftype="text-single", value=value)
-
+        if self._metadata:
+            form = SubElement(xml, _X, type="form")
+            fields = list(self._metadata.items())
             if self.thread:  # also here, for the receivers with SPADE < 4.2
-                form.add_field(
-                    var="_thread_node", ftype="text-single", value=self.thread
-                )
-
-            form["title"] = SPADE_X_METADATA
-            msg.append(form)
+                fields.append(("_thread_node", self.thread))
+            for name, value in fields:
+                field = SubElement(form, _FIELD, var=name, type="text-single")
+                SubElement(field, _VALUE).text = value
+            SubElement(form, _TITLE).text = SPADE_X_METADATA
 
         return msg
 

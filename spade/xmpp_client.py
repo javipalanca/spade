@@ -8,6 +8,13 @@ from packaging import version
 
 from slixmpp import JID, ClientXMPP, __version__
 from slixmpp.exceptions import IqError, IqTimeout
+from slixmpp.xmlstream import StanzaBase
+
+from .message import SPADE_X_METADATA
+
+_MESSAGE_TAG = "{jabber:client}message"
+_FORM_TAG = "{jabber:x:data}x"
+_TITLE_TAG = "{jabber:x:data}title"
 
 
 class RegistrationException(Exception):
@@ -31,6 +38,10 @@ def shared_ssl_context(verify: bool) -> ssl.SSLContext:
         context.verify_mode = ssl.CERT_NONE
     return context
 
+
+# the accounts registered (or found) by the clients of this process, and their
+# passwords: a client that starts again only logs in
+_registered: dict[str, str] = {}
 
 # parsed once, not for every client
 _DIRECT_TLS_OPTION = version.parse(__version__) >= version.Version("1.10.0")
@@ -67,17 +78,61 @@ class XMPPClient(ClientXMPP):
         if auto_register:
             self.add_event_handler("register", self.register)
             self.register_plugin("xep_0077")
+            # the plugin asks the server for the registration form first (a round
+            # trip more on every start): SPADE only sends the username and password
+            order = self.plugin["xep_0077"].order
+            self.unregister_feature("register", order)
+            self.register_feature(
+                "register", self._register_feature, restart=False, order=order
+            )
 
         # Ping / Keepalive connection
-        self.register_plugin("xep_0199")
         self.plugin["xep_0199"].enable_keepalive(interval=55)
 
         # HTTP File Upload
         self.register_plugin("xep_0363")
 
+        # The metadata of every SPADE message travels in a data form (XEP-0004),
+        # and this handler built the form of each one to fire "message_xform",
+        # which nobody listens to: half the cost of receiving a message.
+        self.remove_handler("Data Form")
+
+    def _build_stanza(self, xml: Any, default_ns: str | None = None) -> StanzaBase:
+        """Builds the stanza of a received element.
+
+        slixmpp wraps every known child of a message in stanza objects: the data
+        form with the metadata of a SPADE message became a Form and a FormField per
+        metadata, which nobody reads (Message.from_node reads the XML). The form is
+        set aside while the stanza is built, and then put back in its place.
+        """
+        form = None
+        if xml.tag == _MESSAGE_TAG:
+            for index, child in enumerate(xml):
+                if (
+                    child.tag == _FORM_TAG
+                    and child.findtext(_TITLE_TAG) == SPADE_X_METADATA
+                ):
+                    form = child
+                    xml.remove(child)
+                    break
+        try:
+            return super()._build_stanza(xml, default_ns)
+        finally:
+            if form is not None:
+                xml.insert(index, form)
+
     def session_start(self, event: Any) -> None:
         self.send_presence()
         self.get_roster()
+
+    async def _register_feature(self, features: Any) -> bool:
+        """The server offers in-band registration (before logging in)."""
+        if "mechanisms" in self.features:
+            return False  # already logged in
+        if _registered.get(self.boundjid.bare) == self.password:
+            return False  # registered from this process: it only logs in
+        await self.event_async("register", None)
+        return True
 
     async def register(self, event: Any) -> None:
         resp = self.Iq()
@@ -90,6 +145,8 @@ class XMPPClient(ClientXMPP):
         except IqError as e:
             if e.iq["error"]["condition"] == "conflict":
                 self.logger.debug("Account already exists. Trying to login")
-            pass
         except IqTimeout:
             raise RegistrationException("Timeout error during the register process.")
+        # the account exists now (or the server answered why not): the next starts
+        # of this agent in this process do not register it again
+        _registered[self.boundjid.bare] = self.password
