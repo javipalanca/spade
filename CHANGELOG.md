@@ -5,6 +5,26 @@ only in the history.
 
 ## [Unreleased]
 
+### Performance
+
+Measured against `spade run` (pyjabber) on a 4-core machine; the scripts are in `benchmarks/`.
+
+- **Creating an agent's XMPP client takes 0.3 ms instead of 9 ms**: the clients of a process share one TLS context
+  (one per value of `verify_security`); each one used to build its own and read the system CA certificates twice.
+- **Starting agents whose accounts exist takes 40% less** (1000 agents: 11.5 s → 6.9 s): in-band registration sends
+  the username and password at once, without asking the server for the registration form first, and an agent that
+  starts again in the same process does not register again.
+- **Sending a message with metadata over XMPP is 5 times faster** (8,000 → 40,000 messages/s): `Message.prepare()`
+  writes the XML with ElementTree instead of the stanza interface of slixmpp (69 µs → 7 µs; the XML is the same).
+- **Receiving a message with metadata over XMPP takes 30% less CPU** (73 → 52 µs): `Message.from_node()` reads the
+  XML directly (9.6 → 3.4 µs), the XEP-0004 handler that built a data form of every message to fire
+  `message_xform` (which nobody listens to) is removed, and the metadata form of a SPADE message is no longer
+  wrapped in stanza objects when the message is parsed.
+
+### Fixed
+
+- A metadata with an empty value (`""`) is no longer lost when the message goes through XMPP.
+
 ### Changed
 
 - **Barriers scale to thousands of agents**. The agents of a barrier no longer tell every other agent that they are
