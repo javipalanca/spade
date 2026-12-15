@@ -197,17 +197,22 @@ class Barrier:
             )
         if jid in self._participants:
             raise RuntimeError(f"{jid} has already joined the barrier {self.name!r}")
-        self._done.clear()
-        if self.timeout is not None and self._timer is None and not self.released:
-            self._timer = asyncio.get_running_loop().call_later(
-                self.timeout, self._expire
-            )
         participant = _Participant(self, agent)
         self._participants[jid] = participant
         participant.start()
         if self.released:  # it joins again after the release
             participant.release()
             return participant
+        if self._error is not None:  # it joins after the timeout: too late
+            participant.expire(self._error)
+            return participant
+        self._done.clear()
+        if self.timeout is not None and self._timer is None:
+            self._timer = asyncio.get_running_loop().call_later(
+                self.timeout, self._expire
+            )
+        # an agent that joins again tells its parent again (it may not know it)
+        self._ready.discard(jid)
         self._mark_arrived([jid])
         participant.publish(
             BARRIER_ARRIVED,
@@ -231,11 +236,7 @@ class Barrier:
 
     def _check(self, jid: str) -> None:
         """Whether a local agent is ready now; then its parent may be ready too."""
-        while True:
-            if jid in self._ready or jid not in self._participants:
-                return
-            if any(child not in self._ready for child in self.children(jid)):
-                return
+        while all(child in self._ready for child in self.children(jid)):
             self._ready.add(jid)
             parent = self.parent(jid)
             if parent is None:  # the root: everybody is there
@@ -276,9 +277,7 @@ class Barrier:
         self._done.set()
 
     def _expire(self) -> None:
-        self._timer = None
-        if self.released or self._error is not None:
-            return
+        self._timer = None  # the release cancels it: it is not released
         self._error = BarrierTimeout(self.name, self.missing)
         logger.error("%s", self._error)
         for participant in list(self._participants.values()):
@@ -408,8 +407,6 @@ class _Participant:
             )
 
     def release(self) -> None:
-        if self.released:
-            return
         self.released = True
         barrier = self.barrier
         self.publish(BARRIER_RELEASED, parties=len(barrier.jids))
