@@ -126,3 +126,17 @@ async def test_listening_on_every_address_without_token_warns(caplog, monkeypatc
     assert "without a token" in caplog.text
     await agent.stop()
     assert os.environ.get(TOKEN_ENV) is None
+
+
+def test_who_needs_the_token_and_who_gets_the_login_page():
+    from aiohttp.test_utils import make_mocked_request
+
+    from spade.web.auth import TokenAuth, _wants_html
+
+    html = {"Accept": "text/html"}
+    assert _wants_html(make_mocked_request("GET", "/spade/", headers=html))
+    assert not _wants_html(make_mocked_request("POST", "/spade/", headers=html))
+    assert not _wants_html(make_mocked_request("GET", "/spade/api/agent", headers=html))
+    auth = TokenAuth("Test")
+    auth.configure(None, 4321)
+    assert auth.allowed(make_mocked_request("GET", "/spade/api/agent"))

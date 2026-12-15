@@ -168,3 +168,7 @@ def test_extensions_are_described_in_custom_pages():
     template = agent.web.env.get_template("internal_tpl_base.html")
     html = template.render(agent=agent, static="/spade/static")
     assert '"extensions": []' in html
+
+
+def test_the_repr_of_an_extension():
+    assert repr(WebExtension("counter", "Counter")) == "<WebExtension counter>"

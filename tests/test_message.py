@@ -377,3 +377,16 @@ def test_from_node_takes_the_body_without_language():
     node["body"] = "Hello"
     assert Message.from_node(node).body == "Hello"  # the one without xml:lang
     assert Message.from_node(slixmppMessage()).body == ""
+
+
+def test_from_node_reads_only_the_form_of_the_metadata():
+    node = _prepared(Message(to="b@localhost", metadata={"performative": "inform"}))
+    for title in ("<title>another form</title>", ""):
+        node.xml.insert(
+            0,
+            ET.fromstring(
+                f'<x xmlns="jabber:x:data" type="form">{title}'
+                '<field var="performative"><value>request</value></field></x>'
+            ),
+        )
+    assert Message.from_node(node).metadata == {"performative": "inform"}
