@@ -579,6 +579,29 @@ pre.code {
 .barrier-progress > .ok { background: var(--ok); }
 .barrier-progress > .warn { background: var(--warn); }
 .barrier-progress > .danger { background: var(--danger); }
+.barrier-views { margin: 12px 18px 0; }
+.barrier-tree { display: flex; flex-direction: column; align-items: center; }
+.barrier-tree svg { display: block; margin: 10px auto; }
+.barrier-tree .legend { align-self: stretch; }
+.barrier-tree .edges path { fill: none; stroke: var(--border-strong); stroke-width: 1.2; transition: stroke .4s; }
+.barrier-tree .edges path.ready, .barrier-tree .edges path.released { stroke: var(--ok); stroke-width: 1.6; }
+.barrier-tree.dense .edges path { stroke-width: .5; }
+.barrier-tree.dense .edges path.ready, .barrier-tree.dense .edges path.released { stroke-width: .8; }
+.barrier-tree text { font-size: 11px; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; fill: var(--muted); font-family: var(--mono); }
+.tree-node circle { transition: fill .4s, stroke .4s; stroke-width: 1.5; }
+.tree-node.missing circle, .tree-node.starting circle { fill: var(--panel); stroke: var(--border-strong); }
+.tree-node.starting circle { stroke: var(--muted); }
+.tree-node.arrived circle { fill: var(--warn); stroke: var(--warn); }
+.tree-node.ready circle { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 2.5; }
+.tree-node.released circle { fill: var(--ok); stroke: var(--ok); }
+.tree-node.external circle { stroke-dasharray: 3 2; }
+.legend i.tree-key { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid; box-sizing: border-box; }
+.legend i.tree-key.missing { border-color: var(--border-strong); background: var(--panel); }
+.legend i.tree-key.arrived { border-color: var(--warn); background: var(--warn); }
+.legend i.tree-key.ready { border: 2.5px solid var(--ok); background: var(--ok-soft); }
+.legend i.tree-key.released { border-color: var(--ok); background: var(--ok); }
+.legend i.tree-key.external { border: 1.5px dashed var(--muted); background: var(--panel); }
+.tree-node.local:hover circle { stroke: var(--accent); }
 .barrier-agent { font: inherit; white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); color: inherit; font-size: 12px; cursor: pointer; }
 .barrier-agent:hover:not(:disabled) { border-color: var(--accent); }
 .barrier-agent:disabled { cursor: default; opacity: .8; }

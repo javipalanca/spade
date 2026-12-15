@@ -269,8 +269,14 @@ class SystemMonitor:
         # the agents that each waiting agent waits for: the same for all, so only
         # the first ones are listed (a barrier may have thousands of agents)
         shown = sorted(missing)[: _WAITING_FOR_SHOWN + 1]
+        # the agents whose part of the tree has all arrived: those known to be
+        # ready and those below them (a parent comes before its children)
+        complete: set[str] = set()
         parties = []
         for jid in sorted(barrier.jids):
+            parent = barrier.parent(jid)
+            if barrier.released or jid in barrier._ready or parent in complete:
+                complete.add(jid)
             agent = self.agents.get(jid)
             joined = agent is not None and getattr(agent, "_barrier", None) is barrier
             if agent is not None and joined and agent.waiting_at_barrier:
@@ -298,6 +304,10 @@ class SystemMonitor:
                     # the agents that this one is waiting for
                     "waiting_for": waiting_for,
                     "waiting_for_more": more,  # and how many more
+                    # the tree of the barrier: who tells this one when to begin
+                    "parent": parent,
+                    # whether it and all the agents below it in the tree arrived
+                    "subtree_ready": jid in complete,
                 }
             )
         return {
@@ -309,6 +319,7 @@ class SystemMonitor:
             "released_at": _time(barrier.released_at),
             "timed_out": barrier.timed_out,
             "timeout": barrier.timeout,
+            "fanout": barrier.fanout,
         }
 
     def graph(self) -> dict[str, Any]:

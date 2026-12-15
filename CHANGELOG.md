@@ -21,9 +21,20 @@ Measured against `spade run` (pyjabber) on a 4-core machine; the scripts are in 
   `message_xform` (which nobody listens to) is removed, and the metadata form of a SPADE message is no longer
   wrapped in stanza objects when the message is parsed.
 
+### Added
+
+- **The tree of a barrier in the web interface**: the Barriers tab of the view of the whole process draws the tree of
+  each barrier and how it fills in, live: which agents arrived, which ones arrived with all the agents below them
+  (and told their parent), and the release. It draws thousands of agents (as a circle). The API of the barriers
+  (`/api/barriers`) gives the `fanout` of each barrier and, for each agent, its `parent` and `subtree_ready`.
+
 ### Fixed
 
 - A metadata with an empty value (`""`) is no longer lost when the message goes through XMPP.
+- An agent that joins a barrier after its timeout stops at once (with `barrier.timeout`), instead of waiting forever.
+- An agent that starts again with a barrier already released begins at once, and `barrier.wait()` does not block.
+- An agent that starts again before the release tells its parent again that it is there (the first message may
+  have been lost).
 
 ### Changed
 

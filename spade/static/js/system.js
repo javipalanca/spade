@@ -416,7 +416,97 @@ function AgentChip({ jid, local, onSelect }) {
   </button>`;
 }
 
+// the tree of a barrier: each agent tells its parent when it and those below it
+// arrived, and the release goes down from the root
+const TREE_LABELS = 24; // up to this many leaves, the tree is drawn top-down, with names
+
+function treeLayout(parties) {
+  const index = new Map(parties.map((p, i) => [p.jid, i]));
+  const children = parties.map(() => []);
+  const depth = parties.map(() => 0);
+  parties.forEach((p, i) => {
+    const parent = p.parent == null ? undefined : index.get(p.parent);
+    if (parent !== undefined) { children[parent].push(i); depth[i] = depth[parent] + 1; }
+  });
+  // the leaves in order, the other agents above the middle of their children
+  const slot = parties.map(() => 0);
+  let leaves = 0;
+  const place = (i) => {
+    if (!children[i].length) { slot[i] = leaves++; return; }
+    children[i].forEach(place);
+    slot[i] = (slot[children[i][0]] + slot[children[i][children[i].length - 1]]) / 2;
+  };
+  parties.forEach((p, i) => { if (p.parent == null || !index.has(p.parent)) place(i); });
+  return { children, depth, slot, leaves: Math.max(1, leaves), levels: Math.max(...depth) + 1 };
+}
+
+function treeTone(barrier, p) {
+  if (barrier.released) return "released";
+  if (p.subtree_ready) return "ready";
+  if (p.state === "waiting" || p.state === "arrived") return "arrived";
+  return p.state; // starting, missing
+}
+
+function BarrierTree({ barrier, onSelectAgent }) {
+  const parties = barrier.parties;
+  const layout = useMemo(() => treeLayout(parties), [parties.map((p) => p.jid).join(" "), barrier.fanout]);
+  const { depth, slot, leaves, levels } = layout;
+  const flat = leaves <= TREE_LABELS;
+  let size, point, r;
+  if (flat) {
+    const gap = 64;
+    const width = Math.max(260, leaves * gap);
+    size = { width, height: 40 + (levels - 1) * 90 + 44 };
+    r = 11;
+    point = (i) => ({ x: (slot[i] + 0.5) * (width / leaves), y: 26 + depth[i] * 90 });
+  } else {
+    const radius = Math.min(340, 90 + 8 * Math.sqrt(parties.length));
+    const center = radius + 16;
+    size = { width: 2 * center, height: 2 * center };
+    r = Math.max(1.6, Math.min(8, (0.42 * 2 * Math.PI * radius) / leaves));
+    point = (i) => {
+      const angle = (2 * Math.PI * (slot[i] + 0.5)) / leaves - Math.PI / 2;
+      const distance = levels > 1 ? (radius * depth[i]) / (levels - 1) : 0;
+      return { x: center + distance * Math.cos(angle), y: center + distance * Math.sin(angle) };
+    };
+  }
+  const points = parties.map((p, i) => point(i));
+  const index = new Map(parties.map((p, i) => [p.jid, i]));
+  const tones = parties.map((p) => treeTone(barrier, p));
+  const count = (tone) => tones.filter((t) => t === tone).length;
+  return html`<div class=${`barrier-tree ${flat ? "" : "dense"}`}>
+    <svg viewBox=${`0 0 ${size.width} ${size.height}`} width="100%" style=${`max-width:${size.width}px`} role="img" aria-label=${`The tree of the barrier ${barrier.name}`}>
+      <g class="edges">${parties.map((p, i) => {
+        const parent = p.parent == null ? undefined : index.get(p.parent);
+        if (parent === undefined) return null;
+        const a = points[parent];
+        const b = points[i];
+        const d = flat ? `M${a.x},${a.y} C${a.x},${(a.y + b.y) / 2} ${b.x},${(a.y + b.y) / 2} ${b.x},${b.y}` : `M${a.x},${a.y} L${b.x},${b.y}`;
+        return html`<path key=${p.jid} class=${tones[i] === "released" ? "released" : p.subtree_ready ? "ready" : ""} d=${d} />`;
+      })}</g>
+      ${parties.map((p, i) => {
+        const { x, y } = points[i];
+        return html`<g key=${p.jid} class=${`tree-node ${tones[i]} ${p.local ? "local" : "external"}`}
+            style=${p.local ? "cursor:pointer" : ""} onClick=${() => p.local && onSelectAgent(p.jid)}>
+          <circle cx=${x} cy=${y} r=${r} />
+          ${flat && html`<text x=${x} y=${y + r + 14} text-anchor="middle">${truncate(local(p.jid), 10)}</text>`}
+          <title>${`${p.jid}: ${tones[i] === "ready" ? "it and all the agents below it arrived" : tones[i]}${p.local ? "" : " (another process)"}`}</title>
+        </g>`;
+      })}
+    </svg>
+    <div class="legend">
+      <span><i class="tree-key missing"></i>not arrived (${count("missing") + count("starting")})</span>
+      <span><i class="tree-key arrived"></i>arrived, waits for those below (${count("arrived")})</span>
+      <span><i class="tree-key ready"></i>it and those below arrived (${count("ready")})</span>
+      <span><i class="tree-key released"></i>released (${count("released")})</span>
+      <span><i class="tree-key external"></i>agent of another process</span>
+      <span>Fanout ${barrier.fanout}, ${levels} ${levels === 1 ? "level" : "levels"}</span>
+    </div>
+  </div>`;
+}
+
 function BarrierCard({ barrier, onSelectAgent }) {
+  const [view, setView] = useState("tree");
   const total = barrier.parties.length;
   const status = barrier.timed_out ? html`<${Badge} tone="danger">timed out<//>`
     : barrier.released ? html`<${Badge} tone="ok">released ${barrier.released_at ? timeAgo(barrier.released_at) : ""}<//>`
@@ -428,7 +518,9 @@ function BarrierCard({ barrier, onSelectAgent }) {
     <div class="barrier-progress" title=${`${barrier.arrived} of ${total} agents arrived`}>
       <div class=${barrier.timed_out ? "danger" : barrier.released ? "ok" : "warn"} style=${{ width: `${(100 * barrier.arrived) / total}%` }}></div>
     </div>
-    <table class="table">
+    <div class="barrier-views segmented">${[["tree", "Tree"], ["agents", "Agents"]].map(([key, label]) => html`
+      <button key=${key} class=${view === key ? "active" : ""} onClick=${() => setView(key)}>${label}</button>`)}</div>
+    ${view === "tree" ? html`<${BarrierTree} barrier=${barrier} onSelectAgent=${onSelectAgent} />` : html`<table class="table">
       <thead><tr><th>Agent</th><th>Process</th><th>State</th><th>Arrived</th><th>Waiting for</th></tr></thead>
       <tbody>${barrier.parties.map((p) => {
         const [tone, label] = BARRIER_STATES[p.state] || ["gray", p.state];
@@ -443,7 +535,7 @@ function BarrierCard({ barrier, onSelectAgent }) {
               ${p.waiting_for_more > 0 && html`<span class="muted small">and ${p.waiting_for_more} more</span>`}</div>`}</td>
         </tr>`;
       })}</tbody>
-    </table>
+    </table>`}
   <//>`;
 }
 

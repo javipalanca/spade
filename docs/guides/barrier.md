@@ -95,6 +95,14 @@ for (the first 20). A barrier that timed out stays there, with the agents that d
 
 ![Barriers in the view of the whole process](../assets/images/spade_barriers.png)
 
+Its **Tree** view draws the tree of the barrier as it fills in: an agent turns amber when it arrives, and green when
+it and all the agents below it have arrived (the moment it tells its parent). When the root turns green, everybody is
+there and the release goes down the tree. The agents of other processes have a dashed border; click an agent of this
+process to open it. Up to 24 leaves the tree is drawn top-down with the names of the agents; a larger one is drawn as
+a circle, with the root in the middle.
+
+![The tree of a barrier of 14 agents in two processes, filling in](../assets/images/spade_barrier_tree.png)
+
 The events of the agents say who arrives:
 
 | Event | When |
