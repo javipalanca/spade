@@ -1268,6 +1268,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#spade.barrier.Barrier.parent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parent
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.barrier.Barrier.children" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        children
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1958,6 +1980,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#spade.barrier.Barrier.parent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parent
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#spade.barrier.Barrier.children" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        children
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2017,14 +2061,20 @@ to another one that does not exist yet::</p>
 await agent.start(barrier=barrier)
 </code></pre></div>
 <p>The agents may be in different processes or machines: each one creates its own
-<code>Barrier</code> with the same name and JIDs. The agents tell each other that they are
-at the barrier with presence: an agent sends a <em>directed presence</em> with a
-<code>&lt;barrier xmlns="urn:spade:barrier" name="..."/&gt;</code> element to the agents of the
-barrier that it has not heard yet (it needs no subscription, so the rosters do not
-change), and it answers once to each one that tells it. The agents of the same
-process that share a <code>Barrier</code> see each other at once and begin at the same time.</p>
-<p><code>await spade.start_agents(agents, barrier=True)</code> does it for the agents of a
-process.</p>
+<code>Barrier</code> with the same name and JIDs.</p>
+<p>How it scales: the agents of the barrier, sorted by JID, form a tree in which each
+agent has at most <code>fanout</code> children (agent <code>i</code> is the parent of agents
+<code>fanout*i+1 .. fanout*i+fanout</code>). An agent tells its parent that it is <em>ready</em>
+when it and all the agents below it have arrived; when the root is ready everybody
+is there, and the <em>release</em> goes down the tree. Each agent sends a handful of
+messages, whatever the size of the barrier: a barrier of N agents needs about 2N
+messages (instead of N² if every agent told every other one).</p>
+<p>The messages are <em>directed presences</em> with a
+<code>&lt;barrier xmlns="urn:spade:barrier" name="..." type="..." fanout="..."/&gt;</code> element:
+they need no subscription, so the rosters do not change. The agents of the same
+process that share a <code>Barrier</code> send each other nothing: they see each other at
+once. <code>await spade.start_agents(agents, barrier=True)</code> does it for the agents of
+a process, without sending a single message.</p>
 
 
 
@@ -2054,7 +2104,7 @@ process.</p>
 
 
 <a href="#spade.barrier.Barrier" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">Barrier</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">jids</span><span class="p">:</span> <span class="n"><span title="collections.abc.Iterable">Iterable</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><span title="slixmpp.JID">JID</span></span><span class="p">],</span> <span class="n">timeout</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">retry</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">)</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">Barrier</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n">jids</span><span class="p">:</span> <span class="n"><span title="collections.abc.Iterable">Iterable</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><span title="slixmpp.JID">JID</span></span><span class="p">],</span> <span class="n">timeout</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">retry</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">fanout</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="n"><span title="spade.barrier.DEFAULT_FANOUT">DEFAULT_FANOUT</span></span><span class="p">)</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2116,9 +2166,10 @@ process.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Seconds to wait for all of them; None (the default) waits forever.
-When it expires, the agents of this process that wait are stopped, and
-<code>wait()</code> raises :class:<code>BarrierTimeout</code>.</p>
+                <p>Seconds to wait for all of them, from the moment the first agent of
+this process joins; None (the default) waits forever. When it expires,
+the agents of this process that wait are stopped, and <code>wait()</code> raises
+:class:<code>BarrierTimeout</code>.</p>
               </div>
             </td>
             <td>
@@ -2134,11 +2185,29 @@ When it expires, the agents of this process that wait are stopped, and
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Seconds between the presences sent to the agents not heard yet.</p>
+                <p>Seconds before an agent that is ready tells its parent again, if it
+has not been released (the delay doubles each time, up to 32 times
+<code>retry</code>). Messages are seldom lost: it is a safety net.</p>
               </div>
             </td>
             <td>
                   <code>1.0</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>fanout</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The most children of an agent in the tree: the same in every process.</p>
+              </div>
+            </td>
+            <td>
+                  <code><span title="spade.barrier.DEFAULT_FANOUT">DEFAULT_FANOUT</span></code>
             </td>
           </tr>
       </tbody>
@@ -2204,7 +2273,7 @@ When it expires, the agents of this process that wait are stopped, and
 
     <div class="doc doc-contents ">
 
-        <p>The JIDs of the agents that have not arrived yet.</p>
+        <p>The JIDs of the agents not known to have arrived yet.</p>
 
     </div>
 
@@ -2254,6 +2323,46 @@ When it expires, the agents of this process that wait are stopped, and
           </tr>
       </tbody>
     </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.barrier.Barrier.parent" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">parent</span>
+
+
+<a href="#spade.barrier.Barrier.parent" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">parent</span><span class="p">(</span><span class="n">jid</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The parent of an agent in the tree (None for the root).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="spade.barrier.Barrier.children" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">children</span>
+
+
+<a href="#spade.barrier.Barrier.children" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">children</span><span class="p">(</span><span class="n">jid</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The children of an agent in the tree.</p>
 
 
     </div>
@@ -2315,7 +2424,9 @@ When it expires, the agents of this process that wait are stopped, and
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The JIDs of the agents that did not arrive.</p>
+                <p>The JIDs of the agents not known to have arrived. With agents in
+several processes, a process knows of the agents below its own in the
+tree only as a group: it may list some that did arrive.</p>
               </div>
             </td>
           </tr>

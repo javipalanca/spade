@@ -1975,7 +1975,7 @@ cannot start (e.g. a wrong password), it stops the others and raises its error.<
 <p><code>start()</code> does not wait for the others: it returns when the agent has connected and run its <code>setup()</code>, so you can
 start several agents one after another. <code>await barrier.wait()</code> waits until the agents of the barrier that this
 program started have begun (or raises <code>BarrierTimeout</code>).</p>
-<p><code>spade.Barrier(name, jids, timeout=None, retry=1.0)</code>:</p>
+<p><code>spade.Barrier(name, jids, timeout=None, retry=1.0, fanout=16)</code>:</p>
 <table>
 <thead>
 <tr>
@@ -1994,32 +1994,57 @@ program started have begun (or raises <code>BarrierTimeout</code>).</p>
 </tr>
 <tr>
 <td><code>timeout</code></td>
-<td>Seconds to wait for all of them. Then the agents that wait are stopped and <code>wait()</code> raises <code>BarrierTimeout</code> (with the <code>missing</code> agents). <code>None</code> (the default) waits forever.</td>
+<td>Seconds to wait for all of them, from the moment the first agent of this program joins. Then the agents that wait are stopped and <code>wait()</code> raises <code>BarrierTimeout</code> (with the <code>missing</code> agents). <code>None</code> (the default) waits forever.</td>
 </tr>
 <tr>
 <td><code>retry</code></td>
-<td>Seconds between the announcements to the agents not heard yet.</td>
+<td>Seconds before an agent that is ready tells its parent again, if it was not released; the delay doubles each time (up to 32 times <code>retry</code>).</td>
+</tr>
+<tr>
+<td><code>fanout</code></td>
+<td>The most children of an agent in the tree (see below): the same in every program.</td>
 </tr>
 </tbody>
 </table>
 <p>While an agent waits, the messages that it receives are kept in the mailboxes of its behaviours, and the behaviours
 that you add then also wait. <code>agent.waiting_at_barrier</code> says whether it is waiting.</p>
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
-<p>The agents tell each other that they are at the barrier with presence. An agent sends a <em>directed presence</em> with a
-<code>&lt;barrier xmlns="urn:spade:barrier" name="market"/&gt;</code> element to each agent of the barrier that it has not heard yet,
-again every <code>retry</code> seconds, and answers once to each agent that tells it. A directed presence needs no subscription,
-so the rosters of the agents do not change, and it works with any XMPP server. An agent that arrives late hears the
-others, as they answer it. The agents of the same program that share a <code>Barrier</code> see each other at once, so they
-begin at the same time.</p>
-<p>The agents of several programs are released a moment apart, as each one hears the others: an agent may receive a
-message while it still waits. The message is not lost: it waits in the mailbox of its behaviour, which reads it when
-it begins.</p>
+<p>The agents of the barrier, sorted by JID, form a tree in which each agent has at most <code>fanout</code> children (16 by
+default): the first agent is the root, the next 16 are its children, and so on. Every program computes the same tree
+from the JIDs, without talking.</p>
+<ol>
+<li>An agent is <em>ready</em> when it and all the agents below it have arrived. Then it tells its parent.</li>
+<li>When an agent arrives, it tells those of its children that are not ready yet that it is waiting for them, so a
+   child that was ready before its parent connected tells it again.</li>
+<li>When the root is ready, everybody is there: the root releases its children, and the release goes down the tree.</li>
+</ol>
+<p>The agents tell each other with <em>directed presences</em> with a
+<code>&lt;barrier xmlns="urn:spade:barrier" name="market" type="ready" fanout="16"/&gt;</code> element. A directed presence needs no
+subscription, so the rosters of the agents do not change, and it works with any XMPP server. The agents of the same
+program that share a <code>Barrier</code> send each other nothing: they see each other at once. <code>start_agents(..., barrier=True)</code>
+sends no presence at all.</p>
+<p>So the barrier scales: N agents need about 2N presences (a few more if some connect long before their parents), each
+agent sends a handful of them whatever N is, and the release takes as many steps as the tree is deep (3 for 1000
+agents). Starting 1000 agents is limited by connecting them to the XMPP server, not by the barrier: with many agents,
+give <code>start()</code> a longer <code>timeout</code> if the server is slow to accept them.</p>
+<p>The agents of several programs are released a moment apart, as the release goes down the tree: an agent may receive
+a message while it still waits. The message is not lost: it waits in the mailbox of its behaviour, which reads it
+when it begins.</p>
+<p>A program knows which agents of other programs arrived only through the tree: it hears that an agent <em>and all those
+below it</em> arrived. So, until the release, <code>barrier.missing</code> (and the <code>missing</code> of <code>BarrierTimeout</code>) is the agents not
+<em>known</em> to have arrived, and may include some that did arrive.</p>
 <h2 id="in-the-web-interface">In the web interface<a class="headerlink" href="#in-the-web-interface" title="Permanent link">&para;</a></h2>
 <p>The page of an agent that waits shows <em>waiting at market (2 missing)</em>. The
 <a href="../web/#the-view-of-the-whole-process">view of the whole process</a> has a <strong>Barriers</strong> tab with every barrier of the
 process: each agent, whether it is of this process or another one, when it arrived and which agents it is still waiting
-for. A barrier that timed out stays there, with the agents that did not arrive.</p>
+for (the first 20). A barrier that timed out stays there, with the agents that did not arrive.</p>
 <p><img alt="Barriers in the view of the whole process" src="../../assets/images/spade_barriers.png" /></p>
+<p>Its <strong>Tree</strong> view draws the tree of the barrier as it fills in: an agent turns amber when it arrives, and green when
+it and all the agents below it have arrived (the moment it tells its parent). When the root turns green, everybody is
+there and the release goes down the tree. The agents of other processes have a dashed border; click an agent of this
+process to open it. Up to 24 leaves the tree is drawn top-down with the names of the agents; a larger one is drawn as
+a circle, with the root in the middle.</p>
+<p><img alt="The tree of a barrier of 14 agents in two processes, filling in" src="../../assets/images/spade_barrier_tree.png" /></p>
 <p>The events of the agents say who arrives:</p>
 <table>
 <thead>
@@ -2031,19 +2056,19 @@ for. A barrier that timed out stays there, with the agents that did not arrive.<
 <tbody>
 <tr>
 <td><code>barrier.waiting</code></td>
-<td>The agent is at the barrier (<code>barrier</code>, <code>parties</code>, <code>missing</code>).</td>
+<td>The agent is at the barrier (<code>barrier</code>; <code>parties</code> and <code>missing</code>: how many).</td>
 </tr>
 <tr>
 <td><code>barrier.arrived</code></td>
-<td>An agent arrives (<code>jid</code>, <code>missing</code>).</td>
+<td>The agent arrives, or it hears that an agent of another program arrived with the <code>agents</code> below it (<code>jid</code>; <code>arrived</code> and <code>missing</code>: how many).</td>
 </tr>
 <tr>
 <td><code>barrier.released</code></td>
-<td>Everybody is there: the behaviours begin.</td>
+<td>Everybody is there: the behaviours begin (<code>parties</code>: how many).</td>
 </tr>
 <tr>
 <td><code>barrier.timeout</code></td>
-<td>The timeout expired (<code>missing</code>).</td>
+<td>The timeout expired (<code>missing</code>: how many).</td>
 </tr>
 </tbody>
 </table>
