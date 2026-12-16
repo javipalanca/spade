@@ -260,6 +260,62 @@ async def test_the_barriers_show_who_waits_for_whom(aiohttp_client):
 
 
 @pytest.mark.usefixtures("sent")
+async def test_a_barrier_of_many_agents_lists_only_the_first_ones_waited_for():
+    Container().reset()
+    monitor = SystemMonitor()
+    monitor.start()
+    jids = ["a@server"] + [f"remote{i:03}@far" for i in range(100)]
+    a = Talker("a@server", "x")
+    await a.start(barrier=Barrier("big", jids))
+
+    [barrier] = monitor.barriers()
+    parties = {p["jid"]: p for p in barrier["parties"]}
+    assert parties["a@server"]["waiting_for"] == jids[1:21]
+    assert parties["a@server"]["waiting_for_more"] == 80
+    assert parties["remote000@far"]["waiting_for"] == []
+    assert parties["remote000@far"]["waiting_for_more"] == 0
+    assert len(barrier["missing"]) == 100
+    monitor.stop()
+    await a.stop()
+
+
+@pytest.mark.usefixtures("sent")
+async def test_a_barrier_shows_its_tree_and_which_parts_of_it_arrived():
+    Container().reset()
+    monitor = SystemMonitor()
+    monitor.start()
+    # a fanout of 2: a is the root, b and c its children, d and e those of b,
+    # f and g those of c
+    jids = [f"{name}@server" for name in "abcdefg"]
+    barrier = Barrier("tree", jids, fanout=2)
+    a, b, d = (Talker(f"{name}@server", "x") for name in "abd")
+    for agent in (a, b, d):
+        await agent.start(barrier=barrier)
+
+    def tree():
+        [info] = monitor.barriers()
+        assert info["fanout"] == 2
+        parties = {p["jid"].split("@")[0]: p for p in info["parties"]}
+        parents = {jid: (p["parent"] or "").split("@")[0] for jid, p in parties.items()}
+        assert parents == {
+            "a": "", "b": "a", "c": "a", "d": "b", "e": "b", "f": "c", "g": "c"
+        }  # fmt: skip
+        return {jid for jid, p in parties.items() if p["subtree_ready"]}
+
+    assert tree() == {"d"}  # a leaf; b waits for e, a for c
+    # e, of another process, tells b that it arrived: d, e and b are ready
+    b._barrier_participant.on_presence(barrier_presence("e@server", "tree"))
+    assert tree() == {"b", "d", "e"}
+    # c tells a that it and those below it arrived: all of them are ready
+    a._barrier_participant.on_presence(barrier_presence("c@server", "tree"))
+    assert barrier.released
+    assert tree() == set("abcdefg")
+    monitor.stop()
+    for agent in (a, b, d):
+        await agent.stop()
+
+
+@pytest.mark.usefixtures("sent")
 async def test_a_barrier_that_timed_out_is_still_shown():
     Container().reset()
     monitor = SystemMonitor()
@@ -391,3 +447,48 @@ async def test_a_system_view_open_to_the_network_without_token(unused_tcp_port, 
     # the generated token is shown with the address, to open the view
     assert f"?token={system.auth.token}" in caplog.text
     await system.stop()
+
+
+def test_only_the_messages_sent_and_received_are_counted():
+    from types import SimpleNamespace
+
+    from spade.web.system import _bare
+
+    assert _bare(None) is None and _bare("") is None
+    monitor = SystemMonitor()
+    msg = Message(to="b@server", sender="a@server")
+    monitor._count("a@server", SimpleNamespace(kind="app.custom", message=msg))
+    assert not monitor.edges
+
+
+def test_the_address_of_a_system_view_not_started():
+    assert SystemWeb().url is None
+
+
+async def test_a_quiet_stream_of_the_system_view_is_kept_alive(aiohttp_client):
+    Container().reset()
+    system = SystemWeb()
+    client = await _client(aiohttp_client, system)
+    with patch("spade.web.system.HEARTBEAT", 0.01):
+        response = await client.get("/api/events/stream")
+        lines = set()
+        while b": ping\n" not in lines:
+            lines.add(await asyncio.wait_for(response.content.readline(), 2))
+    system.monitor.stop()
+    response.close()
+
+
+async def test_a_stream_of_the_system_view_whose_reader_left(aiohttp_client):
+    Container().reset()
+    a, b = await _agents()
+    system = SystemWeb()
+    client = await _client(aiohttp_client, system)
+    with patch.object(SystemWeb, "_write", AsyncMock(side_effect=ConnectionResetError)):
+        response = await client.get("/api/events/stream")
+        await asyncio.wait_for(response.content.readline(), 2)  # retry: ...
+        a.events.publish("app.lost")
+        await asyncio.wait_for(response.content.read(), 2)  # it ends
+    assert not system.monitor._queues
+    system.monitor.stop()
+    await a.stop()
+    await b.stop()

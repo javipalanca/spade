@@ -870,3 +870,22 @@ async def test_the_pages_of_the_agent_are_in_its_dashboard(aiohttp_client):
     assert "/spade/messages/" in paths
     assert "/spade/behaviour/{behaviour_type}/{behaviour_class}/kill/" in paths
     await agent.stop()
+
+
+async def test_the_page_of_the_presence(aiohttp_client):
+    agent = MockedPresenceAgentFactory(jid="me@server")
+    await agent.start(auto_register=False)
+    agent.web.setup_routes()
+    client = await aiohttp_client(agent.web.app)
+    response = await client.get("/spade/presence/")
+    assert response.status == 200
+    assert "presence" in await response.text()
+    await agent.stop()
+
+
+async def test_the_address_of_the_traces_given_to_start(unused_tcp_port):
+    agent = MockedPresenceAgentFactory(jid="me@server")
+    await agent.start(auto_register=False)
+    await agent.web.start(port=unused_tcp_port, trace_url="http://traces/{trace_id}")
+    assert agent.web.dashboard.trace_url == "http://traces/{trace_id}"
+    await agent.stop()

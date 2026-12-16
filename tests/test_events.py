@@ -343,3 +343,17 @@ async def test_application_events():
     assert agent.events.list(kinds=["negotiation"]) == [event]
     assert event.to_dict()["data"] == {"seller": "s@x", "price": 3.5}
     await agent.stop()
+
+
+def test_the_repr_of_an_event():
+    bus = EventBus()
+    event = bus.publish("app.hello", who="me")
+    assert repr(event) == f"Event({event.id}, 'app.hello', {{'who': 'me'}})"
+
+
+async def test_a_closed_subscription_gives_no_more_events():
+    bus = EventBus()
+    subscription = bus.subscribe()
+    subscription.close()
+    assert await subscription.get(timeout=1) is None
+    assert await subscription.get() is None  # also when the queue is empty

@@ -3,6 +3,59 @@
 All the changes of each version, in detail. The [history](HISTORY.md) summarizes them. The changes before 4.3.0 are
 only in the history.
 
+## [Unreleased]
+
+### Performance
+
+Measured against `spade run` (pyjabber) on a 4-core machine; the scripts are in `benchmarks/`.
+
+- **Creating an agent's XMPP client takes 0.3 ms instead of 9 ms**: the clients of a process share one TLS context
+  (one per value of `verify_security`); each one used to build its own and read the system CA certificates twice.
+- **Starting agents whose accounts exist takes 40% less** (1000 agents: 11.5 s → 6.9 s): in-band registration sends
+  the username and password at once, without asking the server for the registration form first, and an agent that
+  starts again in the same process does not register again.
+- **Sending a message with metadata over XMPP is 5 times faster** (8,000 → 40,000 messages/s): `Message.prepare()`
+  writes the XML with ElementTree instead of the stanza interface of slixmpp (69 µs → 7 µs; the XML is the same).
+- **Receiving a message with metadata over XMPP takes 30% less CPU** (73 → 52 µs): `Message.from_node()` reads the
+  XML directly (9.6 → 3.4 µs), the XEP-0004 handler that built a data form of every message to fire
+  `message_xform` (which nobody listens to) is removed, and the metadata form of a SPADE message is no longer
+  wrapped in stanza objects when the message is parsed.
+
+### Added
+
+- **The tree of a barrier in the web interface**: the Barriers tab of the view of the whole process draws the tree of
+  each barrier and how it fills in, live: which agents arrived, which ones arrived with all the agents below them
+  (and told their parent), and the release. It draws thousands of agents (as a circle). The API of the barriers
+  (`/api/barriers`) gives the `fanout` of each barrier and, for each agent, its `parent` and `subtree_ready`.
+
+### Fixed
+
+- A metadata with an empty value (`""`) is no longer lost when the message goes through XMPP.
+- An agent that joins a barrier after its timeout stops at once (with `barrier.timeout`), instead of waiting forever.
+- An agent that starts again with a barrier already released begins at once, and `barrier.wait()` does not block.
+- An agent that starts again before the release tells its parent again that it is there (the first message may
+  have been lost).
+
+### Changed
+
+- **Barriers scale to thousands of agents**. The agents of a barrier no longer tell every other agent that they are
+  there (N² presences, again every `retry` seconds: a barrier of 200 agents swamped the XMPP server). They form a
+  tree, sorted by JID, in which each agent has at most `fanout` children (16 by default, `Barrier(..., fanout=16)`):
+  an agent tells its parent when it and all the agents below it have arrived, and the release goes down the tree.
+  A barrier of N agents needs about 2N presences, and each agent sends a handful whatever N is. The agents that
+  share a `Barrier` send each other nothing, so `start_agents(..., barrier=True)` sends no presence at all.
+  Tested with 1000 agents in 10 processes and 2000 in 4 against `spade run`.
+- The agents of different SPADE versions cannot share a barrier: the presences carry a `type` (`ready`, `waiting`,
+  `release`) and the `fanout`.
+- `retry` is now the first delay before an agent that is ready tells its parent again (a safety net, as the parent
+  asks its children when it arrives); it doubles each time, up to 32 times `retry`.
+- The `barrier.*` events carry counts instead of lists of JIDs (`parties`, `missing`), and `barrier.arrived` is
+  published once per agent (by the agent that arrives, or by the one that hears that an agent of another process
+  and those below it arrived: `agents`). The Barriers tab lists the first 20 agents that each agent waits for
+  (`waiting_for`) and how many more (`waiting_for_more`). The message of `BarrierTimeout` lists the first 10.
+- `Barrier.missing` is the agents not *known* to have arrived: with agents in several processes, a process hears of
+  the agents below its own in the tree as a group.
+
 ## [4.3.0] - 2026-12-11
 
 ### Added

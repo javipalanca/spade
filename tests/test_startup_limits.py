@@ -63,6 +63,23 @@ async def test_failed_or_cancelled_start_cleans_client(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_errors_while_cleaning_a_failed_start_are_logged(monkeypatch, caplog):
+    """The error of the start is raised, not those of cleaning after it."""
+    Container().reset()
+    fake = MagicMock()
+    fake.abort.side_effect = RuntimeError("abort")
+    monkeypatch.setattr("spade.agent.XMPPClient", lambda *args: fake)
+    agent = Agent("a@localhost", "x")
+    monkeypatch.setattr(agent, "_async_connect", AsyncMock(side_effect=OSError("lost")))
+    monkeypatch.setattr(agent, "stop", AsyncMock(side_effect=RuntimeError("stop")))
+    with pytest.raises(OSError, match="lost"):
+        await agent.start()
+    assert "Error aborting startup for a@localhost" in caplog.text
+    assert "Error cleaning up startup for a@localhost" in caplog.text
+    Container().reset()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("error", [OSError("lost"), asyncio.CancelledError()])
 async def test_failed_connection_releases_real_client_tasks(monkeypatch, error):
     """Failed connection releases real client tasks."""

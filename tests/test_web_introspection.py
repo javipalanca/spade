@@ -138,3 +138,31 @@ async def test_the_inspector_remembers_the_last_behaviours_that_ended():
     assert {i["id"] for i in infos[1:]} == {h.id for h in hellos}
     assert inspector.behaviour(hellos[2].id)["doc"] == "Says hello once."
     await agent.stop()
+
+
+def test_the_kind_of_a_behaviour_of_no_known_kind():
+    from spade.behaviour import Behaviour
+
+    class Own(Behaviour):
+        async def run(self):
+            pass
+
+    assert behaviour_kind(Own()) == "Behaviour"
+
+
+def test_an_agent_not_started_has_no_contacts():
+    agent = MockedAgentFactory()
+    assert agent.presence is None
+    assert AgentInspector(agent).contacts() == []
+
+
+async def test_the_end_of_a_behaviour_the_agent_does_not_know():
+    from spade.events import EventKind
+
+    agent = MockedAgentFactory()
+    inspector = AgentInspector(agent)
+    inspector.listen()
+    agent.events.publish(
+        EventKind.BEHAVIOUR_ENDED, behaviour={"id": 12345, "name": "x", "class": "X"}
+    )
+    assert inspector.ended == {}

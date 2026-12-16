@@ -2503,3 +2503,23 @@ async def test_a_state_that_runs_again_without_next_state_is_final():
     assert agent.runs == 2
     assert fsm.current_state == "COUNT"
     await agent.stop()
+
+
+def test_how_an_exit_code_is_described():
+    from spade.behaviour import _describe
+
+    assert _describe(None) is None and _describe(3) == 3 and _describe("ok") == "ok"
+    assert _describe(ValueError("bad")) == "ValueError: bad"
+    assert _describe({"a": 1}) == "{'a': 1}"
+
+
+def test_a_state_outside_an_fsm_is_named_as_any_behaviour():
+    from spade.behaviour import State
+    from spade.events import behaviour_ref
+
+    class Alone(State):
+        async def run(self):
+            pass
+
+    state = Alone()
+    assert state._event_ref() == behaviour_ref(state)

@@ -47,6 +47,8 @@ STATIC_PATH = Path(__file__).resolve().parent.parent / "static"
 # events of all the agents kept by the view (the agents keep their own)
 DEFAULT_SIZE = 20000
 DEFAULT_LIMIT = 1000
+# the agents listed as those that an agent waits for at its barrier
+_WAITING_FOR_SHOWN = 20
 
 
 def _bare(jid: Any) -> str | None:
@@ -264,8 +266,17 @@ class SystemMonitor:
 
     def _barrier_info(self, barrier: Any) -> dict[str, Any]:
         missing = barrier.missing
+        # the agents that each waiting agent waits for: the same for all, so only
+        # the first ones are listed (a barrier may have thousands of agents)
+        shown = sorted(missing)[: _WAITING_FOR_SHOWN + 1]
+        # the agents whose part of the tree has all arrived: those known to be
+        # ready and those below them (a parent comes before its children)
+        complete: set[str] = set()
         parties = []
         for jid in sorted(barrier.jids):
+            parent = barrier.parent(jid)
+            if barrier.released or jid in barrier._ready or parent in complete:
+                complete.add(jid)
             agent = self.agents.get(jid)
             joined = agent is not None and getattr(agent, "_barrier", None) is barrier
             if agent is not None and joined and agent.waiting_at_barrier:
@@ -278,6 +289,12 @@ class SystemMonitor:
                 state = "starting"  # it has not connected yet
             else:
                 state = "missing"
+            waiting_for: list[str] = []
+            more = 0
+            if state == "waiting":
+                others = [other for other in shown if other != jid]
+                waiting_for = others[:_WAITING_FOR_SHOWN]
+                more = len(missing) - (jid in missing) - len(waiting_for)
             parties.append(
                 {
                     "jid": jid,
@@ -285,9 +302,12 @@ class SystemMonitor:
                     "state": state,
                     "arrived_at": _time(barrier.arrived_at.get(jid)),
                     # the agents that this one is waiting for
-                    "waiting_for": sorted(missing - {jid})
-                    if state == "waiting"
-                    else [],
+                    "waiting_for": waiting_for,
+                    "waiting_for_more": more,  # and how many more
+                    # the tree of the barrier: who tells this one when to begin
+                    "parent": parent,
+                    # whether it and all the agents below it in the tree arrived
+                    "subtree_ready": jid in complete,
                 }
             )
         return {
@@ -299,6 +319,7 @@ class SystemMonitor:
             "released_at": _time(barrier.released_at),
             "timed_out": barrier.timed_out,
             "timeout": barrier.timeout,
+            "fanout": barrier.fanout,
         }
 
     def graph(self) -> dict[str, Any]:

@@ -458,3 +458,54 @@ async def test_stop_the_agent_from_the_web(aiohttp_client):
             break
         await asyncio.sleep(0.01)
     assert not agent.is_alive()
+
+
+async def test_send_message_to_an_invalid_jid(aiohttp_client, no_xmpp_send):
+    agent, client = await _client(aiohttp_client)
+    response = await client.post("/spade/api/messages", json={"to": "a b@server"})
+    assert response.status == 400
+    assert "nodeprep" in (await response.json())["error"]
+    no_xmpp_send.assert_not_awaited()
+    await agent.stop()
+
+
+def test_the_filters_of_the_messages():
+    from types import SimpleNamespace
+
+    from spade.web.api import _message_of_behaviour, _message_with
+
+    no_message = SimpleNamespace(message=None, data={})
+    assert not _message_with(no_message, JID("friend@server"))
+    sent = SimpleNamespace(message=None, data={"behaviour": {"id": 7}})
+    received = SimpleNamespace(message=None, data={"behaviours": [{"id": 7}]})
+    for event in (sent, received):
+        assert _message_of_behaviour(event, 7)
+        assert not _message_of_behaviour(event, 8)
+
+
+async def test_a_quiet_stream_is_kept_alive(aiohttp_client):
+    agent, client = await _client(aiohttp_client)
+    with patch("spade.web.api.HEARTBEAT", 0.01):
+        response = await client.get("/spade/api/events/stream")
+        lines = set()
+        while b": ping\n" not in lines:
+            lines.add(await asyncio.wait_for(response.content.readline(), 2))
+    agent.web.dashboard.api.close_streams()
+    await agent.stop()
+
+
+async def test_a_stream_whose_reader_left_is_closed(aiohttp_client):
+    from spade.web.api import AgentAPI
+
+    agent, client = await _client(aiohttp_client)
+    api = agent.web.dashboard.api
+    with patch.object(
+        AgentAPI, "_write_event", AsyncMock(side_effect=ConnectionResetError)
+    ):
+        response = await client.get("/spade/api/events/stream")
+        await asyncio.wait_for(response.content.readline(), 2)  # retry: ...
+        assert len(api.streams) == 1
+        agent.events.publish("app.lost")
+        assert await asyncio.wait_for(response.content.read(), 2) == b"\n"
+    assert not api.streams
+    await agent.stop()

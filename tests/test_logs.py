@@ -148,3 +148,26 @@ def test_uninstall_under_another_factory_disables_it():
     logs.uninstall()
     assert capture.enabled is False
     logging.setLogRecordFactory(previous)
+
+
+async def test_a_record_of_another_thread_is_published_in_the_loop_of_its_bus():
+    from spade.events import EventBus
+
+    bus = EventBus()
+    loop = asyncio.get_running_loop()
+    await asyncio.to_thread(logs.LogCapture._publish, bus, loop, {"text": "far"})
+    await asyncio.sleep(0)  # it is published in the loop, not in the thread
+    assert [e.data["text"] for e in log_events(bus)] == ["far"]
+
+
+def test_the_text_of_an_exception_already_formatted():
+    record = logging.LogRecord("myapp", logging.ERROR, "f.py", 1, "failed", (), None)
+    record.exc_text = "Traceback: boom"
+    assert logs.LogCapture.data(record)["exception"] == "Traceback: boom"
+
+
+def test_uninstall_without_install_does_nothing():
+    factory = logging.getLogRecordFactory()
+    logs.uninstall()
+    logs.uninstall()
+    assert logging.getLogRecordFactory() is factory

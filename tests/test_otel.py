@@ -159,3 +159,54 @@ async def test_a_failing_hook_does_not_break_the_messages():
     finally:
         Container().remove_message_hook(hook)
         await agent.stop()
+
+
+def test_the_agent_of_the_sender_of_a_message():
+    from types import SimpleNamespace
+
+    agent = SimpleNamespace(jid="a@server")
+    assert spade.otel._agent_of(SimpleNamespace(agent=agent)) is agent  # a behaviour
+    assert spade.otel._agent_of(agent) is agent
+    assert spade.otel._agent_of(object()) is None
+
+
+async def test_the_agents_that_exist_before_instrument_are_traced_too():
+    Container().reset()
+    agent = MockedAgentFactory(jid="early@server")
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    spade.otel.instrument(provider, events=["app", "log"])
+    try:
+        agent.events.publish("app.hello")
+        agent.events.publish("log", levelno=40, text="it failed")
+        hello, failed = exporter.get_finished_spans()
+        assert (
+            hello.name == "app.hello"
+            and hello.attributes["spade.agent"] == "early@server"
+        )
+        assert failed.status.status_code.name == "ERROR"
+        assert failed.status.description == "it failed"
+    finally:
+        spade.otel.uninstrument()
+
+
+async def test_uninstrument_ends_the_state_that_runs(spans):
+    agent = MockedAgentFactory(jid="f@server")
+    await agent.start(auto_register=False)
+    entered, leave = asyncio.Event(), asyncio.Event()
+
+    class Forever(State):
+        async def run(self):
+            entered.set()
+            await leave.wait()
+
+    fsm = FSMBehaviour()
+    fsm.add_state("WAIT", Forever(), initial=True)
+    agent.add_behaviour(fsm)
+    await asyncio.wait_for(entered.wait(), 1)
+    assert not spans.get_finished_spans()
+    spade.otel.uninstrument()
+    assert [s.name for s in spans.get_finished_spans()] == ["state WAIT"]
+    leave.set()
+    await agent.stop()

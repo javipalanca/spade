@@ -4,6 +4,7 @@
 """Tests for `message` package."""
 
 import copy
+import xml.etree.ElementTree as ET
 from unittest.mock import MagicMock
 
 import slixmpp.stanza
@@ -322,3 +323,70 @@ def test_metadata_dict_is_copied():
 def test_a_message_is_not_equal_to_other_types(message):
     assert message != "message body"
     assert not (message == object())
+
+
+def _prepared(msg):
+    client = MagicMock()
+    client.Message.return_value = slixmpp.stanza.Message()
+    return msg.prepare(client)
+
+
+def test_prepare_writes_the_same_xml_as_the_stanza_interface():
+    msg = Message(
+        to="b@localhost/r",
+        sender="a@localhost",
+        body="hola <&>",
+        thread="t1",
+        metadata={"performative": "inform", "ontology": "x"},
+    )
+    assert str(_prepared(msg)) == (
+        '<message xmlns="jabber:client" to="b@localhost/r" from="a@localhost" '
+        'type="chat"><body>hola &lt;&amp;&gt;</body><thread>t1</thread>'
+        '<x xmlns="jabber:x:data" type="form">'
+        '<field var="performative" type="text-single"><value>inform</value></field>'
+        '<field var="ontology" type="text-single"><value>x</value></field>'
+        '<field var="_thread_node" type="text-single"><value>t1</value></field>'
+        "<title>spade:x:metadata</title></x></message>"
+    )
+    # without receiver, sender, body, thread or metadata: none of them is written
+    assert str(_prepared(Message())) == (
+        '<message xmlns="jabber:client" type="chat" />'
+    )
+
+
+def test_the_metadata_and_the_thread_go_and_come_back():
+    msg = Message(
+        to="b@localhost",
+        sender="a@localhost/x",
+        body="ñ€ 😀",
+        thread="t1",
+        metadata={"performative": "inform", "empty": "", "a b": "c<d>"},
+    )
+    back = Message.from_node(_prepared(msg))
+    assert back == msg
+    assert back.metadata == {"performative": "inform", "empty": "", "a b": "c<d>"}
+    assert (str(back.to), str(back.sender)) == ("b@localhost", "a@localhost/x")
+
+
+def test_from_node_takes_the_body_without_language():
+    node = slixmppMessage()
+    node.xml.append(
+        ET.fromstring('<body xmlns="jabber:client" xml:lang="es">Hola</body>')
+    )
+    assert Message.from_node(node).body == "Hola"  # the only one
+    node["body"] = "Hello"
+    assert Message.from_node(node).body == "Hello"  # the one without xml:lang
+    assert Message.from_node(slixmppMessage()).body == ""
+
+
+def test_from_node_reads_only_the_form_of_the_metadata():
+    node = _prepared(Message(to="b@localhost", metadata={"performative": "inform"}))
+    for title in ("<title>another form</title>", ""):
+        node.xml.insert(
+            0,
+            ET.fromstring(
+                f'<x xmlns="jabber:x:data" type="form">{title}'
+                '<field var="performative"><value>request</value></field></x>'
+            ),
+        )
+    assert Message.from_node(node).metadata == {"performative": "inform"}

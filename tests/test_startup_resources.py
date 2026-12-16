@@ -61,3 +61,19 @@ def test_without_resource_module(monkeypatch):
     """Unsupported platforms skip Unix resource adjustment."""
     monkeypatch.setitem(sys.modules, "resource", None)
     assert ensure_file_descriptor_limit(16384) is None
+
+
+@pytest.mark.parametrize("target", [None, 0])
+def test_no_target_changes_nothing(target):
+    assert ensure_file_descriptor_limit(target) is None
+
+
+@pytest.mark.parametrize("target", [-1, True, 1.5, "1024"])
+def test_an_invalid_target(target):
+    with pytest.raises(ValueError):
+        ensure_file_descriptor_limit(target)
+
+
+def test_a_platform_without_a_descriptor_limit(monkeypatch):
+    monkeypatch.setitem(sys.modules, "resource", SimpleNamespace())
+    assert ensure_file_descriptor_limit(16384) is None

@@ -692,3 +692,59 @@ def test_run_with_the_system_view(tmp_path):
     assert "agents ['viewed@localhost']" in result.stdout
     assert "server None" in result.stdout
     assert result.stdout.strip().endswith("after")
+
+
+def test_run_with_the_embedded_server_and_the_system_view(tmp_path):
+    """The view of the process shows the embedded XMPP server and its clients."""
+    import socket
+    import subprocess
+    import textwrap
+
+    ports = []
+    for _ in range(3):
+        with socket.socket() as s:
+            s.bind(("localhost", 0))
+            ports.append(s.getsockname()[1])
+    web_port, client_port, server_port = ports
+    script = tmp_path / "main.py"
+    script.write_text(
+        textwrap.dedent(
+            f"""
+            import aiohttp
+            import spade
+
+            async def main():
+                async with aiohttp.ClientSession() as session:
+                    url = "http://localhost:{web_port}/api/system"
+                    async with session.get(url) as response:
+                        data = await response.json()
+                print("server", data["server"]["client_port"])
+
+            if __name__ == "__main__":
+                spade.run(
+                    main(),
+                    embedded_xmpp_server=True,
+                    xmpp_server_options={{
+                        "client_port": {client_port}, "server_port": {server_port}
+                    }},
+                    web={web_port},
+                )
+            """
+        )
+    )
+    result = subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 0, result.stderr
+    assert f"server {client_port}" in result.stdout
+
+
+@pytest.mark.parametrize("config", [None, "no pool"])
+def test_a_server_without_processes_needs_no_quiet_pool(monkeypatch, config):
+    from types import SimpleNamespace
+
+    from spade import container
+
+    app_config = None if config is None else SimpleNamespace(process_pool_exe=None)
+    monkeypatch.setattr(container.pyjabber_config, "app_config", app_config)
+    assert container._quiet_server_processes() is None
