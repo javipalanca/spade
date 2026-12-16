@@ -29,6 +29,7 @@ from .template import Template
 
 if TYPE_CHECKING:
     from .agent import Agent
+    from .barrier import Barrier, BarrierPass
     from .presence import PresenceManager
     from .web import WebApp
 
@@ -549,6 +550,56 @@ class Behaviour(object, metaclass=ABCMeta):
     async def _xmpp_send(self, msg: Message) -> None:
         slixmpp_msg = msg.prepare(self.agent.client)
         slixmpp_msg.send()
+
+    async def wait_at(
+        self, barrier: "Barrier", timeout: float | None = None
+    ) -> "BarrierPass":
+        """Waits until the barrier releases its agents.
+
+        Any barrier can be waited at, at any moment, and again and again: the agents
+        of a barrier with participants (each wait is a new round), any agent at a
+        barrier by number (each ``parties`` agents are a batch), and the members of
+        an open group (see :meth:`join_barrier`). The behaviours of an agent that
+        wait at the same barrier at the same time count as one arrival.
+
+        Args:
+          barrier (Barrier): the barrier to wait at
+          timeout (float | None): seconds to wait at most (default: the ``timeout``
+            of the barrier, or forever). It only gives up this wait: the agent goes
+            on running.
+
+        Returns:
+          BarrierPass: which release it was (``generation``), the place of the
+          agent in it (``index``) and the agents released (up to 100 of them).
+
+        Raises:
+          BarrierTimeout: if it was not released in time
+          BarrierBroken: if the coordinator aborted the barrier
+          BarrierError: if the barrier does not take this agent
+        """
+        return await barrier._arrive(self.agent, timeout)
+
+    async def join_barrier(
+        self, barrier: "Barrier", timeout: float | None = None
+    ) -> None:
+        """Joins the agent to an open group: its releases wait for it from now on.
+
+        If some members wait at the barrier now, they wait for this agent too. It
+        ends when the coordinator has it as a member.
+
+        Raises:
+          BarrierTimeout: if the coordinator did not answer in time
+          BarrierError: if it is not an open group
+        """
+        from .barrier_groups import hub_of
+
+        await hub_of(self.agent).join(barrier, timeout)
+
+    async def leave_barrier(self, barrier: "Barrier") -> None:
+        """The agent leaves an open group: its releases no longer wait for it."""
+        from .barrier_groups import hub_of
+
+        hub_of(self.agent).leave(barrier)
 
     async def receive(self, timeout: float | None = None) -> Message | None:
         """

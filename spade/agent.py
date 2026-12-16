@@ -12,6 +12,7 @@ from slixmpp import JID
 from slixmpp import Message as slixmppMessage
 
 from .barrier import Barrier
+from .barrier_groups import hub_of
 from .behaviour import Behaviour, FSMBehaviour, running_behaviour
 from .behaviour import BehaviourType  # noqa: F401  (it was imported from here)
 from .container import Container
@@ -116,6 +117,7 @@ class Agent(object):
         # the barrier that the behaviours wait for (see start(barrier=...))
         self._barrier: Barrier | None = None
         self._barrier_participant: Any = None
+        self._barrier_hub: Any = None  # its barriers with a coordinator
         self._stopped = asyncio.Event()  # set while the agent is not alive
         self._stopped.set()
         self._tasks: set[Task[Any]] = (
@@ -213,6 +215,8 @@ class Agent(object):
 
                 await self._async_connect(timeout=timeout)
 
+            # it answers the agents that wait at its barriers (or that it has none)
+            hub_of(self).attach()
             await self._hook_plugin_after_connection()
 
             await self.setup()
@@ -485,6 +489,8 @@ class Agent(object):
             self._barrier_participant.stop()
             self._barrier_participant = None
             self._barrier = None
+        if self._barrier_hub is not None:
+            self._barrier_hub.stop()
         if self.presence:
             self.presence.set_unavailable()
         behaviours = list(self.behaviours)

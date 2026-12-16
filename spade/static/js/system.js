@@ -513,8 +513,9 @@ function BarrierCard({ barrier, onSelectAgent }) {
     : html`<${Badge} tone="warn">${barrier.missing.length} missing<//>`;
   // the barrier of start_agents(..., barrier=True) is named after its agents, listed below
   const title = barrier.name.startsWith("start_agents:") ? "start_agents(…, barrier=True)" : barrier.name;
+  const round = barrier.round ? html`<${Badge} tone="accent">wait_at() round ${barrier.round}<//>` : html`<${Badge} tone="accent">start<//>`;
   return html`<${Card} title=${title} icon="layers" flush
-      actions=${html`${status}<${Badge}>${barrier.arrived} / ${total} arrived<//>${barrier.timeout != null && html`<${Badge}>timeout ${barrier.timeout} s<//>`}`}>
+      actions=${html`${round}${status}<${Badge}>${barrier.arrived} / ${total} arrived<//>${barrier.timeout != null && html`<${Badge}>timeout ${barrier.timeout} s<//>`}`}>
     <div class="barrier-progress" title=${`${barrier.arrived} of ${total} agents arrived`}>
       <div class=${barrier.timed_out ? "danger" : barrier.released ? "ok" : "warn"} style=${{ width: `${(100 * barrier.arrived) / total}%` }}></div>
     </div>
@@ -539,13 +540,197 @@ function BarrierCard({ barrier, onSelectAgent }) {
   <//>`;
 }
 
+// Barriers with a coordinator: by number (a grid that fills up) and open groups
+// (a ring of members). Only the process of the coordinator knows who waits there.
+
+const COUNT_LABELS = 99; // up to this many parties, the cells have labels
+
+function agentColor(jid) {
+  return `hsl(${hue(jid)} 60% 40%)`;
+}
+
+const HISTORY_SHOWN = 8;
+
+function ReleaseHistory({ history: all, onSelectAgent, agents }) {
+  if (!all.length) return html`<p class="muted small">None yet.</p>`;
+  const history = all.slice(0, HISTORY_SHOWN);
+  const longest = Math.max(0.001, ...history.map((h) => h.seconds || 0));
+  return html`<div class="release-history">${history.map((h, i) => html`<div key=${i} class="release-row">
+    <span class="muted">${h.aborted ? "—" : `#${h.generation}`}</span>
+    <div class="release-bar"><div class=${h.aborted ? "danger" : ""} style=${{ width: `${(100 * (h.seconds || 0)) / longest}%` }}></div></div>
+    <span class="mono">${h.seconds == null ? "—" : `${h.seconds.toFixed(h.seconds < 10 ? 2 : 1)} s`}</span>
+    <span></span>
+    <span class="note">${h.aborted ? html`aborted: ${h.agents} ${h.agents === 1 ? "agent" : "agents"} got BarrierBroken`
+      : html`${h.agents} released · last: ${h.last ? html`<${AgentChip} jid=${h.last} local=${agents.has(h.last)} onSelect=${onSelectAgent} />` : "—"}`}</span>
+  </div>`)}</div>`;
+}
+
+function CountGrid({ barrier, onSelectAgent }) {
+  const parties = barrier.parties;
+  const dense = parties > COUNT_LABELS;
+  const cells = [];
+  for (let k = 0; k < parties; k++) {
+    const w = barrier.waiting[k];
+    if (!w) { cells.push(html`<div key=${k} class="count-cell free" title=${`place ${k}: free`}></div>`); continue; }
+    const color = agentColor(w.jid);
+    const style = w.local ? { background: color, borderColor: color } : { color, borderColor: color };
+    cells.push(html`<button key=${k} class=${`count-cell ${w.local ? "local" : "external"} ${k === 0 ? "leader" : ""}`} style=${style}
+        title=${`${w.jid} · index ${k}${w.local ? "" : " · another process"}${w.arrived_at ? ` · arrived ${clock(w.arrived_at)}` : ""}`}
+        onClick=${() => w.local && onSelectAgent(w.jid)}>${dense ? "" : `${k === 0 ? "0 · " : ""}${truncate(local(w.jid), 6)}`}</button>`);
+  }
+  return html`<div class=${`count-grid ${dense ? "dense" : ""}`}>${cells}</div>
+    <div class="legend">
+      <span><i class="count-key local"></i>agent of this process</span>
+      <span><i class="count-key external"></i>agent of another process</span>
+      <span><i class="count-key free"></i>free</span>
+      <span>Each place is the order of arrival (the index of BarrierPass); place 0 can act as the leader.</span>
+    </div>`;
+}
+
+function CountCard({ barrier, onSelectAgent, agents }) {
+  const arrived = Math.min(barrier.arrived, barrier.parties);
+  return html`<${Card} title=${barrier.name} icon="grid" flush
+      actions=${html`<${Badge} tone="accent">by number · parties=${barrier.parties}<//><${Badge}>coordinated here<//>
+        <${Badge} tone="warn">${arrived} / ${barrier.parties}<//><${Badge}>next release #${barrier.generation}<//>
+        ${barrier.timeout != null && html`<${Badge}>timeout ${barrier.timeout} s<//>`}`}>
+    <div class="barrier-progress"><div class="warn" style=${{ width: `${(100 * arrived) / barrier.parties}%` }}></div></div>
+    <div class="barrier-split">
+      <div class="barrier-main"><${CountGrid} barrier=${barrier} onSelectAgent=${onSelectAgent} /></div>
+      <aside class="barrier-aside">
+        <h3>Last releases</h3>
+        <p class="muted small">How long each batch took to fill up, and who arrived last.</p>
+        <${ReleaseHistory} history=${barrier.history} onSelectAgent=${onSelectAgent} agents=${agents} />
+      </aside>
+    </div>
+  <//>`;
+}
+
+function GroupRing({ barrier, onSelectAgent }) {
+  const members = barrier.members;
+  const joined = new Set(barrier.joined);
+  const n = members.length;
+  const radius = Math.min(170, 60 + 6 * Math.sqrt(Math.max(1, n)) * 3);
+  const center = radius + 34;
+  const r = Math.max(2.5, Math.min(11, (0.4 * 2 * Math.PI * radius) / Math.max(1, n)));
+  const arrived = members.filter((m) => m.arrived).length;
+  const point = (i, extra = 0) => {
+    const angle = (2 * Math.PI * i) / Math.max(1, n) - Math.PI / 2;
+    return { x: center + (radius + extra) * Math.cos(angle), y: center + (radius + extra) * Math.sin(angle) };
+  };
+  return html`<div class="group-ring">
+    <svg viewBox=${`0 0 ${2 * center} ${2 * center}`} width="100%" style=${`max-width:${2 * center}px`} role="img" aria-label=${`The members of the group ${barrier.name}`}>
+      <circle class="ring" cx=${center} cy=${center} r=${radius} />
+      ${members.map((m, i) => {
+        const fresh = joined.has(m.jid);
+        const { x, y } = point(i, fresh ? 18 : 0);
+        const color = agentColor(m.jid);
+        return html`<g key=${m.jid} class=${`ring-node ${m.arrived ? "arrived" : "pending"} ${fresh ? "joined" : ""} ${m.local ? "local" : "external"}`}
+            style=${m.local ? "cursor:pointer" : ""} onClick=${() => m.local && onSelectAgent(m.jid)}>
+          ${fresh && html`<line x1=${x} y1=${y} x2=${point(i).x} y2=${point(i).y} />`}
+          <circle cx=${x} cy=${y} r=${r} style=${m.arrived ? "" : `stroke:${color}`} />
+          <title>${`${m.jid}: ${m.arrived ? `arrived ${m.arrived_at ? clock(m.arrived_at) : ""}` : "not arrived yet"}${fresh ? " · joined since the last release" : ""}${m.local ? "" : " · another process"}`}</title>
+        </g>`;
+      })}
+      <text class="ring-center" x=${center} y=${center - 4} text-anchor="middle">${arrived} / ${n}</text>
+      <text class="ring-sub" x=${center} y=${center + 16} text-anchor="middle">next release #${barrier.generation}</text>
+    </svg>
+    <div class="legend">
+      <span><i class="tree-key ready"></i>arrived (${arrived})</span>
+      <span><i class="tree-key missing"></i>not arrived (${n - arrived})</span>
+      <span><i class="ring-key joined"></i>joined since the last release (${joined.size})</span>
+      ${barrier.left.length > 0 && html`<span class="muted">left: ${barrier.left.slice(0, 5).map(local).join(", ")}${barrier.left.length > 5 ? ` and ${barrier.left.length - 5} more` : ""}</span>`}
+    </div>
+  </div>`;
+}
+
+const MATRIX_ROWS = 40;
+const MATRIX_COLUMNS = 12;
+
+function GroupMatrix({ barrier }) {
+  const history = barrier.history.filter((h) => !h.aborted).slice(0, MATRIX_COLUMNS).reverse();
+  if (!history.length) return html`<p class="muted small">No release yet.</p>`;
+  const everyone = new Set(barrier.members.map((m) => m.jid));
+  history.forEach((h) => h.members.forEach((jid) => everyone.add(jid)));
+  const rows = [...everyone].sort();
+  const shown = rows.slice(0, MATRIX_ROWS);
+  return html`<div class="group-matrix" style=${{ gridTemplateColumns: `minmax(90px, auto) repeat(${history.length}, 18px)` }}>
+    <span></span>${history.map((h) => html`<span key=${h.generation} class="muted head">#${h.generation}</span>`)}
+    ${shown.map((jid) => html`<span key=${jid} class="mono name" title=${jid}>${truncate(local(jid), 14)}</span>
+      ${history.map((h) => {
+        const member = h.members.includes(jid);
+        const tone = !member ? "out" : h.last === jid ? "last" : "in";
+        const title = `${jid}, release #${h.generation}: ${!member ? "not a member" : h.last === jid ? "arrived last" : "arrived"}`;
+        return html`<i key=${h.generation} class=${`cell ${tone}`} title=${title}></i>`;
+      })}`)}
+  </div>
+  ${rows.length > shown.length && html`<p class="muted small">and ${rows.length - shown.length} more members</p>`}
+  <div class="legend"><span><i class="matrix-key in"></i>member, arrived</span><span><i class="matrix-key last"></i>arrived last (the others waited for it)</span><span><i class="matrix-key out"></i>not a member then</span></div>`;
+}
+
+function GroupCard({ barrier, onSelectAgent, agents }) {
+  const [view, setView] = useState("ring");
+  const n = barrier.members.length;
+  const arrived = barrier.arrived;
+  return html`<${Card} title=${barrier.name} icon="users" flush
+      actions=${html`<${Badge} tone="accent">open group · ${n} ${n === 1 ? "member" : "members"}<//><${Badge}>coordinated here<//>
+        <${Badge} tone="warn">${arrived} / ${n}<//>${barrier.timeout != null && html`<${Badge}>timeout ${barrier.timeout} s<//>`}`}>
+    <div class="barrier-progress"><div class="warn" style=${{ width: `${n ? (100 * arrived) / n : 0}%` }}></div></div>
+    <div class="barrier-views segmented">${[["ring", "Members"], ["matrix", "Releases"]].map(([key, label]) => html`
+      <button key=${key} class=${view === key ? "active" : ""} onClick=${() => setView(key)}>${label}</button>`)}</div>
+    <div class="barrier-split">
+      <div class="barrier-main">${view === "ring" ? html`<${GroupRing} barrier=${barrier} onSelectAgent=${onSelectAgent} />` : html`<${GroupMatrix} barrier=${barrier} />`}</div>
+      <aside class="barrier-aside">
+        <h3>Last releases</h3>
+        <p class="muted small">How long the members took to arrive, and who arrived last.</p>
+        <${ReleaseHistory} history=${barrier.history} onSelectAgent=${onSelectAgent} agents=${agents} />
+      </aside>
+    </div>
+  <//>`;
+}
+
+const REFERENCE_STATES = {
+  counted: ["warn", "waiting · counted by the coordinator"],
+  unknown: ["gray", "retrying · the coordinator has no such barrier yet"],
+  unanswered: ["danger", "retrying · no answer from the coordinator"],
+  idle: ["ok", "not waiting"],
+};
+
+function ReferenceCard({ barrier, onSelectAgent }) {
+  return html`<${Card} title=${barrier.name} icon="link" flush
+      actions=${html`<${Badge}>coordinator: <span class="mono">${barrier.coordinator}</span><//><${Badge} tone="accent">another process<//>`}>
+    <p class="muted small barrier-note">Only the process of the coordinator knows who waits here; these are the agents of this process that use it.</p>
+    <table class="table">
+      <thead><tr><th>Agent</th><th>State</th><th>Since</th><th>Member</th><th>Last release</th></tr></thead>
+      <tbody>${barrier.parties.map((p) => {
+        const [tone, label] = REFERENCE_STATES[p.state] || ["gray", p.state];
+        return html`<tr key=${p.jid} class="clickable" onClick=${() => onSelectAgent(p.jid)}>
+          <td><div class="row"><${Avatar} jid=${p.jid} size="sm" /><span class="mono">${p.jid}</span></div></td>
+          <td><${Badge} tone=${tone}>${label}<//></td>
+          <td class="small muted">${p.since ? clock(p.since) : "—"}</td>
+          <td class="small">${p.member ? "yes" : html`<span class="muted">—</span>`}</td>
+          <td class="small">${p.last ? `#${p.last.generation}, index ${p.last.index}` : html`<span class="muted">—</span>`}</td>
+        </tr>`;
+      })}</tbody>
+    </table>
+  <//>`;
+}
+
+function AnyBarrier({ barrier, onSelectAgent, agents }) {
+  if (barrier.mode === "count") return html`<${CountCard} barrier=${barrier} onSelectAgent=${onSelectAgent} agents=${agents} />`;
+  if (barrier.mode === "open") return html`<${GroupCard} barrier=${barrier} onSelectAgent=${onSelectAgent} agents=${agents} />`;
+  if (barrier.mode === "reference") return html`<${ReferenceCard} barrier=${barrier} onSelectAgent=${onSelectAgent} />`;
+  return html`<${BarrierCard} barrier=${barrier} onSelectAgent=${onSelectAgent} />`;
+}
+
 function Barriers({ onSelectAgent }) {
   const { data, error } = useApi("/api/barriers", ["barrier", "agent"], 2000);
   if (error && !data) return html`<${ErrorBox} error=${error} />`;
   if (!data) return html`<${Loading} />`;
   if (data.length === 0) return html`<${Card} title="Barriers" icon="layers"><${Empty} icon="layers" title="No barriers">
-    Agents started with <code>start_agents(..., barrier=True)</code> or <code>start(barrier=...)</code> appear here, with who waits for whom.<//><//>`;
-  return html`<div class="stack">${data.map((b, i) => html`<${BarrierCard} key=${`${b.name}-${i}`} barrier=${b} onSelectAgent=${onSelectAgent} />`)}</div>`;
+    Agents started with <code>start_agents(..., barrier=True)</code> or <code>start(barrier=...)</code>, and the barriers that
+    the behaviours wait at with <code>wait_at()</code>, appear here, with who waits for whom.<//><//>`;
+  const agents = new Set(data.flatMap((b) => (b.mode === "count" || b.mode === "open") ? [...b.waiting, ...b.members].filter((p) => p.local).map((p) => p.jid) : []));
+  return html`<div class="stack">${data.map((b, i) => html`<${AnyBarrier} key=${`${b.mode}-${b.name}-${i}`} barrier=${b} onSelectAgent=${onSelectAgent} agents=${agents} />`)}</div>`;
 }
 
 // The page

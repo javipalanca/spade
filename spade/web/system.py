@@ -49,6 +49,8 @@ DEFAULT_SIZE = 20000
 DEFAULT_LIMIT = 1000
 # the agents listed as those that an agent waits for at its barrier
 _WAITING_FOR_SHOWN = 20
+# the agents listed as those that wait at a barrier with a coordinator
+_WAITING_SHOWN = 5000
 
 
 def _bare(jid: Any) -> str | None:
@@ -262,7 +264,120 @@ class SystemMonitor:
         """The barriers of the agents of the process, with who waits for whom."""
         for agent in self.agents.values():
             self._remember_barrier(agent)
-        return [self._barrier_info(barrier) for barrier in self._barriers.values()]
+        infos = [self._barrier_info(barrier) for barrier in self._barriers.values()]
+        trees: dict[int, Any] = {}
+        hosts = []
+        references: dict[tuple[str, str], builtins.list[Agent]] = {}
+        for agent in self.agents.values():
+            hub = getattr(agent, "_barrier_hub", None)
+            if hub is None:
+                continue
+            for tree in hub.trees.values():
+                trees.setdefault(id(tree), tree)
+            hosts.extend(hub.hosted.values())
+            for key in hub.used:
+                if key[0] not in self.agents:  # else its coordinator shows it all
+                    references.setdefault(key, []).append(agent)
+        for tree in trees.values():
+            infos.append(self._rounds_info(tree))
+        infos.extend(self._host_info(host) for host in hosts)
+        infos.extend(
+            self._reference_info(key, agents) for key, agents in references.items()
+        )
+        return infos
+
+    def _rounds_info(self, tree: Any) -> dict[str, Any]:
+        """A tree that its agents wait at (wait_at()): its last round."""
+        number = tree.round
+        info = self._barrier_info(tree._rounds[number])
+        info["name"] = tree.name
+        info["timeout"] = tree.timeout
+        return info
+
+    def _host_info(self, host: Any) -> dict[str, Any]:
+        """A barrier by number or an open group that an agent here coordinates."""
+        barrier = host.barrier
+        order = list(host.waiting)
+        waiting = [
+            {
+                "jid": jid,
+                "local": jid in self.agents,
+                "arrived_at": _time(host.arrived_at.get(jid)),
+                "member": jid in host.members,
+            }
+            for jid in order[:_WAITING_SHOWN]
+        ]
+        members = [
+            {
+                "jid": jid,
+                "local": jid in self.agents,
+                "arrived": jid in host.waiting,
+                "arrived_at": _time(host.arrived_at.get(jid)),
+            }
+            for jid in sorted(host.members)
+        ]
+        history = []
+        for past in host.history:
+            started, released = past["started_at"], past["released_at"]
+            history.append(
+                {
+                    **past,
+                    "started_at": _time(started),
+                    "released_at": _time(released),
+                    "seconds": (
+                        (released - started).total_seconds() if started else None
+                    ),
+                }
+            )
+        return {
+            "name": barrier.name,
+            "mode": barrier.mode,
+            "coordinator": barrier.coordinator,
+            "parties": barrier.parties,
+            "generation": host.generation,
+            "needed": host.needed,
+            "arrived": host.counted,
+            "waiting": waiting,
+            "waiting_more": max(0, len(order) - _WAITING_SHOWN),
+            "members": members,
+            # who joined and left the open group since its last release
+            "joined": list(host._joined),
+            "left": list(host._left),
+            "history": history[::-1],  # the last one first
+            "started_at": _time(host.started_at),
+            "timeout": barrier.timeout,
+        }
+
+    def _reference_info(
+        self, key: tuple[str, str], agents: "builtins.list[Agent]"
+    ) -> dict[str, Any]:
+        """A barrier of an agent of another process that agents here use."""
+        coordinator, name = key
+        parties = []
+        for agent in agents:
+            hub = agent._barrier_hub
+            wait = hub.waits.get(key)
+            last = hub.last.get(key)
+            parties.append(
+                {
+                    "jid": hub.jid,
+                    # counted by the coordinator, unknown to it, or no answer yet
+                    "state": wait.state if wait is not None else "idle",
+                    "since": _time(wait.since) if wait is not None else None,
+                    "member": key in hub.joined,
+                    "last": (
+                        {"generation": last.generation, "index": last.index}
+                        if last is not None
+                        else None
+                    ),
+                }
+            )
+        return {
+            "name": name,
+            "mode": "reference",
+            "coordinator": coordinator,
+            "parties": parties,
+        }
 
     def _barrier_info(self, barrier: Any) -> dict[str, Any]:
         missing = barrier.missing
@@ -278,8 +393,12 @@ class SystemMonitor:
             if barrier.released or jid in barrier._ready or parent in complete:
                 complete.add(jid)
             agent = self.agents.get(jid)
-            joined = agent is not None and getattr(agent, "_barrier", None) is barrier
-            if agent is not None and joined and agent.waiting_at_barrier:
+            participant = barrier._participants.get(jid)
+            at_start = getattr(agent, "_barrier", None) is barrier
+            joined = agent is not None and (at_start or participant is not None)
+            if at_start and agent is not None and agent.waiting_at_barrier:
+                state = "waiting"
+            elif not at_start and joined and not barrier.released:
                 state = "waiting"
             elif joined and barrier.released:
                 state = "released"
@@ -312,6 +431,8 @@ class SystemMonitor:
             )
         return {
             "name": barrier.name,
+            "mode": "tree",
+            "round": barrier._round,  # 0: the start of the agents
             "parties": parties,
             "arrived": len(barrier.arrived),
             "missing": sorted(missing),

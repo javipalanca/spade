@@ -8,7 +8,7 @@ from . import fipa_message
 from . import message
 from . import template
 from .agent import AgentType
-from .barrier import Barrier, BarrierTimeout
+from .barrier import Barrier, BarrierBroken, BarrierError, BarrierPass, BarrierTimeout
 from .startup import StartupOptions
 from .container import run_container as run  # noqa: F401
 
@@ -25,6 +25,9 @@ __all__ = [
     "StartupOptions",
     "Barrier",
     "BarrierTimeout",
+    "BarrierError",
+    "BarrierBroken",
+    "BarrierPass",
 ]
 
 logger = logging.getLogger("SPADE")

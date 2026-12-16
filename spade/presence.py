@@ -169,9 +169,13 @@ PresenceReceivedCallback = Callable[[Presence], Awaitable[None] | None]
 
 def _is_barrier_presence(presence: Presence) -> bool:
     from .barrier import NAMESPACE
+    from .barrier_groups import NAMESPACE as GROUPS
 
     xml = getattr(presence, "xml", None)
-    return xml is not None and xml.find(f"{{{NAMESPACE}}}barrier") is not None
+    return xml is not None and (
+        xml.find(f"{{{NAMESPACE}}}barrier") is not None
+        or xml.find(f"{{{GROUPS}}}barrier") is not None
+    )
 
 
 class PresenceManager:
