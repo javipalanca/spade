@@ -293,12 +293,14 @@ async def test_barrier_between_processes():
     barrier_a = spade.Barrier("e2e", [first, second], timeout=20, retry=0.2)
     barrier_b = spade.Barrier("e2e", [first, second], timeout=20, retry=0.2)
 
-    await a.start(barrier=barrier_a)
+    await a._start_at(barrier_a)
     await asyncio.sleep(0.5)
     assert a.waiting_at_barrier and not began
 
-    await b.start(barrier=barrier_b)
-    await asyncio.wait_for(asyncio.gather(barrier_a.wait(), barrier_b.wait()), 20)
+    await b._start_at(barrier_b)
+    await asyncio.wait_for(
+        asyncio.gather(barrier_a._started(), barrier_b._started()), 20
+    )
     assert await wait_for(lambda: len(began) == 2)
     assert abs(began[first] - began[second]) < 1
     await a.stop()

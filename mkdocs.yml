@@ -132,7 +132,7 @@ nav:
       - Messages and templates: guides/messages.md
       - FIPA-ACL messages: guides/fipa.md
       - Presence notification: guides/presence.md
-      - Starting agents together: guides/barrier.md
+      - Barriers: guides/barrier.md
       - Web interface: guides/web.md
       - Your own web application: guides/web-app.md
       - Tracing with OpenTelemetry: guides/opentelemetry.md

@@ -10,7 +10,7 @@ import time
 import weakref
 from abc import ABCMeta, abstractmethod
 from asyncio import CancelledError
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import timedelta, datetime
 from threading import Event
 from typing import IO, TYPE_CHECKING, Any, TypeVar
@@ -29,6 +29,9 @@ from .template import Template
 
 if TYPE_CHECKING:
     from .agent import Agent
+    from slixmpp import JID
+
+    from .barrier import AgentBarrier
     from .presence import PresenceManager
     from .web import WebApp
 
@@ -549,6 +552,28 @@ class Behaviour(object, metaclass=ABCMeta):
     async def _xmpp_send(self, msg: Message) -> None:
         slixmpp_msg = msg.prepare(self.agent.client)
         slixmpp_msg.send()
+
+    def barrier(
+        self,
+        name: str,
+        participants: "Iterable[str | JID] | None" = None,
+        *,
+        parties: int | None = None,
+        coordinator: "str | JID | None" = None,
+        timeout: float | None = None,
+        retry: float = 1.0,
+        fanout: int | None = None,
+    ) -> "AgentBarrier":
+        """A barrier of the agent of this behaviour: see :meth:`Agent.barrier`."""
+        return self.agent.barrier(
+            name,
+            participants,
+            parties=parties,
+            coordinator=coordinator,
+            timeout=timeout,
+            retry=retry,
+            fanout=fanout,
+        )
 
     async def receive(self, timeout: float | None = None) -> Message | None:
         """
