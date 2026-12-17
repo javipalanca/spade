@@ -829,7 +829,7 @@
   <span class="md-ellipsis">
     
   
-    Starting agents together
+    Barriers
   
 
     
@@ -2112,17 +2112,23 @@ these arguments of <code>SystemWeb.start()</code>: <code>{"port": 10000, "hostna
   </span>
 
 <a href="#spade.start_agents" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">start_agents</span><span class="p">(</span><span class="n">agents</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="spade.agent.AgentType">AgentType</span></span><span class="p">],</span> <span class="n">barrier</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">start_agents</span><span class="p">(</span><span class="n">agents</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="spade.agent.AgentType">AgentType</span></span><span class="p">],</span> <span class="n">barrier</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">|</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">participants</span><span class="p">:</span> <span class="n"><span title="collections.abc.Iterable">Iterable</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><span title="slixmpp.JID">JID</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
         <p>Starts several agents concurrently (with the default arguments of <code>start()</code>).</p>
-<p>With <code>barrier=True</code> the agents begin together: each one connects and runs its
+<p>With a barrier the agents begin together: each one connects and runs its
 <code>setup()</code>, and their behaviours begin at once when all of them have started,
 so none sends a message to an agent that does not exist yet. Then it returns
-when the behaviours have begun. For agents in several processes, use a
-:class:<code>~spade.Barrier</code>.</p>
+when the behaviours have begun.</p>
+<p><code>barrier=True</code> waits for these agents. For agents in several processes or
+machines, give the barrier a name and all its <code>participants</code>: each process
+starts its own agents with the same name and participants::</p>
+<div class="highlight"><pre><span></span><code>await spade.start_agents(mine, barrier="market", participants=all_jids)
+</code></pre></div>
+<p>The agents can wait at the same barrier again later, in their behaviours, with
+<code>self.barrier("market", participants=all_jids)</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -2157,11 +2163,12 @@ when the behaviours have begun. For agents in several processes, use a
                 <code>barrier</code>
             </td>
             <td>
-                  <code><span title="bool">bool</span></code>
+                  <code><span title="bool">bool</span> | <span title="str">str</span></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>whether the agents begin together (Default value = False)</p>
+                <p>whether the agents begin together, or the name of
+the barrier (Default value = False)</p>
               </div>
             </td>
             <td>
@@ -2177,9 +2184,26 @@ when the behaviours have begun. For agents in several processes, use a
             </td>
             <td>
               <div class="doc-md-description">
-                <p>with <code>barrier=True</code>, seconds to wait for all
-of them; then the agents are stopped and <code>BarrierTimeout</code> is raised
-(None: no limit) (Default value = None)</p>
+                <p>with a barrier, seconds to wait for all of them;
+then the agents are stopped and <code>BarrierTimeout</code> is raised (None: no
+limit) (Default value = None)</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>participants</code>
+            </td>
+            <td>
+                  <code><span title="list">list</span>[<span title="str">str</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>with a named barrier, the JIDs of all
+its agents, in every process (default: these agents)</p>
               </div>
             </td>
             <td>
