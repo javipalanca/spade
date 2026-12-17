@@ -55,6 +55,12 @@ anything else. They ask for the JID and the password of their agents: use JIDs w
 | [`sub_both.py`](https://github.com/javipalanca/spade/blob/master/examples/sub_both.py) | An agent that subscribes to the presence of another and approves its subscription requests. | [Presence notification](guides/presence.md#subscriptions) |
 | [`humanintheloop.py`](https://github.com/javipalanca/spade/blob/master/examples/humanintheloop.py) | An agent that chats with a human: it subscribes to the human's presence and echoes their messages. Use an XMPP client (e.g. [Gajim](https://gajim.org) or [Conversations](https://conversations.im)) for the human. | [Presence notification](guides/presence.md) |
 
+### Barriers
+
+| Example | What it shows | Guide |
+| --- | --- | --- |
+| [`barriers.py`](https://github.com/javipalanca/spade/blob/master/examples/barriers.py) | Every kind of barrier at work in two processes: agents that start together (a tree across both), workers that wait for each other step after step, a referee that seats each 4 players at a table (by number), and a chair whose meeting agents join and leave (an open group), with timeouts and aborts. Open the Barriers tab at <http://localhost:9000/> and <http://localhost:9001/>. It runs its own XMPP server. | [Barriers](guides/barrier.md) |
+
 ### Web interface
 
 | Example | What it shows | Guide |

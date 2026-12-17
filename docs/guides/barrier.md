@@ -231,6 +231,11 @@ waits at a barrier of its own talks to itself without the network.
 
 ## In the web interface
 
+!!! tip "See them all"
+    `python examples/barriers.py` runs every kind of barrier in two processes, with the view of each one at
+    <http://localhost:9000/> and <http://localhost:9001/>: the tree of the start, the rounds of a tree, a barrier by
+    number, an open group, and how a process that only uses them sees them.
+
 The page of an agent that waits shows *waiting at market (2 missing)*. The
 [view of the whole process](web.md#the-view-of-the-whole-process) has a **Barriers** tab with every barrier of the
 process: each agent, whether it is of this process or another one, when it arrived and which agents it is still waiting

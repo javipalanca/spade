@@ -155,6 +155,12 @@ class _Hub:
         for coordinator, name in list(self.joined):
             self.request(coordinator, name, LEAVE)
         self.joined.clear()
+        for tree in self.trees.values():
+            shared = tree._pending.get(self.jid)
+            if shared is not None and not shared.future.done():
+                # its behaviours waiting at a round of the tree end now
+                shared.fail(BarrierError(tree.name, f"{self.jid} stopped"))
+                shared.on_leave()
         for participant in list(self.rounds):
             participant.stop()
         self.rounds.clear()

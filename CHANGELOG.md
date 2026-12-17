@@ -42,7 +42,10 @@ Measured against `spade run` (pyjabber) on a 4-core machine; the scripts are in 
   a grid that fills up in the order of arrival, and an open group a ring of its members, with a grid of members and
   releases; both with how long the last releases took and who arrived last. In the other processes, the agents that
   use the barrier, and whether the coordinator counts them. A barrier of participants that the agents wait at with
-  `wait_at()` shows its last round.
+  `wait()` shows its last round.
+- **`examples/barriers.py`**: every kind of barrier at work in two processes (a tree to start, rounds of a tree, a
+  barrier by number, an open group with joins, leaves, timeouts and aborts), to watch them in the Barriers tab of the
+  view of each process.
 - **The tree of a barrier in the web interface**: the Barriers tab of the view of the whole process draws the tree of
   each barrier and how it fills in, live: which agents arrived, which ones arrived with all the agents below them
   (and told their parent), and the release. It draws thousands of agents (as a circle). The API of the barriers
