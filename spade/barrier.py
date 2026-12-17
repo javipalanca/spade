@@ -1,32 +1,29 @@
 """Barriers: agents that wait for each other.
 
-A barrier is made with :class:`Barrier`, whose first argument is always its name.
+An agent gets a barrier with :meth:`Agent.barrier() <spade.agent.Agent.barrier>`
+(``self.barrier(...)`` in a behaviour too), whose first argument is always its name.
 What follows says how the agents that meet there are known:
 
-* **By their JIDs** (``Barrier("market", jids)``): the agents form a tree, with no
-  coordinator. It starts several agents together (``agent.start(barrier=...)``),
-  and its agents can also wait for each other at any moment, as many times as
-  they like (``await self.wait_at(barrier)`` in a behaviour).
-* **By their number** (``Barrier("batch", parties=50, coordinator=self)``): an
-  agent, the coordinator, counts the agents that arrive, whoever they are, and
-  releases them each time ``parties`` have arrived.
-* **As an open group** (``Barrier("phase", coordinator=self)``): the agents join it
-  and leave it (``join_barrier`` / ``leave_barrier``); the coordinator releases its
-  members when all of them have arrived.
+* **By their JIDs** (``self.barrier("market", participants=jids)``): the agents form
+  a tree, with no coordinator.
+* **By their number** (``self.barrier("batch", parties=50)``): this agent coordinates
+  it; it counts the agents that arrive, whoever they are, and releases them each
+  time ``parties`` have arrived.
+* **As an open group** (``self.barrier("phase")``): this agent coordinates it; the
+  agents join it and leave it, and it releases its members when all of them have
+  arrived.
+* **A barrier of another agent** (``self.barrier("batch", coordinator="boss@host")``).
 
-A barrier with a coordinator is defined by that agent only: the other agents refer
-to it by its name and the JID of the coordinator
-(``Barrier("batch", coordinator="boss@host")``). See :mod:`spade.barrier_groups`.
+What the agent gets is an :class:`AgentBarrier`: ``await barrier.wait()`` waits at
+it, at any moment and as many times as it needs; ``join()`` and ``leave()`` an open
+group; ``abort()`` (its coordinator only). See :mod:`spade.barrier_groups` for the
+barriers with a coordinator.
 
-Starting agents together: the behaviours of an agent started with a barrier wait
-until all the agents of the barrier have started, and then they all begin at once.
-So no agent sends a message to another one that does not exist yet::
-
-    barrier = spade.Barrier("market", ["buyer@host", "seller1@host", "seller2@host"])
-    await agent.start(barrier=barrier)
-
-The agents may be in different processes or machines: each one creates its own
-``Barrier`` with the same name and JIDs.
+Starting agents together: ``await spade.start_agents(agents, barrier=True)`` starts
+agents whose behaviours begin when all of them have started, so no agent sends a
+message to another one that does not exist yet. With agents in several processes or
+machines, each process starts its own with
+``start_agents(mine, barrier="market", participants=all_jids)``.
 
 How the tree scales: the agents of the barrier, sorted by JID, form a tree in which each
 agent has at most ``fanout`` children (agent ``i`` is the parent of agents
@@ -39,9 +36,8 @@ messages (instead of N² if every agent told every other one).
 The messages are *directed presences* with a
 ``<barrier xmlns="urn:spade:barrier" name="..." type="..." fanout="..."/>`` element:
 they need no subscription, so the rosters do not change. The agents of the same
-process that share a ``Barrier`` send each other nothing: they see each other at
-once. ``await spade.start_agents(agents, barrier=True)`` does it for the agents of
-a process, without sending a single message.
+process share the state of a barrier and send each other nothing: they see each
+other at once. ``start_agents(agents, barrier=True)`` does not send a single message.
 """
 
 from __future__ import annotations
@@ -49,18 +45,18 @@ from __future__ import annotations
 import asyncio
 import logging
 import warnings
+import weakref
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, overload
+from typing import TYPE_CHECKING, Any
 
 from slixmpp import JID
 
 if TYPE_CHECKING:  # pragma: no cover
     from .agent import Agent
     from .barrier_groups import _Host
-    from .behaviour import Behaviour
 
 logger = logging.getLogger("spade.barrier")
 
@@ -139,7 +135,7 @@ class BarrierBroken(BarrierError):
 
 @dataclass(frozen=True)
 class BarrierPass:
-    """What ``wait_at()`` returns: the agents released together.
+    """What ``AgentBarrier.wait()`` returns: the agents released together.
 
     Attributes:
         barrier: The name of the barrier.
@@ -206,7 +202,7 @@ class SharedWait:
 
 
 def _agent_of(owner: Any) -> "Agent":
-    """The agent of an agent or of a behaviour (``coordinator=self``)."""
+    """The agent of an agent or of a behaviour (the owner of a barrier)."""
     from .agent import Agent
 
     if isinstance(owner, Agent):
@@ -221,23 +217,13 @@ def _agent_of(owner: Any) -> "Agent":
 
 
 class Barrier:
-    """A point where agents wait for each other.
+    """The state of a barrier in this process.
 
-    The name comes first; the other arguments say which kind of barrier it is::
-
-        Barrier("market", ["a@x", "b@x", "c@x"])         # these agents (a tree)
-        Barrier("batch", parties=50, coordinator=self)   # each 50 agents (by number)
-        Barrier("phase", coordinator=self)               # its members (an open group)
-        Barrier("batch", coordinator="boss@x")           # one of another agent
-
-    The agents of a barrier with participants can start together
-    (``agent.start(barrier=...)``) and wait at it in their behaviours
-    (``await self.wait_at(barrier)``), again and again. The other barriers have a
-    coordinator: the agent that creates it, passing itself (or one of its
-    behaviours) as ``coordinator``. It is the only one that knows who waits there.
-    The other agents refer to it with the JID of the coordinator, and wait at it
-    with ``wait_at()``; the members of an open group join it first
-    (``join_barrier()``).
+    The agents get barriers with :meth:`Agent.barrier() <spade.agent.Agent.barrier>`,
+    which shares this state among the agents of the process that ask for the same
+    one. ``Barrier(name, participants)`` with ``agent.start(barrier=...)`` and
+    ``wait()`` is how SPADE 4.3 started agents together: it still works, but
+    ``spade.start_agents(agents, barrier=name, participants=jids)`` replaces it.
 
     Args:
         name: The name of the barrier: the same in every process.
@@ -245,48 +231,15 @@ class Barrier:
         timeout: Seconds to wait. For ``start(barrier=...)``, from the moment the
             first agent of this process joins; when it expires, the agents of this
             process that wait are stopped, and ``wait()`` raises
-            :class:`BarrierTimeout`. For ``wait_at()``, its default ``timeout``.
-            None (the default) waits forever.
+            :class:`BarrierTimeout`. For ``AgentBarrier.wait()``, its default
+            ``timeout``. None (the default) waits forever.
         retry: Seconds before an agent tells it again that it waits, if it has not
             been released (the delay doubles each time, up to 32 times ``retry``).
-            Messages are seldom lost: it is a safety net.
         fanout: The most children of an agent in the tree: the same in every process.
-        parties: How many agents a barrier by number releases at once (only its
-            coordinator says it).
+        parties: How many agents a barrier by number releases at once.
         coordinator: The agent that coordinates the barrier, if it is this one (or
             one of its behaviours); else its JID.
     """
-
-    @overload
-    def __init__(
-        self,
-        name: str,
-        participants: Iterable[str | JID],
-        timeout: float | None = None,
-        retry: float = 1.0,
-        fanout: int = DEFAULT_FANOUT,
-    ) -> None: ...  # a tree: the agents are known by their JIDs
-
-    @overload
-    def __init__(
-        self,
-        name: str,
-        *,
-        parties: int,
-        coordinator: "Agent | Behaviour",
-        timeout: float | None = None,
-        retry: float = 1.0,
-    ) -> None: ...  # by number: this agent coordinates it
-
-    @overload
-    def __init__(
-        self,
-        name: str,
-        *,
-        coordinator: "Agent | Behaviour | str | JID",
-        timeout: float | None = None,
-        retry: float = 1.0,
-    ) -> None: ...  # an open group of this agent, or a barrier of another agent
 
     def __init__(
         self,
@@ -365,7 +318,7 @@ class Barrier:
         if fanout < 2:
             raise ValueError("The fanout of a barrier must be at least 2")
         self.fanout = fanout
-        # the rounds of wait_at() (a tree): a barrier each, named "<name>#<round>"
+        # the rounds of AgentBarrier.wait() (a tree): a barrier each, named "<name>#<round>"
         self._rounds: dict[int, Barrier] = {}
         self._round_of: dict[str, int] = {}  # the last round of each agent
         self._round = 0  # this one is the round of a tree (0: the start)
@@ -390,7 +343,7 @@ class Barrier:
         # all the agents are of this process (start_agents): nothing is sent
         self._local = False
         self._warned = False
-        # the wait_at() of each agent of this process, while it waits (a tree)
+        # the wait() of each agent of this process, while it waits (a tree)
         self._pending: dict[str, SharedWait] = {}
 
     def __repr__(self) -> str:
@@ -406,7 +359,7 @@ class Barrier:
 
     @property
     def round(self) -> int:
-        """The last round of ``wait_at()`` of a tree (0: none yet)."""
+        """The last round of ``wait()`` of a tree (0: none yet)."""
         return max(self._rounds, default=0)
 
     def abort(self) -> None:
@@ -434,15 +387,29 @@ class Barrier:
     async def wait(self) -> None:
         """Waits until the agents of this process that joined the barrier begin.
 
+        .. deprecated::
+            Start the agents with ``spade.start_agents(agents, barrier=name,
+            participants=jids)``: it returns when they have begun.
+
         Raises:
             BarrierTimeout: If the timeout expired before all the agents arrived.
         """
+        warnings.warn(
+            "Barrier.wait() is deprecated: spade.start_agents(agents, barrier=name, "
+            "participants=jids) returns when the agents have begun",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        await self._started()
+
+    async def _started(self) -> None:
+        """Waits until the agents of this process that joined the barrier begin."""
         await self._done.wait()
         if self._error is not None:
             raise self._error
 
     async def _arrive(self, agent: "Agent", timeout: float | None) -> BarrierPass:
-        """An agent waits at the barrier (``wait_at()``) until it is released."""
+        """An agent waits at the barrier (``AgentBarrier.wait()``) until released."""
         if self.mode == TREE:
             return await self._wait_round(agent, timeout)
         from .barrier_groups import hub_of
@@ -535,7 +502,7 @@ class Barrier:
         if self.mode != TREE:
             raise ValueError(
                 f"An agent starts together with others at a barrier of participants "
-                f"(a tree), not at {self!r}: use wait_at() in a behaviour"
+                f"(a tree), not at {self!r}: wait at it with agent.barrier(...).wait()"
             )
         jid = _bare(agent.jid)
         if jid not in self.jids:
@@ -779,3 +746,182 @@ class _Participant:
     def expire(self, error: BarrierTimeout) -> None:
         self.publish(BARRIER_TIMEOUT, missing=len(error.missing))
         self.on_expire(error)
+
+
+# The barriers of participants of this process, by name: the agents of the process
+# that ask for the same one share its state (and send each other nothing)
+_trees: "weakref.WeakValueDictionary[str, Barrier]" = weakref.WeakValueDictionary()
+
+
+def _tree(
+    name: str,
+    participants: Iterable[str | JID],
+    timeout: float | None,
+    retry: float,
+    fanout: int | None,
+) -> Barrier:
+    """The barrier of participants of this process with that name (made if new)."""
+    jids = frozenset(_bare(jid) for jid in participants)
+    fanout = DEFAULT_FANOUT if fanout is None else fanout
+    tree = _trees.get(name)
+    if tree is not None:
+        if tree.jids != jids or tree.fanout != fanout:
+            raise ValueError(
+                f"There is already a barrier {name!r} with other participants (or "
+                "another fanout) in this process"
+            )
+        return tree
+    tree = Barrier(name, jids, timeout=timeout, retry=retry, fanout=fanout)
+    _trees[name] = tree
+    return tree
+
+
+def _barrier_of(
+    agent: "Agent",
+    name: str,
+    participants: Iterable[str | JID] | None,
+    parties: int | None,
+    coordinator: str | JID | None,
+    timeout: float | None,
+    retry: float,
+    fanout: int | None,
+) -> Barrier:
+    """The state of the barrier that ``agent.barrier(...)`` asks for."""
+    if not name:
+        raise ValueError("A barrier needs a name")
+    if participants is not None:
+        if coordinator is not None or parties is not None:
+            raise ValueError(
+                "A barrier with participants has no coordinator and no parties: "
+                "its agents wait for each other"
+            )
+        return _tree(name, participants, timeout, retry, fanout)
+    if fanout is not None:
+        raise ValueError("Only a barrier with participants has a fanout")
+    if coordinator is not None:
+        if not isinstance(coordinator, (str, JID)):
+            raise TypeError(
+                f"coordinator is the JID of the agent that coordinates the barrier, "
+                f"not {coordinator!r}"
+            )
+        if parties is not None:
+            raise ValueError(
+                "Only the coordinator says the parties of a barrier: a barrier of "
+                "another agent is agent.barrier(name, coordinator=jid)"
+            )
+        return Barrier(name, coordinator=coordinator, timeout=timeout, retry=retry)
+    # this agent coordinates it: the same barrier, if it already has it
+    from .barrier_groups import hub_of
+
+    hub = hub_of(agent)
+    host = hub.hosted.get(name)
+    if host is not None and host.run == hub.run:
+        hosted = host.barrier
+        if hosted.parties != parties:
+            raise ValueError(
+                f"{hub.jid} already coordinates a barrier {name!r} "
+                f"({hosted.mode}{f', parties={hosted.parties}' if hosted.parties else ''})"
+            )
+        return hosted
+    return Barrier(
+        name, parties=parties, coordinator=agent, timeout=timeout, retry=retry
+    )
+
+
+class AgentBarrier:
+    """A barrier as an agent sees it: what :meth:`Agent.barrier` returns.
+
+    ``await barrier.wait()`` waits until the barrier releases its agents, at any
+    moment and as many times as needed; ``join()`` and ``leave()`` an open group;
+    ``abort()``, in the agent that coordinates it.
+    """
+
+    def __init__(self, agent: "Agent", barrier: Barrier) -> None:
+        self.agent = agent
+        self._barrier = barrier
+
+    @property
+    def name(self) -> str:
+        return self._barrier.name
+
+    @property
+    def mode(self) -> str:
+        """``tree`` (participants), ``count`` (parties) or ``open`` (a group) if
+        this agent coordinates it, or ``reference`` (a barrier of another agent)."""
+        return self._barrier.mode
+
+    @property
+    def coordinator(self) -> str | None:
+        """The JID of the agent that coordinates it (None: a tree has none)."""
+        return self._barrier.coordinator
+
+    @property
+    def parties(self) -> int | None:
+        return self._barrier.parties
+
+    @property
+    def participants(self) -> frozenset[str]:
+        """The JIDs of the agents of a barrier of participants (else empty)."""
+        return self._barrier.jids
+
+    def __repr__(self) -> str:
+        return f"<{self._barrier!r} of {self.agent.jid.bare}>"
+
+    async def wait(self, timeout: float | None = None) -> BarrierPass:
+        """Waits until the barrier releases its agents.
+
+        The agents of a barrier of participants wait for each other (each wait is a
+        new round); a barrier by number releases each ``parties`` agents; an open
+        group releases its members (see :meth:`join`). The behaviours of the agent
+        that wait at the same barrier at the same time count as one arrival.
+
+        Args:
+          timeout (float | None): seconds to wait at most (default: the ``timeout``
+            of the barrier, or forever). It only gives up this wait: the agent goes
+            on running.
+
+        Returns:
+          BarrierPass: which release it was (``generation``), the place of the
+          agent in it (``index``) and the agents released (up to 100 of them).
+
+        Raises:
+          BarrierTimeout: if it was not released in time
+          BarrierBroken: if the coordinator aborted the barrier
+          BarrierError: if the barrier does not take this agent
+        """
+        return await self._barrier._arrive(self.agent, timeout)
+
+    def _group(self) -> None:
+        if self.mode in (TREE, COUNT):
+            raise BarrierError(
+                self.name, "only the agents of an open group join it and leave it"
+            )
+
+    async def join(self, timeout: float | None = None) -> None:
+        """The agent joins the open group: its releases wait for it from now on.
+
+        If some members wait now, they wait for this agent too. It returns when the
+        coordinator has it as a member.
+
+        Raises:
+          BarrierTimeout: if the coordinator did not answer in time
+          BarrierError: if it is not an open group
+        """
+        self._group()
+        from .barrier_groups import hub_of
+
+        await hub_of(self.agent).join(self._barrier, timeout)
+
+    async def leave(self) -> None:
+        """The agent leaves the open group: its releases no longer wait for it."""
+        self._group()
+        from .barrier_groups import hub_of
+
+        hub_of(self.agent).leave(self._barrier)
+
+    def abort(self) -> None:
+        """The agents that wait now get :class:`BarrierBroken` (the coordinator only).
+
+        The barrier goes on: the agents that arrive later wait for the next release.
+        """
+        self._barrier.abort()

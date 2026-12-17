@@ -7,6 +7,7 @@ import pytest
 from slixmpp import Presence
 
 from spade.barrier import (
+    AgentBarrier,
     COUNT,
     OPEN,
     REFERENCE,
@@ -30,6 +31,7 @@ from spade.barrier_groups import (
     _Hub,
     hub_of,
 )
+import spade
 from spade.behaviour import OneShotBehaviour
 from spade.container import Container
 from spade.presence import _is_barrier_presence
@@ -110,12 +112,17 @@ async def stop(*agents):
     await asyncio.gather(*[agent.stop() for agent in agents])
 
 
+def mine(behaviour, barrier):
+    """The barrier as the agent of the behaviour sees it."""
+    return AgentBarrier(behaviour.agent, barrier)
+
+
 class Waiter(OneShotBehaviour):
     """Waits at a barrier; the result (or the error) is kept."""
 
     def __init__(self, barrier, timeout=5, join=False):
         super().__init__()
-        self.barrier = barrier
+        self.target = barrier
         self.timeout = timeout
         self.joins = join
         self.result = None
@@ -124,8 +131,8 @@ class Waiter(OneShotBehaviour):
     async def run(self):
         try:
             if self.joins:
-                await self.join_barrier(self.barrier, timeout=self.timeout)
-            self.result = await self.wait_at(self.barrier, timeout=self.timeout)
+                await mine(self, self.target).join(timeout=self.timeout)
+            self.result = await mine(self, self.target).wait(timeout=self.timeout)
         except Exception as error:
             self.error = error
 
@@ -139,10 +146,10 @@ async def waiting(agent, barrier, **kwargs):
 class Joiner(OneShotBehaviour):
     def __init__(self, barrier):
         super().__init__()
-        self.barrier = barrier
+        self.target = barrier
 
     async def run(self):
-        await self.join_barrier(self.barrier, timeout=5)
+        await mine(self, self.target).join(timeout=5)
 
 
 async def joined(agent, barrier):
@@ -229,7 +236,7 @@ def test_only_the_coordinator_aborts():
 
 
 def test_an_agent_starts_only_with_a_tree():
-    with pytest.raises(ValueError, match="wait_at"):
+    with pytest.raises(ValueError, match="wait at it"):
         Barrier("b", coordinator=BOSS)._join(Worker("w@x", "x"))
 
 
@@ -552,7 +559,8 @@ async def test_a_join_of_a_tree_is_an_error(network):
     await started(network, a)
     behaviour = await waiting(a, Barrier("t", ["a@localhost"]), join=True)
     await done(behaviour)
-    assert isinstance(behaviour.error, ValueError)
+    assert isinstance(behaviour.error, BarrierError)
+    assert "open group" in str(behaviour.error)
     await stop(a)
 
 
@@ -594,9 +602,9 @@ async def test_an_open_group_waits_for_its_members(network):
 
     class Leave(OneShotBehaviour):
         async def run(self):
-            await self.join_barrier(reference)  # already a member: nothing to do
+            await mine(self, reference).join()  # already a member: nothing to do
             await asyncio.sleep(0.1)
-            await self.leave_barrier(reference)
+            await mine(self, reference).leave()
 
     c.add_behaviour(Leave())
     await asyncio.sleep(0.05)
@@ -617,9 +625,10 @@ async def test_a_member_of_a_group_waits_again_and_again(network):
 
     class Loop(OneShotBehaviour):
         async def run(self):
-            await self.join_barrier(reference)
+            group = mine(self, reference)
+            await group.join()
             for _ in range(4):
-                generations.append((await self.wait_at(reference)).generation)
+                generations.append((await group.wait()).generation)
 
     behaviours = [Loop() for _ in agents]
     for agent, behaviour in zip(agents, behaviours):
@@ -692,7 +701,7 @@ async def test_leave_while_joining(network):
 
     class Leave(OneShotBehaviour):
         async def run(self):
-            await self.leave_barrier(reference)
+            await mine(self, reference).leave()
 
     leave = Leave()
     a.add_behaviour(leave)
@@ -726,7 +735,7 @@ async def test_the_members_wait_for_a_coordinator_that_starts_again(network):
     await stop(boss2, a, b)
 
 
-# The rounds of a tree (wait_at)
+# The rounds of a tree
 
 
 async def test_the_agents_of_a_tree_wait_at_it_again_and_again():
@@ -741,7 +750,7 @@ async def test_the_agents_of_a_tree_wait_at_it_again_and_again():
     class Loop(OneShotBehaviour):
         async def run(self):
             for _ in range(5):
-                seen.append(await self.wait_at(tree))
+                seen.append(await mine(self, tree).wait())
 
     behaviours = [Loop() for _ in agents]
     for agent, behaviour in zip(agents, behaviours):
@@ -964,3 +973,178 @@ async def test_the_web_interface_shows_the_last_round_of_a_tree():
     monitor.stop()
     late.kill()
     await stop(a, b)
+
+
+# The barriers of an agent: agent.barrier() and self.barrier() in a behaviour
+
+
+def test_an_agent_gets_its_barriers():
+    boss = Boss(BOSS, "x")
+    batch = boss.barrier("batch", parties=3, timeout=7)
+    assert isinstance(batch, AgentBarrier)
+    assert (batch.name, batch.mode, batch.parties) == ("batch", COUNT, 3)
+    assert batch.coordinator == BOSS and batch.participants == frozenset()
+    assert batch._barrier.timeout == 7
+    assert (
+        repr(batch) == f"<Barrier('batch', parties=3, coordinator={BOSS!r}) of {BOSS}>"
+    )
+    group = boss.barrier("phase")
+    assert group.mode == OPEN and group.parties is None
+    other = boss.barrier("x", coordinator="jefe@localhost/r")
+    assert (other.mode, other.coordinator) == (REFERENCE, "jefe@localhost")
+    tree = boss.barrier("market-gets", participants=[BOSS, "a@x"], fanout=4)
+    assert tree.mode == TREE and tree.participants == {BOSS, "a@x"}
+    assert tree._barrier.fanout == 4
+    # asking again gives the same barrier
+    assert boss.barrier("batch", parties=3)._barrier is batch._barrier
+    assert boss.barrier("phase")._barrier is group._barrier
+    with pytest.raises(ValueError, match="already coordinates"):
+        boss.barrier("batch", parties=4)
+    with pytest.raises(ValueError, match="already coordinates"):
+        boss.barrier("phase", parties=2)
+
+
+def test_a_behaviour_gets_the_barriers_of_its_agent():
+    boss = Boss(BOSS, "x")
+    behaviour = Waiter(None)
+    behaviour.set_agent(boss)
+    batch = behaviour.barrier("batch", parties=2)
+    assert batch.agent is boss and batch.coordinator == BOSS
+    assert boss.barrier("batch", parties=2)._barrier is batch._barrier
+
+
+@pytest.mark.parametrize(
+    "args, kwargs, error, message",
+    [
+        (("",), {}, ValueError, "needs a name"),
+        (("b", ["a@x"]), {"coordinator": BOSS}, ValueError, "no coordinator"),
+        (("b", ["a@x"]), {"parties": 2}, ValueError, "no coordinator"),
+        (("b",), {"fanout": 4}, ValueError, "fanout"),
+        (
+            ("b",),
+            {"parties": 2, "coordinator": BOSS},
+            ValueError,
+            "Only the coordinator",
+        ),
+        (("b",), {"coordinator": 42}, TypeError, "coordinator is the JID"),
+        (("b",), {"parties": 0}, ValueError, "positive integer"),
+    ],
+)
+def test_the_wrong_barriers_of_an_agent(args, kwargs, error, message):
+    with pytest.raises(error, match=message):
+        Boss(BOSS, "x").barrier(*args, **kwargs)
+
+
+def test_the_agents_of_a_process_share_a_tree():
+    a, b = Worker("a@localhost", "x"), Worker("b@localhost", "x")
+    jids = ["a@localhost", "b@localhost"]
+    one = a.barrier("shared-tree", participants=jids)
+    two = b.barrier("shared-tree", participants=reversed(jids))
+    assert one._barrier is two._barrier
+    with pytest.raises(ValueError, match="other participants"):
+        a.barrier("shared-tree", participants=["a@localhost"])
+    with pytest.raises(ValueError, match="other participants"):
+        a.barrier("shared-tree", participants=jids, fanout=3)
+
+
+async def test_only_the_agents_of_a_group_join_it():
+    boss = Boss(BOSS, "x")
+    for barrier in (
+        boss.barrier("batch", parties=2),
+        boss.barrier("t-join", participants=[BOSS]),
+    ):
+        with pytest.raises(BarrierError, match="open group"):
+            await barrier.join()
+        with pytest.raises(BarrierError, match="open group"):
+            await barrier.leave()
+
+
+async def test_the_agents_wait_at_the_barriers_of_an_agent(network):
+    boss = Boss(BOSS, "x")
+    a, b = Worker("a@localhost", "x"), Worker("b@localhost", "x")
+    await started(network, boss, a, b)
+    results = []
+
+    class Work(OneShotBehaviour):
+        async def run(self):
+            group = self.barrier("phase", coordinator=BOSS)
+            await group.join()
+            batch = self.barrier("batch", coordinator=BOSS)
+            results.append(await batch.wait(timeout=2))
+            results.append(await group.wait(timeout=2))
+            await group.leave()
+
+    batch = boss.barrier("batch", parties=2)
+    group = boss.barrier("phase")
+    behaviours = [Work(), Work()]
+    a.add_behaviour(behaviours[0])
+    b.add_behaviour(behaviours[1])
+    await done(*behaviours)
+    assert sorted((r.barrier, r.generation) for r in results) == [
+        ("batch", 0),
+        ("batch", 0),
+        ("phase", 0),
+        ("phase", 0),
+    ]
+    await asyncio.sleep(0.01)
+    assert group._barrier._host.members == set()
+    batch.abort()  # nobody waits: nothing happens
+    await stop(boss, a, b)
+
+
+async def test_the_agents_of_a_tree_wait_with_their_barrier():
+    jids = ["ta@localhost", "tb@localhost"]
+    agents = [Worker(jid, "x") for jid in jids]
+    await spade.start_agents(agents, barrier="tree-rounds")
+    seen = []
+
+    class Loop(OneShotBehaviour):
+        async def run(self):
+            # the barrier of start_agents: they wait at it again
+            market = self.barrier("tree-rounds", participants=jids)
+            for _ in range(3):
+                seen.append((await market.wait()).generation)
+
+    behaviours = [Loop() for _ in agents]
+    for agent, behaviour in zip(agents, behaviours):
+        agent.add_behaviour(behaviour)
+    await done(*behaviours)
+    assert sorted(seen) == [0, 0, 1, 1, 2, 2]
+    await stop(*agents)
+
+
+async def test_start_agents_with_a_named_barrier_of_several_processes(network):
+    jids = ["sa@localhost", "sb@localhost"]
+    here = Worker(jids[0], "x")
+    starting = asyncio.ensure_future(
+        spade.start_agents([here], barrier="two-processes", participants=jids)
+    )
+    await asyncio.sleep(0.05)
+    assert not starting.done()  # it waits for sb, of another process
+    barrier = here._barrier
+    assert barrier.name == "two-processes" and not barrier._local
+    barrier._release()  # sb arrived (the tree tells it)
+    await asyncio.wait_for(starting, 1)
+    await here.stop()
+
+
+async def test_start_agents_with_a_named_barrier_times_out():
+    agent = Worker("st@localhost", "x")
+    with pytest.raises(BarrierTimeout):
+        await spade.start_agents(
+            [agent],
+            barrier="never",
+            participants=["st@localhost", "nobody@localhost"],
+            timeout=0.05,
+        )
+
+
+async def test_the_barriers_of_spade_4_3_are_deprecated():
+    agent = Worker("old@localhost", "x")
+    barrier = Barrier("old", ["old@localhost"])
+    barrier._local = True
+    with pytest.warns(DeprecationWarning, match="start_agents"):
+        await agent.start(barrier=barrier, auto_register=False)
+    with pytest.warns(DeprecationWarning, match="start_agents"):
+        await asyncio.wait_for(barrier.wait(), 1)
+    await agent.stop()

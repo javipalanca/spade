@@ -3,14 +3,18 @@
 Barriers make agents wait for each other: to [start together](#starting-agents-together), to
 [wait at the same point](#waiting-at-a-barrier-at-any-moment) again and again, to gather
 [a number of agents](#by-number) whoever they are, or the members of [a group](#open-groups) that agents join and leave.
-The name of a barrier comes first; the other arguments say which kind it is:
+An agent gets a barrier with `self.barrier(...)` (in the agent or in one of its behaviours). The name comes first; the
+other arguments say which kind it is:
 
 ```python
-Barrier("market", ["a@server", "b@server", "c@server"])   # these agents
-Barrier("batch", parties=50, coordinator=self)            # each 50 agents, coordinated by this one
-Barrier("phase", coordinator=self)                        # the members of a group of this agent
-Barrier("batch", coordinator="boss@server")               # a barrier of another agent
+self.barrier("market", participants=["a@server", "b@server"])  # these agents
+self.barrier("batch", parties=50)                               # each 50 agents, coordinated by this one
+self.barrier("phase")                                           # a group of agents, coordinated by this one
+self.barrier("batch", coordinator="boss@server")                # a barrier of another agent
 ```
+
+What it gets is the barrier as this agent sees it: `await barrier.wait()` waits at it, the same in every kind of
+barrier; `join()` and `leave()` an open group; `abort()` in the agent that coordinates it.
 
 ## Starting agents together
 
@@ -46,27 +50,22 @@ cannot start (e.g. a wrong password), it stops the others and raises its error.
 
 ### Agents of several programs or machines
 
-Give each agent a `spade.Barrier` with the same name and the JIDs of all the agents (its *participants*), and start it
-with it:
+Give the barrier a name and the JIDs of all its agents (its *participants*), in every program. Each program starts its
+own agents with them:
 
 ```python
-barrier = spade.Barrier("market", ["buyer@server", "seller1@server", "seller2@server"])
-await agent.start(barrier=barrier)
+everybody = ["buyer@server", "seller1@server", "seller2@server"]
+await spade.start_agents([buyer], barrier="market", participants=everybody, timeout=60)
 ```
 
-`start()` does not wait for the others: it returns when the agent has connected and run its `setup()`, so you can
-start several agents one after another. `await barrier.wait()` waits until the agents of the barrier that this
-program started have begun (or raises `BarrierTimeout`).
+`start_agents` returns when all the agents of the barrier, in every program, have started, and the behaviours of
+these ones have begun. With `timeout`, if not all of them start in time, it stops the agents of this program and
+raises `BarrierTimeout` (with the `missing` agents). The agents can wait at the same barrier again later, with
+`self.barrier("market", participants=everybody)` (see [below](#waiting-at-a-barrier-at-any-moment)).
 
-`spade.Barrier(name, participants, timeout=None, retry=1.0, fanout=16)`:
-
-| Argument | What it is |
-| --- | --- |
-| `name` | The name of the barrier: the same in every program. |
-| `participants` | The JIDs of all the agents of the barrier (`jids=` still works, but is deprecated). |
-| `timeout` | Seconds to wait for all of them, from the moment the first agent of this program joins. Then the agents that wait are stopped and `wait()` raises `BarrierTimeout` (with the `missing` agents). `None` (the default) waits forever. |
-| `retry` | Seconds before an agent that is ready tells its parent again, if it was not released; the delay doubles each time (up to 32 times `retry`). |
-| `fanout` | The most children of an agent in the tree (see below): the same in every program. |
+!!! note "SPADE 4.3"
+    `agent.start(barrier=spade.Barrier(name, jids))` and `await barrier.wait()` still work, with a
+    `DeprecationWarning`: `start_agents(..., barrier=name, participants=jids)` replaces them.
 
 While an agent waits, the messages that it receives are kept in the mailboxes of its behaviours, and the behaviours
 that you add then also wait. `agent.waiting_at_barrier` says whether it is waiting.
@@ -103,18 +102,36 @@ below it* arrived. So, until the release, `barrier.missing` (and the `missing` o
 
 ## Waiting at a barrier at any moment
 
-A behaviour waits at a barrier with `await self.wait_at(barrier)`, at any moment and as many times as it needs. With a
-barrier of participants, each wait is a *round*: the agents wait for each other again, by the same tree.
+`await barrier.wait()` waits at a barrier, at any moment and as many times as it needs. With a barrier of
+participants, each wait is a *round*: the agents wait for each other again, by the same tree.
 
 ```python
 class Simulation(CyclicBehaviour):
+    async def on_start(self):
+        self.step = self.barrier("step", participants=SIMULATED_AGENTS, timeout=60)
+
     async def run(self):
         await self.compute_step()
-        step = await self.wait_at(self.agent.barrier, timeout=60)
-        # here every agent has finished the step step.generation
+        done = await self.step.wait()
+        # here every agent has finished the step done.generation
 ```
 
-`wait_at(barrier, timeout=None)` returns a `BarrierPass`:
+`self.barrier(name, participants=None, *, parties=None, coordinator=None, timeout=None, retry=1.0, fanout=16)`:
+
+| Argument | What it is |
+| --- | --- |
+| `name` | The name of the barrier: the same in every agent and program. |
+| `participants` | The JIDs of all the agents of the barrier: they wait for each other, with no coordinator. |
+| `parties` | How many agents a barrier coordinated by this agent releases at once (see [below](#by-number)). |
+| `coordinator` | The JID of the agent that coordinates the barrier, if it is another one. |
+| `timeout` | The default `timeout` of `wait()`, in seconds. `None` (the default) waits forever. |
+| `retry` | Seconds before an agent tells the barrier again that it waits, if it was not released; the delay doubles each time (up to 32 times `retry`). |
+| `fanout` | The most children of an agent in the tree of a barrier of participants (see [below](#how-it-works)): the same in every program. |
+
+The agents of a program that ask for the same barrier share it: they send each other nothing. Asking again for a
+barrier gives the same one.
+
+`wait(timeout=None)` returns a `BarrierPass`:
 
 | Field | What it is |
 | --- | --- |
@@ -130,58 +147,58 @@ behaviours of an agent that wait at the same barrier at the same time count as o
 ## Barriers with a coordinator
 
 Sometimes the agents do not know each other: you know that 50 agents must gather, not which ones; or agents come and
-go. Then one agent *coordinates* the barrier: it creates it, passing itself (or one of its behaviours) as
-`coordinator`, and it is the only one that knows who waits there. The other agents refer to it by its name and the JID
-of the coordinator:
+go. Then one agent *coordinates* the barrier: the one that asks for it without `participants` nor `coordinator`. It is
+the only one that knows who waits there. The other agents refer to it by its name and the JID of the coordinator:
 
 ```python
 class Boss(Agent):
     async def setup(self):
-        self.batch = Barrier("batch", parties=50, coordinator=self)
+        self.batch = self.barrier("batch", parties=50)
 
 
 class Worker(Agent):
     class Work(CyclicBehaviour):
         async def on_start(self):
-            self.batch = Barrier("batch", coordinator="boss@server")
+            self.batch = self.barrier("batch", coordinator="boss@server", timeout=30)
 
         async def run(self):
-            result = await self.wait_at(self.batch, timeout=30)
+            result = await self.batch.wait()
             if result.index == 0:
                 ...  # the first one of each batch
 ```
 
-Only the coordinator says how many (`parties`): a reference with `parties` is an error. An agent never creates a
+Only the coordinator says how many (`parties`): a barrier of another agent with `parties` is an error. An agent never creates a
 barrier in another one: if the coordinator does not have it (yet), it answers that it does not know it, and the agents
 that wait ask again (every second at most) until it has it or their timeout expires (`BarrierTimeout`: *boss@server
 has no barrier 'batch'*). So the agents and their coordinator can start in any order.
 
 ### By number
 
-`Barrier(name, parties=N, coordinator=self)` releases the agents each time N of them have arrived, in batches: the
+`self.barrier(name, parties=N)` releases the agents each time N of them have arrived, in batches: the
 next one to arrive starts the next batch. The `index` of each agent is its place in the order of arrival.
 
 ### Open groups
 
-`Barrier(name, coordinator=self)` is a group: the agents join it and leave it when they like, and the coordinator
-releases the members when all of them have arrived.
+`self.barrier(name)` is a group: the agents join it and leave it when they like, and the coordinator releases the
+members when all of them have arrived.
 
 ```python
-phase = Barrier("phase", coordinator="boss@server")
-await self.join_barrier(phase)    # from now on, the releases wait for this agent
+phase = self.barrier("phase", coordinator="boss@server")
+await phase.join()     # from now on, the releases wait for this agent
 for step in range(10):
-    await self.wait_at(phase)
-await self.leave_barrier(phase)   # it no longer waits for it
+    await phase.wait()
+await phase.leave()    # it no longer waits for it
 ```
 
 An agent that joins while some members wait is waited for too. If a member leaves (or stops) while the others wait,
-they may be released at once. An agent that waits at a group it did not join gets a `BarrierError`. The group is
+they may be released at once. An agent that waits at a group it did not join gets a `BarrierError`, and so does `join()` on a barrier that is not
+a group. The group is
 released whenever its *current* members have all arrived: if some agents must all take part from the first release,
 let them join before anyone waits (for instance, gather them first with a barrier by number).
 
 ### Timeouts, abort and agents that stop
 
-- A timeout of `wait_at()` only gives up that wait: the agent leaves the count, and the others go on waiting.
+- A timeout of `wait()` only gives up that wait: the agent leaves the count, and the others go on waiting.
 - `barrier.abort()`, only in the coordinator, gives the agents that wait a `BarrierBroken`. The barrier goes on: the
   agents that arrive later wait for the next release.
 - An agent that stops leaves the barriers it waits at and the groups it joined.
@@ -216,7 +233,7 @@ a circle, with the root in the middle.
 
 ![The tree of a barrier of 14 agents in two processes, filling in](../assets/images/spade_barrier_tree.png)
 
-The **Tree** view of a barrier of participants that the agents wait at with `wait_at()` shows its last round.
+The **Tree** view of a barrier of participants that the agents wait at with `wait()` shows its last round.
 
 The barriers with a coordinator are shown in full only in the process of the coordinator, the only one that knows who
 waits there. A barrier by number is a grid that fills up in the order of arrival: place 0 has a dark ring, the agents
@@ -249,5 +266,5 @@ The events of the agents say who arrives:
 | `barrier.left` | An agent left an open group (in the coordinator: `jid`, `members`). |
 | `barrier.aborted` | The coordinator aborted the barrier (`agents`: how many waited). |
 
-The events of the rounds of `wait_at()` carry the `round`; those of a barrier with a coordinator carry the
+The events of the rounds of `wait()` carry the `round`; those of a barrier with a coordinator carry the
 `generation` (and, in the agents that wait, their `index`).

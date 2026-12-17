@@ -226,8 +226,8 @@ async def test_the_barriers_show_who_waits_for_whom(aiohttp_client):
     client = await _client(aiohttp_client, system)
     assert await (await client.get("/api/barriers")).json() == []
 
-    await a.start(barrier=market)
-    await b.start(barrier=market)
+    await a._start_at(market)
+    await b._start_at(market)
 
     [barrier] = await (await client.get("/api/barriers")).json()
     assert barrier["name"] == "market"
@@ -266,7 +266,7 @@ async def test_a_barrier_of_many_agents_lists_only_the_first_ones_waited_for():
     monitor.start()
     jids = ["a@server"] + [f"remote{i:03}@far" for i in range(100)]
     a = Talker("a@server", "x")
-    await a.start(barrier=Barrier("big", jids))
+    await a._start_at(Barrier("big", jids))
 
     [barrier] = monitor.barriers()
     parties = {p["jid"]: p for p in barrier["parties"]}
@@ -290,7 +290,7 @@ async def test_a_barrier_shows_its_tree_and_which_parts_of_it_arrived():
     barrier = Barrier("tree", jids, fanout=2)
     a, b, d = (Talker(f"{name}@server", "x") for name in "abd")
     for agent in (a, b, d):
-        await agent.start(barrier=barrier)
+        await agent._start_at(barrier)
 
     def tree():
         [info] = monitor.barriers()
@@ -321,7 +321,7 @@ async def test_a_barrier_that_timed_out_is_still_shown():
     monitor = SystemMonitor()
     monitor.start()
     a = Talker("a@server", "x")
-    await a.start(barrier=Barrier("market", ["a@server", "ghost@far"], timeout=0.05))
+    await a._start_at(Barrier("market", ["a@server", "ghost@far"], timeout=0.05))
     for _ in range(100):
         if not a.is_alive():
             break
@@ -417,8 +417,8 @@ async def test_an_agent_that_is_connecting_to_its_barrier():
     a._async_connect = AsyncMock(side_effect=connect)
     market = Barrier("market", ["a@server", "b@server"])
 
-    await b.start(barrier=market)
-    starting = asyncio.create_task(a.start(barrier=market))
+    await b._start_at(market)
+    starting = asyncio.create_task(a._start_at(market))
     await asyncio.sleep(0.05)
 
     states = {p["jid"]: p["state"] for p in monitor.barriers()[0]["parties"]}

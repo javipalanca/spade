@@ -2,4 +2,4 @@
 
 ::: spade.barrier
     options:
-      members: [Barrier, BarrierPass, BarrierTimeout, BarrierError, BarrierBroken]
+      members: [AgentBarrier, BarrierPass, BarrierTimeout, BarrierError, BarrierBroken, Barrier]

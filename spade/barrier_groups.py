@@ -5,17 +5,17 @@ who waits there. The other agents refer to it by its name and the JID of the
 coordinator; they need not know each other::
 
     # the coordinator (in its setup(), or in one of its behaviours)
-    batch = Barrier("batch", parties=50, coordinator=self)   # by number
-    phase = Barrier("phase", coordinator=self)               # an open group
+    batch = self.barrier("batch", parties=50)   # by number
+    phase = self.barrier("phase")               # an open group
 
     # any other agent
-    batch = Barrier("batch", coordinator="boss@localhost")
-    result = await self.wait_at(batch, timeout=30)           # in a behaviour
+    batch = self.barrier("batch", coordinator="boss@localhost")
+    result = await batch.wait(timeout=30)
 
 **By number**, the coordinator releases the agents each time ``parties`` of them
 have arrived, whoever they are, in batches: the next one to arrive starts the next
-batch. **An open group** has members, who join it (``join_barrier()``) and leave it
-(``leave_barrier()``) when they like; the coordinator releases them when all its
+batch. **An open group** has members, who join it (``join()``) and leave it
+(``leave()``) when they like; the coordinator releases them when all its
 members have arrived. An agent that joins while some members wait is waited for
 too.
 
@@ -55,7 +55,6 @@ from .barrier import (
     BARRIER_WAITING,
     COUNT,
     OPEN,
-    TREE,
     Barrier,
     BarrierBroken,
     BarrierError,
@@ -119,9 +118,9 @@ class _Hub:
         self._joining: dict[tuple[str, str], _Join] = {}
         #: The barriers with a coordinator that it used, for the web interface
         self.used: dict[tuple[str, str], Barrier] = {}
-        #: Its rounds of trees (wait_at()), to leave them when it stops
+        #: Its rounds of trees (wait()), to leave them when it stops
         self.rounds: set[_Participant] = set()
-        #: The trees it waited at with wait_at(), by name, for the web interface
+        #: The trees it waited at with wait(), by name, for the web interface
         self.trees: dict[str, Barrier] = {}
         #: The last time each barrier of another agent released it
         self.last: dict[tuple[str, str], BarrierPass] = {}
@@ -290,8 +289,7 @@ class _Hub:
         self.attach()
 
     def _key(self, barrier: Barrier) -> tuple[str, str]:
-        if barrier.mode == TREE or barrier.coordinator is None:
-            raise ValueError(f"{barrier!r} has no coordinator")
+        assert barrier.coordinator is not None  # AgentBarrier asks only for these
         key = (barrier.coordinator, barrier.name)
         self.used[key] = barrier
         return key

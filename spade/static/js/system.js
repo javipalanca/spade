@@ -513,7 +513,7 @@ function BarrierCard({ barrier, onSelectAgent }) {
     : html`<${Badge} tone="warn">${barrier.missing.length} missing<//>`;
   // the barrier of start_agents(..., barrier=True) is named after its agents, listed below
   const title = barrier.name.startsWith("start_agents:") ? "start_agents(…, barrier=True)" : barrier.name;
-  const round = barrier.round ? html`<${Badge} tone="accent">wait_at() round ${barrier.round}<//>` : html`<${Badge} tone="accent">start<//>`;
+  const round = barrier.round ? html`<${Badge} tone="accent">round ${barrier.round}<//>` : html`<${Badge} tone="accent">start<//>`;
   return html`<${Card} title=${title} icon="layers" flush
       actions=${html`${round}${status}<${Badge}>${barrier.arrived} / ${total} arrived<//>${barrier.timeout != null && html`<${Badge}>timeout ${barrier.timeout} s<//>`}`}>
     <div class="barrier-progress" title=${`${barrier.arrived} of ${total} agents arrived`}>
@@ -728,7 +728,7 @@ function Barriers({ onSelectAgent }) {
   if (!data) return html`<${Loading} />`;
   if (data.length === 0) return html`<${Card} title="Barriers" icon="layers"><${Empty} icon="layers" title="No barriers">
     Agents started with <code>start_agents(..., barrier=True)</code> or <code>start(barrier=...)</code>, and the barriers that
-    the behaviours wait at with <code>wait_at()</code>, appear here, with who waits for whom.<//><//>`;
+    the barriers that the agents wait at with <code>self.barrier(...).wait()</code>, appear here, with who waits for whom.<//><//>`;
   const agents = new Set(data.flatMap((b) => (b.mode === "count" || b.mode === "open") ? [...b.waiting, ...b.members].filter((p) => p.local).map((p) => p.jid) : []));
   return html`<div class="stack">${data.map((b, i) => html`<${AnyBarrier} key=${`${b.mode}-${b.name}-${i}`} barrier=${b} onSelectAgent=${onSelectAgent} agents=${agents} />`)}</div>`;
 }

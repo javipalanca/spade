@@ -77,7 +77,7 @@ async def test_the_behaviours_wait_for_everybody(sent):
     a = Talker("a@localhost", "x")
     b = Talker("b@localhost", "x")
 
-    await a.start(barrier=barrier)
+    await a._start_at(barrier)
     await asyncio.sleep(0.05)
     assert a.waiting_at_barrier
     assert not a.recorder.is_running and not a.recorder.ran.is_set()
@@ -90,8 +90,8 @@ async def test_the_behaviours_wait_for_everybody(sent):
     a.add_behaviour(later)
     assert not later.is_running
 
-    await b.start(barrier=barrier)
-    await asyncio.wait_for(barrier.wait(), 1)
+    await b._start_at(barrier)
+    await asyncio.wait_for(barrier._started(), 1)
     await asyncio.wait_for(a.recorder.ran.wait(), 1)
     await asyncio.wait_for(b.recorder.ran.wait(), 1)
     await asyncio.wait_for(later.ran.wait(), 1)
@@ -117,7 +117,7 @@ async def test_the_behaviours_wait_for_everybody(sent):
 async def test_an_agent_of_another_process_arrives_by_presence(sent):
     barrier = Barrier("market", ["a@localhost", "b@localhost"])
     a = Talker("a@localhost", "x")
-    await a.start(barrier=barrier)
+    await a._start_at(barrier)
     participant = a._barrier_participant
 
     participant.on_presence(barrier_presence("other@localhost"))  # not of the barrier
@@ -143,7 +143,7 @@ async def test_an_agent_of_another_process_arrives_by_presence(sent):
 async def test_a_child_released_by_its_parent(sent):
     barrier = Barrier("market", ["a@localhost", "b@localhost", "c@localhost"], fanout=2)
     b = Talker("b@localhost", "x")
-    await b.start(barrier=barrier)
+    await b._start_at(barrier)
     # b is a leaf: it is ready at once and tells its parent a
     assert sent == [("b@localhost", "a@localhost", READY)]
     assert barrier.missing == {"a@localhost", "c@localhost"}
@@ -168,7 +168,7 @@ async def test_a_child_released_by_its_parent(sent):
 async def test_a_ready_agent_tells_its_parent_again(sent):
     barrier = Barrier("market", ["a@localhost", "b@localhost"], retry=0.02)
     b = Talker("b@localhost", "x")
-    await b.start(barrier=barrier)
+    await b._start_at(barrier)
     await asyncio.sleep(0.2)
     # it backs off: 0.02, 0.04, 0.08... after 0.2 s, it told a 3 or 4 times
     told = [s for s in sent if s == ("b@localhost", "a@localhost", READY)]
@@ -185,7 +185,7 @@ async def test_a_ready_agent_tells_its_parent_again(sent):
 async def test_a_barrier_with_another_fanout_is_ignored(sent, caplog):
     barrier = Barrier("market", ["a@localhost", "b@localhost"])
     a = Talker("a@localhost", "x")
-    await a.start(barrier=barrier)
+    await a._start_at(barrier)
     participant = a._barrier_participant
     participant.on_presence(barrier_presence("b@localhost", fanout=4))
     participant.on_presence(barrier_presence("b@localhost", fanout=4))
@@ -264,9 +264,9 @@ async def test_a_thousand_agents_in_several_processes(processes):
         order = list(range(n))
         __import__("random").Random(3).shuffle(order)
         for i in order:
-            await agents[i].start(barrier=barriers[i % processes])
+            await agents[i]._start_at(barriers[i % processes])
         await asyncio.wait_for(
-            asyncio.gather(*[barrier.wait() for barrier in barriers]), 10
+            asyncio.gather(*[barrier._started() for barrier in barriers]), 10
         )
 
     assert all(barrier.released for barrier in barriers)
@@ -289,8 +289,8 @@ async def test_the_lost_messages_are_sent_again():
     network.agents = dict(zip(jids, agents))
     with network.patch():
         for i, agent in enumerate(agents):
-            await agent.start(barrier=barriers[i % 5])
-        await asyncio.wait_for(asyncio.gather(*[b.wait() for b in barriers]), 5)
+            await agent._start_at(barriers[i % 5])
+        await asyncio.wait_for(asyncio.gather(*[b._started() for b in barriers]), 5)
     await asyncio.gather(*[agent.stop() for agent in agents])
 
 
@@ -304,10 +304,10 @@ async def test_start_agents_sends_nothing(sent):
 async def test_the_timeout_stops_the_agents(sent):
     barrier = Barrier("market", ["a@localhost", "b@localhost"], timeout=0.2, retry=0.05)
     a = Talker("a@localhost", "x")
-    await a.start(barrier=barrier)
+    await a._start_at(barrier)
 
     with pytest.raises(BarrierTimeout) as error:
-        await asyncio.wait_for(barrier.wait(), 2)
+        await asyncio.wait_for(barrier._started(), 2)
 
     assert error.value.missing == ["b@localhost"]
     assert "b@localhost" in str(error.value)
@@ -336,7 +336,7 @@ async def test_an_agent_not_in_the_barrier(sent):
     barrier = Barrier("market", ["b@localhost"])
     a = Talker("a@localhost", "x")
     with pytest.raises(ValueError):
-        await a.start(barrier=barrier)
+        await a._start_at(barrier)
     assert not a.is_alive()
 
 
@@ -370,7 +370,7 @@ async def test_without_barrier_nothing_changes():
 async def test_an_agent_at_a_barrier_is_not_a_contact(sent):
     barrier = Barrier("market", ["a@localhost", "b@localhost"])
     a = Talker("a@localhost", "x")
-    await a.start(barrier=barrier)
+    await a._start_at(barrier)
     a.presence.handle_presence(barrier_presence("b@localhost"))
     assert "b@localhost" not in a.presence.get_contacts()
     await a.stop()
@@ -411,17 +411,17 @@ async def test_an_agent_already_started_cannot_wait_at_a_barrier():
     a = Talker("a@localhost", "x")
     await a.start()
     with pytest.raises(RuntimeError):
-        await a.start(barrier=Barrier("market", ["a@localhost"]))
+        await a._start_at(Barrier("market", ["a@localhost"]))
     await a.stop()
 
 
 async def test_two_agents_with_the_same_jid_at_a_barrier(sent):
     barrier = Barrier("market", ["a@localhost", "b@localhost"])
     first, second = Talker("a@localhost", "x"), Talker("a@localhost", "x")
-    await first.start(barrier=barrier)
+    await first._start_at(barrier)
 
     with pytest.raises(RuntimeError):
-        await second.start(barrier=barrier)
+        await second._start_at(barrier)
 
     assert not second.is_alive()
     assert first.waiting_at_barrier
@@ -431,9 +431,9 @@ async def test_two_agents_with_the_same_jid_at_a_barrier(sent):
 async def test_the_timeout_does_not_stop_the_agents_once_released(sent):
     barrier = Barrier("market", ["a@localhost", "b@localhost"], timeout=0.1, retry=0.02)
     a, b = Talker("a@localhost", "x"), Talker("b@localhost", "x")
-    await a.start(barrier=barrier)
-    await b.start(barrier=barrier)
-    await asyncio.wait_for(barrier.wait(), 1)
+    await a._start_at(barrier)
+    await b._start_at(barrier)
+    await asyncio.wait_for(barrier._started(), 1)
     await asyncio.sleep(0.2)  # longer than the timeout
 
     assert a.is_alive() and b.is_alive()
@@ -458,7 +458,7 @@ async def test_the_messages_that_arrive_while_waiting_are_not_lost(sent):
 
     barrier = Barrier("market", ["a@localhost", "b@localhost"])
     a = Listener("a@localhost", "x")
-    await a.start(barrier=barrier)
+    await a._start_at(barrier)
     # b, in another process, is released first and talks to a at once
     a.dispatch(Message(sender="b@localhost", to="a@localhost", body="hello"))
     a._barrier_participant.on_presence(barrier_presence("b@localhost"))
@@ -479,14 +479,14 @@ async def _stopped(agent):
 async def test_an_agent_that_starts_again_after_the_release_begins_at_once(sent):
     barrier = Barrier("market", ["a@localhost", "b@localhost"])
     a, b = Talker("a@localhost", "x"), Talker("b@localhost", "x")
-    await a.start(barrier=barrier)
-    await b.start(barrier=barrier)
-    await asyncio.wait_for(barrier.wait(), 1)
+    await a._start_at(barrier)
+    await b._start_at(barrier)
+    await asyncio.wait_for(barrier._started(), 1)
     await a.stop()
 
     again = Talker("a@localhost", "x")
-    await again.start(barrier=barrier)
-    await asyncio.wait_for(barrier.wait(), 1)
+    await again._start_at(barrier)
+    await asyncio.wait_for(barrier._started(), 1)
     await asyncio.wait_for(again.recorder.ran.wait(), 1)
     assert not again.waiting_at_barrier
     await again.stop()
@@ -496,15 +496,15 @@ async def test_an_agent_that_starts_again_after_the_release_begins_at_once(sent)
 async def test_an_agent_that_joins_after_the_timeout_stops_at_once(sent):
     barrier = Barrier("market", ["a@localhost", "b@localhost", "c@far"], timeout=0.05)
     a = Talker("a@localhost", "x")
-    await a.start(barrier=barrier)
+    await a._start_at(barrier)
     assert await _stopped(a)
     assert barrier.timed_out
 
     # b comes too late: it does not wait forever for an agent that will not come
     b = Talker("b@localhost", "x")
-    await b.start(barrier=barrier)
+    await b._start_at(barrier)
     with pytest.raises(BarrierTimeout):
-        await asyncio.wait_for(barrier.wait(), 1)
+        await asyncio.wait_for(barrier._started(), 1)
     assert await _stopped(b)
     assert not b.recorder.ran.is_set()
     [timeout] = b.events.list(kinds=["barrier.timeout"])
@@ -515,10 +515,10 @@ async def test_an_agent_that_starts_again_tells_its_parent_again(sent):
     # the parent of b is of another process: it may have lost the first message
     barrier = Barrier("market", ["a@far", "b@localhost"])
     b = Talker("b@localhost", "x")
-    await b.start(barrier=barrier)
+    await b._start_at(barrier)
     await b.stop()
     again = Talker("b@localhost", "x")
-    await again.start(barrier=barrier)
+    await again._start_at(barrier)
     assert sent == [("b@localhost", "a@far", READY)] * 2
     await again.stop()
 
@@ -526,7 +526,7 @@ async def test_an_agent_that_starts_again_tells_its_parent_again(sent):
 async def test_the_timeout_is_cancelled_when_every_agent_leaves(sent):
     barrier = Barrier("market", ["a@localhost", "b@far"], timeout=10)
     a = Talker("a@localhost", "x")
-    await a.start(barrier=barrier)
+    await a._start_at(barrier)
     assert barrier._timer is not None
     await a.stop()
     assert barrier._timer is None and not barrier.timed_out

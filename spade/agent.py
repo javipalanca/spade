@@ -2,16 +2,17 @@ import asyncio
 import contextvars
 import datetime
 import logging
+import warnings
 from asyncio import Task
 from hashlib import md5
 from types import TracebackType
 from typing import Any, Self, TypeVar
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Iterable
 
 from slixmpp import JID
 from slixmpp import Message as slixmppMessage
 
-from .barrier import Barrier
+from .barrier import AgentBarrier, Barrier, _barrier_of
 from .barrier_groups import hub_of
 from .behaviour import Behaviour, FSMBehaviour, running_behaviour
 from .behaviour import BehaviourType  # noqa: F401  (it was imported from here)
@@ -150,10 +151,10 @@ class Agent(object):
             timeout (float, optional): seconds to wait for the connection to the
                 XMPP server, retrying, before raising ``ConnectionFailure``
                 (None: no limit) (Default value = 10.0)
-            barrier (spade.Barrier, optional): the agent connects and runs its
-                ``setup()``, but its behaviours wait until all the agents of the
-                barrier have started; then they all begin at once. ``start()``
-                does not wait for them: ``await barrier.wait()`` does.
+            barrier (spade.Barrier, optional): deprecated: start the agents with
+                ``spade.start_agents(agents, barrier=name, participants=jids)``.
+                The agent connects and runs its ``setup()``, but its behaviours
+                wait until all the agents of the barrier have started.
 
         Returns:
             None
@@ -162,10 +163,74 @@ class Agent(object):
             ConnectionFailure: if the agent could not connect to the server in time
             AuthenticationFailure: if the server rejected the credentials
         """
+        if barrier is not None:
+            warnings.warn(
+                "agent.start(barrier=...) is deprecated: use spade.start_agents("
+                "agents, barrier=name, participants=jids)",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+        return await self._start_at(barrier, auto_register, timeout)
+
+    async def _start_at(
+        self,
+        barrier: Barrier | None,
+        auto_register: bool = True,
+        timeout: float | None = 10.0,
+    ) -> None:
+        """Starts the agent; its behaviours wait at the barrier, if any."""
         if barrier is not None and self.is_alive():
             raise RuntimeError(f"Agent {self.jid} is already started")
         self._barrier = barrier
         return await self._async_start(auto_register=auto_register, timeout=timeout)
+
+    def barrier(
+        self,
+        name: str,
+        participants: Iterable[str | JID] | None = None,
+        *,
+        parties: int | None = None,
+        coordinator: str | JID | None = None,
+        timeout: float | None = None,
+        retry: float = 1.0,
+        fanout: int | None = None,
+    ) -> AgentBarrier:
+        """A barrier, where this agent and others wait for each other.
+
+        The name comes first; the other arguments say which kind it is::
+
+            self.barrier("market", participants=jids)    # these agents
+            self.barrier("batch", parties=50)            # each 50 agents
+            self.barrier("phase")                        # an open group
+            self.barrier("batch", coordinator="boss@x")  # a barrier of another agent
+
+        Without ``participants`` nor ``coordinator``, this agent coordinates the
+        barrier: the other agents refer to it with its name and this JID. Asking
+        again for a barrier gives the same one.
+
+        Args:
+            name: The name of the barrier: the same in every agent and process.
+            participants: The JIDs of all the agents of the barrier (they form a
+                tree, with no coordinator).
+            parties: How many agents a barrier coordinated by this agent releases
+                at once (none: it is an open group).
+            coordinator: The JID of the agent that coordinates the barrier, if it
+                is another one.
+            timeout: The default timeout of ``wait()``, in seconds (None: forever).
+            retry: Seconds before an agent tells the barrier again that it waits,
+                if it was not released (the delay doubles each time, up to 32
+                times ``retry``). Messages are seldom lost: it is a safety net.
+            fanout: The most children of an agent in the tree of a barrier of
+                participants (16 by default): the same in every process.
+
+        Returns:
+            AgentBarrier: ``await barrier.wait()``, ``join()``, ``leave()``,
+            ``abort()``.
+        """
+        state = _barrier_of(
+            self, name, participants, parties, coordinator, timeout, retry, fanout
+        )
+        return AgentBarrier(self, state)
 
     async def _async_start(
         self, auto_register: bool = True, timeout: float | None = 10.0

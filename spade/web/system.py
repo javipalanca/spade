@@ -287,7 +287,7 @@ class SystemMonitor:
         return infos
 
     def _rounds_info(self, tree: Any) -> dict[str, Any]:
-        """A tree that its agents wait at (wait_at()): its last round."""
+        """A tree that its agents wait at (barrier.wait()): its last round."""
         number = tree.round
         info = self._barrier_info(tree._rounds[number])
         info["name"] = tree.name

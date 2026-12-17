@@ -23,17 +23,19 @@ Measured against `spade run` (pyjabber) on a 4-core machine; the scripts are in 
 
 ### Added
 
-- **Barriers at any moment, by number and open groups**. The name of a barrier comes first and the other arguments say
-  which kind it is: `Barrier("market", participants)` (the agents are known: a tree, as before),
-  `Barrier("batch", parties=50, coordinator=self)` (each 50 agents, whoever they are) and
-  `Barrier("phase", coordinator=self)` (an open group, which agents join and leave). The agent that passes itself
-  as `coordinator` owns the barrier; the other agents refer to it with `Barrier(name, coordinator="boss@server")`.
-  A behaviour waits at any of them with `await self.wait_at(barrier, timeout=...)`, again and again, and gets a
-  `BarrierPass` (`generation`, `index`, and the released `agents` up to 100); the members of a group join and leave
-  it with `join_barrier()` / `leave_barrier()`. A timeout only gives up that wait (`BarrierTimeout`); the coordinator
-  can `abort()` a barrier (`BarrierBroken`); an agent that stops leaves its barriers and groups. An agent never
-  creates a barrier in another one: the agents wait (and ask again) until the coordinator has it. New events
-  `barrier.joined`, `barrier.left` and `barrier.aborted`.
+- **Barriers at any moment, by number and open groups**. An agent gets a barrier with `self.barrier(name, ...)` (in
+  the agent or in a behaviour); the other arguments say which kind it is: `participants=jids` (the agents are known:
+  a tree, as before), `parties=50` (each 50 agents, whoever they are) or nothing (an open group, which agents join and
+  leave). Without `participants` nor `coordinator`, the agent coordinates the barrier; the other agents refer to it
+  with `self.barrier(name, coordinator="boss@server")`. `await barrier.wait(timeout=...)` waits at any of them, again
+  and again, and returns a `BarrierPass` (`generation`, `index`, and the released `agents` up to 100);
+  `barrier.join()` / `barrier.leave()` an open group; `barrier.abort()` (the coordinator only) gives the agents that
+  wait a `BarrierBroken`. A timeout only gives up that wait (`BarrierTimeout`); an agent that stops leaves its
+  barriers and groups; an agent never creates a barrier in another one: the agents wait (and ask again) until the
+  coordinator has it. New events `barrier.joined`, `barrier.left` and `barrier.aborted`.
+- **`start_agents(agents, barrier="market", participants=jids)`** starts together the agents of several programs or
+  machines: each program starts its own, and it returns when all of them have begun. Its agents can wait at the same
+  barrier again with `self.barrier("market", participants=jids)`.
 - **The barriers with a coordinator in the web interface**: in the process of the coordinator, a barrier by number is
   a grid that fills up in the order of arrival, and an open group a ring of its members, with a grid of members and
   releases; both with how long the last releases took and who arrived last. In the other processes, the agents that
@@ -54,8 +56,8 @@ Measured against `spade run` (pyjabber) on a 4-core machine; the scripts are in 
 
 ### Changed
 
-- The JIDs of a barrier of known agents are its `participants` (`Barrier(name, participants)`); `jids=` still works,
-  with a `DeprecationWarning`.
+- The JIDs of a barrier of known agents are its `participants`; `Barrier(name, jids=...)` still works, with a
+  `DeprecationWarning`.
 - **Barriers scale to thousands of agents**. The agents of a barrier no longer tell every other agent that they are
   there (N² presences, again every `retry` seconds: a barrier of 200 agents swamped the XMPP server). They form a
   tree, sorted by JID, in which each agent has at most `fanout` children (16 by default, `Barrier(..., fanout=16)`):
@@ -73,6 +75,11 @@ Measured against `spade run` (pyjabber) on a 4-core machine; the scripts are in 
   (`waiting_for`) and how many more (`waiting_for_more`). The message of `BarrierTimeout` lists the first 10.
 - `Barrier.missing` is the agents not *known* to have arrived: with agents in several processes, a process hears of
   the agents below its own in the tree as a group.
+
+### Deprecated
+
+- `agent.start(barrier=spade.Barrier(name, jids))` and `await barrier.wait()` (SPADE 4.3): use
+  `spade.start_agents(agents, barrier=name, participants=jids)`, which returns when the agents have begun.
 
 ## [4.3.0] - 2026-12-11
 
