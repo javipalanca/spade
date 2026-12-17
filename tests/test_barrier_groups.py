@@ -1,4 +1,5 @@
 import asyncio
+import warnings
 from collections import deque
 import xml.etree.ElementTree as ET
 from unittest.mock import Mock, patch
@@ -1139,12 +1140,33 @@ async def test_start_agents_with_a_named_barrier_times_out():
         )
 
 
-async def test_the_barriers_of_spade_4_3_are_deprecated():
+async def test_an_agent_starts_at_a_barrier_without_waiting():
+    jids = ["s1@localhost", "s2@localhost"]
+    one, two = Worker(jids[0], "x"), Worker(jids[1], "x")
+    market = one.barrier("start-here", participants=jids)
+    market._barrier._local = True
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no DeprecationWarning
+        await one.start(barrier=market, auto_register=False)
+    assert one.is_alive() and one.waiting_at_barrier  # it returned at once
+    await two.start(barrier=two.barrier("start-here", participants=jids))
+    assert not one.waiting_at_barrier and not two.waiting_at_barrier
+    await stop(one, two)
+
+
+async def test_an_agent_starts_only_at_a_barrier_of_participants():
+    agent = Worker("s3@localhost", "x")
+    for barrier in (agent.barrier("count", parties=2), agent.barrier("group")):
+        with pytest.raises(ValueError, match="barrier of participants"):
+            await agent.start(barrier=barrier)
+    assert not agent.is_alive()
+
+
+async def test_the_barriers_of_spade_4_3_still_work():
     agent = Worker("old@localhost", "x")
     barrier = Barrier("old", ["old@localhost"])
     barrier._local = True
-    with pytest.warns(DeprecationWarning, match="start_agents"):
-        await agent.start(barrier=barrier, auto_register=False)
+    await agent.start(barrier=barrier, auto_register=False)
     with pytest.warns(DeprecationWarning, match="start_agents"):
         await asyncio.wait_for(barrier.wait(), 1)
     await agent.stop()

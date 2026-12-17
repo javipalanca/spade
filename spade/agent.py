@@ -2,7 +2,6 @@ import asyncio
 import contextvars
 import datetime
 import logging
-import warnings
 from asyncio import Task
 from hashlib import md5
 from types import TracebackType
@@ -12,7 +11,7 @@ from collections.abc import Coroutine, Iterable
 from slixmpp import JID
 from slixmpp import Message as slixmppMessage
 
-from .barrier import AgentBarrier, Barrier, _barrier_of
+from .barrier import TREE, AgentBarrier, Barrier, _barrier_of
 from .barrier_groups import hub_of
 from .behaviour import Behaviour, FSMBehaviour, running_behaviour
 from .behaviour import BehaviourType  # noqa: F401  (it was imported from here)
@@ -141,7 +140,7 @@ class Agent(object):
         self,
         auto_register: bool = True,
         timeout: float | None = 10.0,
-        barrier: Barrier | None = None,
+        barrier: AgentBarrier | Barrier | None = None,
     ) -> None:
         """
         Starts this agent.
@@ -151,10 +150,13 @@ class Agent(object):
             timeout (float, optional): seconds to wait for the connection to the
                 XMPP server, retrying, before raising ``ConnectionFailure``
                 (None: no limit) (Default value = 10.0)
-            barrier (spade.Barrier, optional): deprecated: start the agents with
-                ``spade.start_agents(agents, barrier=name, participants=jids)``.
-                The agent connects and runs its ``setup()``, but its behaviours
-                wait until all the agents of the barrier have started.
+            barrier (AgentBarrier, optional): a barrier of participants, from
+                ``agent.barrier(name, participants=jids)`` (or a ``spade.Barrier``).
+                The agent connects and runs its ``setup()``, and ``start()``
+                returns; its behaviours wait until all the agents of the barrier
+                have started, and then they all begin at once. To wait until they
+                have begun, start them with ``spade.start_agents(agents,
+                barrier=name, participants=jids)``.
 
         Returns:
             None
@@ -162,13 +164,14 @@ class Agent(object):
         Raises:
             ConnectionFailure: if the agent could not connect to the server in time
             AuthenticationFailure: if the server rejected the credentials
+            ValueError: if the barrier is not a barrier of participants
         """
-        if barrier is not None:
-            warnings.warn(
-                "agent.start(barrier=...) is deprecated: use spade.start_agents("
-                "agents, barrier=name, participants=jids)",
-                DeprecationWarning,
-                stacklevel=2,
+        if isinstance(barrier, AgentBarrier):
+            barrier = barrier._barrier
+        if barrier is not None and barrier.mode != TREE:
+            raise ValueError(
+                f"The agents start together at a barrier of participants, not at "
+                f"{barrier!r}"
             )
         return await self._start_at(barrier, auto_register, timeout)
 

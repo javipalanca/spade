@@ -63,9 +63,22 @@ these ones have begun. With `timeout`, if not all of them start in time, it stop
 raises `BarrierTimeout` (with the `missing` agents). The agents can wait at the same barrier again later, with
 `self.barrier("market", participants=everybody)` (see [below](#waiting-at-a-barrier-at-any-moment)).
 
+To start an agent without waiting for the others, give `start()` the barrier:
+
+```python
+market = agent.barrier("market", participants=everybody)
+await agent.start(barrier=market)
+```
+
+`start()` returns when the agent has connected and run its `setup()`, so you can start several agents one after
+another. Nothing else is needed: its behaviours wait until all the agents of the barrier have started, and then they
+begin on their own (the messages that arrive meanwhile wait in their mailboxes). `agent.waiting_at_barrier` says whether
+it is still waiting.
+
 !!! note "SPADE 4.3"
-    `agent.start(barrier=spade.Barrier(name, jids))` and `await barrier.wait()` still work, with a
-    `DeprecationWarning`: `start_agents(..., barrier=name, participants=jids)` replaces them.
+    `agent.start(barrier=spade.Barrier(name, jids))` still works. `await barrier.wait()`, which waited until the
+    agents of the program had begun, works with a `DeprecationWarning`: `start_agents(..., barrier=name,
+    participants=jids)` returns when they have begun.
 
 While an agent waits, the messages that it receives are kept in the mailboxes of its behaviours, and the behaviours
 that you add then also wait. `agent.waiting_at_barrier` says whether it is waiting.

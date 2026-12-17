@@ -36,6 +36,8 @@ Measured against `spade run` (pyjabber) on a 4-core machine; the scripts are in 
 - **`start_agents(agents, barrier="market", participants=jids)`** starts together the agents of several programs or
   machines: each program starts its own, and it returns when all of them have begun. Its agents can wait at the same
   barrier again with `self.barrier("market", participants=jids)`.
+  `agent.start(barrier=agent.barrier("market", participants=jids))` starts one agent without waiting for the others
+  (as `start(barrier=spade.Barrier(...))` did, which still works).
 - **The barriers with a coordinator in the web interface**: in the process of the coordinator, a barrier by number is
   a grid that fills up in the order of arrival, and an open group a ring of its members, with a grid of members and
   releases; both with how long the last releases took and who arrived last. In the other processes, the agents that
@@ -78,8 +80,8 @@ Measured against `spade run` (pyjabber) on a 4-core machine; the scripts are in 
 
 ### Deprecated
 
-- `agent.start(barrier=spade.Barrier(name, jids))` and `await barrier.wait()` (SPADE 4.3): use
-  `spade.start_agents(agents, barrier=name, participants=jids)`, which returns when the agents have begun.
+- `await barrier.wait()` of a `spade.Barrier` (SPADE 4.3), which waited until the agents of the program had begun:
+  `spade.start_agents(agents, barrier=name, participants=jids)` returns when they have begun.
 
 ## [4.3.0] - 2026-12-11
 
