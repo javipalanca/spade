@@ -159,6 +159,15 @@ async def joined(agent, barrier):
     return behaviour
 
 
+async def until(condition, timeout=2):
+    """Waits until ``condition()`` holds: an agent asks again after a delay that
+    doubles, and the timers of some systems (Windows) are coarse."""
+    deadline = asyncio.get_running_loop().time() + timeout
+    while not condition():
+        assert asyncio.get_running_loop().time() < deadline, "it never happened"
+        await asyncio.sleep(0.01)
+
+
 async def done(*behaviours, timeout=3):
     await asyncio.wait_for(asyncio.gather(*[b.join() for b in behaviours]), timeout)
 
@@ -328,8 +337,7 @@ async def test_the_agents_wait_for_a_coordinator_that_starts_later(network):
     assert hub_of(a).waits[(BOSS, "late")].state == "unanswered"
     boss = Boss(BOSS, "x")
     await started(network, boss)
-    await asyncio.sleep(0.05)
-    assert hub_of(a).waits[(BOSS, "late")].state == "unknown"
+    await until(lambda: hub_of(a).waits[(BOSS, "late")].state == "unknown")
     Barrier("late", parties=1, coordinator=boss)
     await done(behaviour)
     assert behaviour.result.generation == 0
@@ -721,11 +729,9 @@ async def test_a_join_of_a_group_not_there_yet(network):
     await started(network, boss, a)
     reference = Barrier("g", coordinator=BOSS, retry=0.01)
     behaviour = await waiting(a, reference, join=True)
-    await asyncio.sleep(0.05)
-    assert hub_of(a)._joining[(BOSS, "g")].unknown
+    await until(lambda: getattr(hub_of(a)._joining.get((BOSS, "g")), "unknown", False))
     Barrier("g", coordinator=boss)
-    await asyncio.sleep(0.05)
-    assert (BOSS, "g") in hub_of(a).joined
+    await until(lambda: (BOSS, "g") in hub_of(a).joined)
     # alone in the group: it passes at once
     await done(behaviour)
     assert behaviour.result.generation == 0
