@@ -32,6 +32,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Set up Python
+        id: setup-python
         uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
@@ -56,4 +57,4 @@ jobs:
             ~\AppData\Local\uv\cache
             ~\AppData\Roaming\uv
             .venv
-          key: uv-windows-latest-py${{ matrix.python }}-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt') }}
+          key: uv-windows-latest-py${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt') }}

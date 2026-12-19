@@ -159,6 +159,15 @@ async def joined(agent, barrier):
     return behaviour
 
 
+async def until(condition, timeout=2):
+    """Waits until ``condition()`` holds: an agent asks again after a delay that
+    doubles, and the timers of some systems (Windows) are coarse."""
+    deadline = asyncio.get_running_loop().time() + timeout
+    while not condition():
+        assert asyncio.get_running_loop().time() < deadline, "it never happened"
+        await asyncio.sleep(0.01)
+
+
 async def done(*behaviours, timeout=3):
     await asyncio.wait_for(asyncio.gather(*[b.join() for b in behaviours]), timeout)
 
@@ -328,8 +337,7 @@ async def test_the_agents_wait_for_a_coordinator_that_starts_later(network):
     assert hub_of(a).waits[(BOSS, "late")].state == "unanswered"
     boss = Boss(BOSS, "x")
     await started(network, boss)
-    await asyncio.sleep(0.05)
-    assert hub_of(a).waits[(BOSS, "late")].state == "unknown"
+    await until(lambda: hub_of(a).waits[(BOSS, "late")].state == "unknown")
     Barrier("late", parties=1, coordinator=boss)
     await done(behaviour)
     assert behaviour.result.generation == 0
@@ -455,6 +463,45 @@ async def test_an_agent_that_stops_leaves_its_barriers(network):
     assert barrier._host.waiting == {}
     assert group._host.members == set()
     await stop(boss)
+
+
+class Patient(OneShotBehaviour):
+    """Waits at a barrier without catching its errors."""
+
+    def __init__(self, barrier):
+        super().__init__()
+        self.target = barrier
+
+    async def run(self):
+        await mine(self, self.target).wait()
+
+
+async def test_a_behaviour_waiting_when_its_agent_stops_ends_quietly(network, caplog):
+    boss = Boss(BOSS, "x")
+    Barrier("b", parties=2, coordinator=boss)
+    a = Worker("a@localhost", "x")
+    await started(network, boss, a)
+    behaviour = Patient(Barrier("b", coordinator=BOSS))
+    a.add_behaviour(behaviour)
+    await asyncio.sleep(0.05)
+    with caplog.at_level("ERROR"):
+        await a.stop()
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
+    assert behaviour.is_killed() and behaviour.exit_code == 0
+    await stop(boss)
+
+
+async def test_a_barrier_error_of_a_live_agent_is_an_error(network, caplog):
+    a = Worker("a@localhost", "x")
+    await started(network, a)
+    behaviour = Patient(Barrier("t", ["a@localhost", "b@localhost"]))
+    with patch.object(AgentBarrier, "wait", side_effect=BarrierError("t", "refused")):
+        with caplog.at_level("ERROR"):
+            a.add_behaviour(behaviour)
+            await done(behaviour)
+    assert isinstance(behaviour.exit_code, BarrierError)
+    assert any("Exception running behaviour" in r.message for r in caplog.records)
+    await stop(a)
 
 
 async def test_a_join_fails_when_the_agent_stops(network):
@@ -682,11 +729,9 @@ async def test_a_join_of_a_group_not_there_yet(network):
     await started(network, boss, a)
     reference = Barrier("g", coordinator=BOSS, retry=0.01)
     behaviour = await waiting(a, reference, join=True)
-    await asyncio.sleep(0.05)
-    assert hub_of(a)._joining[(BOSS, "g")].unknown
+    await until(lambda: getattr(hub_of(a)._joining.get((BOSS, "g")), "unknown", False))
     Barrier("g", coordinator=boss)
-    await asyncio.sleep(0.05)
-    assert (BOSS, "g") in hub_of(a).joined
+    await until(lambda: (BOSS, "g") in hub_of(a).joined)
     # alone in the group: it passes at once
     await done(behaviour)
     assert behaviour.result.generation == 0
@@ -801,10 +846,13 @@ async def test_the_rounds_of_a_tree_leave_when_the_agent_stops():
     behaviour = await waiting(a, tree)
     await asyncio.sleep(0.01)
     assert tree._rounds[1]._participants
-    await a.stop()
-    await asyncio.sleep(0.01)
+    await asyncio.wait_for(a.stop(), 1)  # the wait ends at once: nothing cancelled
     assert not tree._rounds[1]._participants
     assert behaviour.is_done()
+    assert isinstance(behaviour.error, BarrierError)
+    assert "stopped" in str(behaviour.error)
+    assert "a@localhost" not in tree._pending
+    assert tree._round_of["a@localhost"] == 0  # back: it never got past round 1
 
 
 # SharedWait

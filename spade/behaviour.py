@@ -23,6 +23,7 @@ from slixmpp.plugins.xep_0363.http_upload import (
     HTTPError,
 )
 
+from .barrier import BarrierError
 from .events import EventKind, behaviour_ref
 from .message import Message
 from .template import Template
@@ -486,6 +487,13 @@ class Behaviour(object, metaclass=ABCMeta):
                 if task is not None:
                     task.uncancel()  # the cancellation is handled: on_end runs
                 break
+            except BarrierError as e:
+                if self.is_killed():
+                    # its agent stopped while the behaviour waited at a barrier
+                    logger.debug("Behaviour %s killed at a barrier: %s", self, e)
+                    break
+                logger.exception("Exception running behaviour %s: %s", self, e)
+                self.kill(exit_code=e)
             except Exception as e:
                 logger.exception("Exception running behaviour %s: %s", self, e)
                 self.kill(exit_code=e)
