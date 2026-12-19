@@ -2351,6 +2351,12 @@ agent its generation, its index and (up to 100 agents) the JIDs of all of them. 
 up to 32 times <code>retry</code>), so a lost message, or a coordinator that starts again, only delays the release. An agent that
 waits at a barrier of its own talks to itself without the network.</p>
 <h2 id="in-the-web-interface">In the web interface<a class="headerlink" href="#in-the-web-interface" title="Permanent link">&para;</a></h2>
+<div class="admonition tip">
+<p class="admonition-title">See them all</p>
+<p><code>python examples/barriers.py</code> runs every kind of barrier in two processes, with the view of each one at
+<a href="http://localhost:9000/">http://localhost:9000/</a> and <a href="http://localhost:9001/">http://localhost:9001/</a>: the tree of the start, the rounds of a tree, a barrier by
+number, an open group, and how a process that only uses them sees them.</p>
+</div>
 <p>The page of an agent that waits shows <em>waiting at market (2 missing)</em>. The
 <a href="../web/#the-view-of-the-whole-process">view of the whole process</a> has a <strong>Barriers</strong> tab with every barrier of the
 process: each agent, whether it is of this process or another one, when it arrived and which agents it is still waiting
