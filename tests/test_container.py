@@ -2,7 +2,7 @@ import asyncio
 import sys
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock, Mock
+from unittest.mock import AsyncMock, MagicMock, Mock, call
 
 from slixmpp import JID
 
@@ -614,6 +614,35 @@ def test_run_configures_startup_for_precreated_agents(tmp_path):
         """,
     )
     assert result.returncode == 0, result.stderr
+
+
+async def test_listener_notified_once_per_start_and_stop():
+    container = Container()
+    container.reset()
+    listener = Mock()
+    container.add_listener(listener)
+    try:
+        agent = MockedAgentFactory()
+        for _ in range(2):
+            await agent.start(auto_register=False)
+            await agent.stop()
+        assert listener.call_args_list == [call(agent, True), call(agent, False)] * 2
+    finally:
+        container.remove_listener(listener)
+
+
+def test_listener_notified_when_another_agent_reuses_the_jid():
+    container = Container()
+    container.reset()
+    first = MockedAgentFactory()
+    listener = Mock()
+    container.add_listener(listener)
+    try:
+        replacement = MockedAgentFactory(jid=str(first.jid))
+        listener.assert_called_once_with(replacement, True)
+    finally:
+        container.remove_listener(listener)
+        container.unregister(first.jid)
 
 
 def test_listeners_of_the_agents_of_the_container():

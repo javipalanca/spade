@@ -171,15 +171,19 @@ class Container(object):
 
     def register(self, agent: "Agent") -> None:
         """
-        Register a new agent.
+        Register an agent. Re-registering the same instance refreshes its loop
+        without notifying listeners again.
 
         Args:
             agent (spade.agent.Agent): the agent to be registered
         """
-        self.__agents[str(agent.jid)] = agent
+        jid = str(agent.jid)
+        previous = self.__agents.get(jid)
+        self.__agents[jid] = agent
         agent.set_container(self)
         agent.set_loop(self.loop)
-        self._notify(agent, True)
+        if previous is not agent:
+            self._notify(agent, True)
 
     def unregister(self, jid: str | JID) -> None:
         agent = self.__agents.pop(str(jid), None)
